@@ -1,0 +1,42 @@
+# Decisions
+
+Later agreements and small choices. Where this file and `SPEC.md` differ, this file wins.
+
+## Agreed with the owner
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | The repository is **public** (the spec said private). | On Vercel's free plan, a private repo deploys only commits written by the account owner, which could block this project. |
+| 2 | The owner imports the repo into Vercel by hand, once. Work arrives by pull request, and merging to `main` deploys. | Owner's choice. |
+| 3 | The owner does the Google Cloud Console steps, guided in Phase 2. | Only the owner can. |
+| 4 | When setup finishes, a lock is saved in the database and `/setup` stops opening. | An app can't delete its own code on Vercel. |
+| 5 | The owner tests on the live site after each phase. | The live site can't be opened from the build environment. |
+| 14 | The home page shows only the title **"Industrial Training"**. It never shows the course code. The title is typed in Settings, not written in the code. | Owner's choice. |
+| 24 | Leaders enter the course code in any common style. Capital letters, spaces and hyphens are ignored, so `CSE 4100`, `cse-4100` and `cse4100` all match. The code itself is stored in Settings and can be changed at any time. | Owner's choice. It is easy to guess, so approval, the ID card photo and the limits remain the real protection. |
+
+## Told to the owner, no objection so far
+
+| # | Decision | Why |
+|---|---|---|
+| 6 | A redeploy does **not** reopen setup. Only a new, empty database does. | Every merge is a redeploy. |
+| 7 | Registration can't open until Google Drive is connected. | Registration needs a place for ID card photos. |
+| 8 | Photos and documents can arrive in either order. | A certificate may be ready before the photos. |
+| 9 | A group number is never given to a different team after an undo. If the same team is approved again, it gets its old number back. | Printed forms and folders may already carry the number. |
+| 10 | The limit of 30 registrations per hour is a setting, with 30 as the default. | Several sections may register at once. |
+| 11 | There is no maximum team size. | The spec gives none. |
+| 12 | `docs/SPEC.md` may name the department. The code may not, except in the footer. | The spec must be saved in the repo. |
+| 13 | Only invented students are used on the live site until Phase 13. | Test data must not mix with real records. |
+
+## Chosen during planning
+
+| # | Decision | Why |
+|---|---|---|
+| 15 | Preview deployments never connect to the database. They show a short notice. | They can receive the production database address, and login works only on the production site. |
+| 16 | Migrations run during the production build, in one transaction holding a database lock. | Two runs can't collide, and a failed migration stops the deployment instead of breaking the live site. |
+| 17 | The encryption key comes from the user name and password inside `DATABASE_URL`, not the whole address. | A harmless change, such as an added option, should not lock out the Google values. |
+| 18 | Auth.js is used through its stable package, `next-auth` version 4. | Version 5 is still marked beta. |
+| 19 | The login cookie only identifies the person. Roles are read from the database on every request. | Removing a teacher must work immediately. |
+| 20 | The database driver is `pg`. | It supports interactive transactions and also works with a plain local database for tests. |
+| 21 | TypeScript 6 rather than 7. | The lint tools for Next.js don't support version 7 yet. |
+| 22 | If registration closes while a leader is filling in the form, the submission is refused. The typed text stays on the screen. | The closing date must be fair to everyone. |
+| 23 | A team's status is worked out from completed steps, not typed in separately. | The status and the history can't disagree. |

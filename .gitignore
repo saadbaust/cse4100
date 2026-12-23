@@ -1,0 +1,48 @@
+# dependencies and build output
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+*.log
+.DS_Store
+
+# secrets
+.env*
+*.pem
+*.key
+client_secret*.json
+
+# real data must never be committed (SPEC section 4A)
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.csv
+*.tsv
+*.pdf
+*.doc
+*.docx
+*.dump
+*.sql.gz
+*.bak
+*.db
+*.sqlite
+*.sqlite3
+/backups/
+
+# images are allowed only in the placeholder folder
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.heic
+*.heif
+*.svg
+*.ico
+!public/placeholder/**
