@@ -61,7 +61,7 @@ export async function findUserIdByGoogleId(googleId: string): Promise<string | u
   return row?.id;
 }
 
-export type Viewer = { userId: string; email: string; name: string; isStaff: boolean; isSuperAdmin: boolean };
+export type Viewer = { userId: string; email: string; name: string; isStaff: boolean; isAdmin: boolean; isSuperAdmin: boolean };
 
 export async function findViewer(userId: string): Promise<Viewer | null> {
   const [row] = await getDb()
@@ -71,6 +71,7 @@ export async function findViewer(userId: string): Promise<Viewer | null> {
       blockedAt: users.blockedAt,
       staffId: staff.userId,
       isSuperAdmin: staff.isSuperAdmin,
+      isAdmin: staff.isAdmin,
     })
     .from(users)
     .leftJoin(staff, eq(staff.userId, users.id))
@@ -81,6 +82,7 @@ export async function findViewer(userId: string): Promise<Viewer | null> {
     email: row.email,
     name: row.name,
     isStaff: row.staffId !== null,
+    isAdmin: row.isSuperAdmin === true || row.isAdmin === true,
     isSuperAdmin: row.isSuperAdmin === true,
   };
 }

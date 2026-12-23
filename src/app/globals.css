@@ -6,6 +6,13 @@
   --color-green-light: #e3f3e9;
   --color-page: #f8fafc;
   --color-line: #e2e8f0;
+  --color-field: #cbd5e1;
+  --color-green-line: #b3e3c5;
+  --color-green-tint: #f4faf6;
+  --color-gold: #7a4300;
+  --color-gold-light: #fdf0c3;
+  --color-slate: #e2e8f0;
+  --color-error-light: #fde3e1;
   --color-ink: #0f172a;
   --color-muted: #526076;
   --color-warning: #744b00;
@@ -18,7 +25,7 @@
 
 @layer base {
   body {
-    @apply bg-page text-ink antialiased;
+    @apply bg-page text-sm text-ink antialiased;
   }
   :focus-visible {
     outline: 3px solid var(--color-green);

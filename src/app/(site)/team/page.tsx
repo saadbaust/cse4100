@@ -5,8 +5,10 @@ import { Details } from "@/components/details";
 import { buttonClass, Card, Message, PageHeading } from "@/components/ui";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { progressOf } from "@/lib/progress";
+import { SemesterInfo } from "@/components/semester-info";
 import { requireUser } from "@/server/auth/viewer";
 import { findOwnTeam, listMembers } from "@/server/services/registration";
+import { describeSemester } from "@/server/services/semesters";
 import { groupName } from "@/server/services/teams";
 
 export const metadata: Metadata = { title: "Your team" };
@@ -30,14 +32,15 @@ export default async function TeamPage() {
   const progress = progressOf("approved", placement) as keyof typeof now;
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">
+      <div className="space-y-5">
       <PageHeading title={groupName(team.groupNumber!)}>{semester.name}</PageHeading>
       <Message tone={progress === "declined" ? "warning" : "success"}>
-        <strong className="block text-lg">{now[progress].title}</strong>
+        <strong className="block text-base">{now[progress].title}</strong>
         {now[progress].text}
       </Message>
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">Members</h2>
+        <h2 className="text-base font-semibold">Members</h2>
         <ul className="space-y-1">
           {members.map((member) => (
             <li key={member.id} className="break-words">
@@ -48,7 +51,7 @@ export default async function TeamPage() {
         </ul>
       </Card>
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">Company</h2>
+        <h2 className="text-base font-semibold">Company</h2>
         <Details
           rows={[
             ["Name", placement.companyName],
@@ -62,6 +65,8 @@ export default async function TeamPage() {
       <Link href="/team/requests" className={buttonClass}>
         {progress === "declined" ? "Enter a new company" : "Ask for a change"}
       </Link>
+      </div>
+      <SemesterInfo semester={await describeSemester(semester)} />
     </div>
   );
 }

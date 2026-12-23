@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ActionForm } from "@/components/form";
 import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { UploadForm } from "@/components/upload-form";
 import { formatDateTime } from "@/lib/dates";
 import { formatSize } from "@/lib/files";
-import { requireSuperAdmin } from "@/server/auth/viewer";
+import { requireAdmin } from "@/server/auth/viewer";
 import { listTestFiles } from "@/server/services/files";
 import { getDriveConnection } from "@/server/services/google-connections";
 import { cancelTestUpload, connect, finishTestUpload, removeTestFile, startTestUpload, testConnection } from "./actions";
@@ -21,18 +20,18 @@ const results: Record<string, { tone: "success" | "error"; text: string }> = {
 };
 
 export default async function DrivePage({ searchParams }: PageProps<"/admin/settings/drive">) {
-  await requireSuperAdmin();
+  await requireAdmin();
   const [drive, testFiles, { result }] = await Promise.all([getDriveConnection(), listTestFiles(), searchParams]);
   const message = typeof result === "string" ? results[result] : undefined;
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="max-w-3xl space-y-5">
       <PageHeading title="Google Drive">Files are kept in the Drive of one Google account. They are never public.</PageHeading>
       {message && <Message tone={message.tone}>{message.text}</Message>}
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">1. Connect</h2>
+          <h2 className="text-base font-semibold">1. Connect</h2>
           {drive.state === "ready" && <Label tone="success">Connected</Label>}
           {drive.state === "broken" && <Label tone="warning">Connect again</Label>}
           {drive.state === "missing" && <Label tone="neutral">Not connected</Label>}
@@ -56,20 +55,20 @@ export default async function DrivePage({ searchParams }: PageProps<"/admin/sett
           action={connect}
           submit={drive.state === "missing" ? "Connect Google Drive" : "Connect again"}
           busy="Opening Google…"
-          quiet={drive.state === "ready"}
+          look={drive.state === "ready" ? "quiet" : undefined}
         />
       </Card>
 
       {drive.state === "ready" && (
         <>
           <Card className="space-y-4">
-            <h2 className="text-lg font-semibold">2. Test the connection</h2>
+            <h2 className="text-base font-semibold">2. Test the connection</h2>
             <p className="text-muted">Creates an empty file in Drive and deletes it again.</p>
-            <ActionForm action={testConnection} submit="Test the connection" busy="Testing…" quiet />
+            <ActionForm action={testConnection} submit="Test the connection" busy="Testing…" look="quiet" />
           </Card>
 
           <Card className="space-y-4">
-            <h2 className="text-lg font-semibold">3. Test an upload</h2>
+            <h2 className="text-base font-semibold">3. Test an upload</h2>
             <p className="text-muted">
               Makes the folder of the newest semester and sends one file from your browser to its “_Pending” folder.
             </p>
@@ -82,11 +81,11 @@ export default async function DrivePage({ searchParams }: PageProps<"/admin/sett
                       <a href={`/api/files/${file.id}`} target="_blank" rel="noopener" className={`${linkClass} break-all`}>
                         {file.name}
                       </a>
-                      <span className="block text-sm text-muted">
+                      <span className="block text-xs text-muted">
                         {formatSize(file.size)}, {formatDateTime(file.checkedAt!)}
                       </span>
                     </span>
-                    <ActionForm action={removeTestFile.bind(null, file.id)} submit="Delete" busy="Deleting…" quiet />
+                    <ActionForm action={removeTestFile.bind(null, file.id)} submit="Delete" busy="Deleting…" look="danger" />
                   </li>
                 ))}
               </ul>
@@ -94,10 +93,6 @@ export default async function DrivePage({ searchParams }: PageProps<"/admin/sett
           </Card>
         </>
       )}
-
-      <Link href="/admin/settings" className={linkClass}>
-        Back to App settings
-      </Link>
     </div>
   );
 }

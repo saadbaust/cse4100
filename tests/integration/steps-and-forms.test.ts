@@ -168,7 +168,7 @@ describe("printed forms", () => {
     const values = semesterSchema.parse({
       name: "Next", courseCode: "XYZ 1234", registrationOpensAt: "", registrationClosesAt: "", documentsDueAt: "", registrationSwitch: "closed", registrationsPerHour: "30",
     });
-    const id = await createSemester(values, admin.userId);
+    const id = await createSemester(values, admin);
     expect(await listFormFiles(id)).toMatchObject([{ kind: "letter", name: "letter.docx" }]);
     expect((await getDb().select().from(semesters).where(eq(semesters.id, id)))[0]!.padTopMargin).toBe(45);
   });

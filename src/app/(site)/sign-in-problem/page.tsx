@@ -20,7 +20,7 @@ export default async function SignInProblemPage({ searchParams }: Props) {
   const known = typeof reason === "string" && Object.hasOwn(reasons, reason) ? reasons[reason] : undefined;
   return (
     <Card className="mx-auto max-w-lg text-center">
-      <h1 className="text-xl font-semibold">You are not signed in</h1>
+      <h1 className="text-lg font-semibold">You are not signed in</h1>
       <p className="mt-2 mb-5 text-muted">
         {known ?? "Google sign-in was cancelled or did not finish. Please try again."}
       </p>

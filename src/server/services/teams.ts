@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { line, phone } from "@/lib/contact";
 import { cleanName, FILE_TYPES, type FileType } from "@/lib/files";
@@ -108,6 +108,22 @@ export async function countAssigned(semesterId: string) {
       FROM ${students} s WHERE s.semester_id = ${semesterId}
     ) AS counted`);
   return rows[0]!;
+}
+
+/** For the list of semesters. The caller has checked that the viewer may see them. */
+export async function countBySemester(ids: string[]) {
+  if (ids.length === 0) return new Map<string, { students: number; approved: number; pending: number }>();
+  const count = (table: SQL) => sql<number>`(SELECT count(*)::int FROM ${table})`;
+  const rows = await getDb()
+    .select({
+      id: semesters.id,
+      students: count(sql`${students} s WHERE s.semester_id = ${semesters}.id`),
+      approved: count(sql`${teams} t WHERE t.semester_id = ${semesters}.id AND t.status = 'approved'`),
+      pending: count(sql`${teams} t WHERE t.semester_id = ${semesters}.id AND t.status = 'pending'`),
+    })
+    .from(semesters)
+    .where(inArray(semesters.id, ids));
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 export async function findTeam(semesterId: string, id: string) {

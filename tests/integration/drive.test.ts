@@ -106,7 +106,7 @@ describe("uploads", () => {
     expect(await findFile(owner, fileId)).toBeNull();
     expect(await finishUpload(fileId, owner.userId)).toMatchObject({ name: "a b gnp.png", size: PNG.length });
     expect(await findFile(owner, fileId)).toMatchObject({ id: fileId });
-    expect(await findFile({ ...owner, isSuperAdmin: false }, fileId)).toBeNull();
+    expect(await findFile({ ...owner, isSuperAdmin: false, isAdmin: false }, fileId)).toBeNull();
   });
 
   it("deletes files that are not what they say", async () => {

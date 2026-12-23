@@ -85,12 +85,14 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-/** Super admins and course teachers. */
+/** Super admins, admins and course teachers. */
 export const staff = pgTable("staff", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id),
   isSuperAdmin: boolean("is_super_admin").notNull().default(false),
+  /** Can do everything except deciding who is super admin. */
+  isAdmin: boolean("is_admin").notNull().default(false),
   /** Shown on the home page. Empty means: use the name from Google. */
   displayName: text("display_name"),
   designation: text("designation"),

@@ -1,27 +1,15 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { GoogleSignInButton } from "@/components/account-buttons";
-import { buttonClass, Card, Label, linkClass, Message } from "@/components/ui";
+import { Label, Message } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { getViewer } from "@/server/auth/viewer";
 import { getPublicSemester } from "@/server/services/semesters";
 import { getAppIdentity } from "@/server/services/settings";
 import { getSetupState } from "@/server/services/setup";
 
-const steps = [
-  { title: "Sign in and register", text: "The team leader signs in with Google and enters the team and company." },
-  { title: "Wait for approval", text: "A course teacher checks the team and contacts the company." },
-  { title: "Attend and upload", text: "The leader collects the forms, then uploads photos and documents." },
-];
-
 async function SignInArea() {
-  const [setup, viewer] = await Promise.all([getSetupState(), getViewer()]);
-  if (viewer) {
-    return (
-      <Link href="/continue" className={`${buttonClass} w-full max-w-xs`}>
-        Continue
-      </Link>
-    );
-  }
+  const setup = await getSetupState();
   if (!setup.hasSuperAdmin) {
     return (
       <Message tone="info">
@@ -46,88 +34,32 @@ async function SignInArea() {
 }
 
 export default async function HomePage() {
-  const [{ title, banner }, semester] = await Promise.all([getAppIdentity(), getPublicSemester()]);
+  // People who are signed in go straight to their own part.
+  if (await getViewer()) redirect("/continue");
+  const [{ title, department, banner }, semester] = await Promise.all([getAppIdentity(), getPublicSemester()]);
+  const dates = [
+    semester?.opensAt && `Opens: ${formatDateTime(semester.opensAt)}`,
+    semester?.closesAt && `Closes: ${formatDateTime(semester.closesAt)}`,
+  ].filter(Boolean);
   return (
-    <div className="space-y-8">
-      <Card className="mx-auto max-w-md overflow-hidden p-0!">
-        {/* eslint-disable-next-line @next/next/no-img-element -- served from the database */}
-        <img src={banner.url} alt="" width={banner.width} height={banner.height} className="h-auto w-full" />
-        <div className="space-y-4 p-5 text-center sm:p-6">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <div className="space-y-2">
-            {semester && <p className="font-medium">{semester.name}</p>}
-            <Label tone={semester?.registration.open ? "success" : "neutral"}>
-              {semester?.registration.label ?? "Registration is closed"}
-            </Label>
-            {semester?.registration.open && semester.closesAt && semester.closesAt > new Date() && (
-              <p className="text-muted">Closes on {formatDateTime(semester.closesAt)}</p>
-            )}
-          </div>
-          <SignInArea />
+    <section className="mx-auto max-w-xl overflow-hidden rounded-xl border border-line bg-white shadow-sm sm:my-6">
+      {/* eslint-disable-next-line @next/next/no-img-element -- served from the database */}
+      <img src={banner.url} alt="" width={banner.width} height={banner.height} className="h-auto w-full" />
+      <div className="space-y-7 px-5 py-6 text-center sm:px-8">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+          {department && <p className="mt-1 text-base text-muted">{department}</p>}
         </div>
-      </Card>
-
-      <section aria-labelledby="how">
-        <h2 id="how" className="mb-3 text-lg font-semibold">
-          How it works
-        </h2>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {steps.map((step, index) => (
-            <li key={step.title} className="rounded-xl border border-line bg-white p-5">
-              <h3 className="font-semibold">
-                <span className="mr-2 inline-grid size-7 place-items-center rounded-full bg-green-light text-sm text-green-dark">
-                  {index + 1}
-                </span>
-                {step.title}
-              </h3>
-              <p className="mt-2 text-muted">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <h2 className="text-lg font-semibold">Course teachers</h2>
-          {semester?.teachers.length ? (
-            <ul className="mt-3 space-y-4">
-              {semester.teachers.map((teacher) => (
-                <li key={teacher.email}>
-                  <p className="font-medium">{teacher.name}</p>
-                  {teacher.designation && <p className="text-muted">{teacher.designation}</p>}
-                  <a href={`mailto:${teacher.email}`} className={`${linkClass} break-all`}>
-                    {teacher.email}
-                  </a>
-                  {teacher.phone && (
-                    <p>
-                      <a href={`tel:${teacher.phone.replace(/[^+\d]/g, "")}`} className={linkClass}>
-                        {teacher.phone}
-                      </a>
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-1 text-muted">Contact details will appear here when a semester starts.</p>
-          )}
-        </Card>
-        <Card>
-          <h2 className="text-lg font-semibold">Important dates</h2>
-          {semester?.dates.length ? (
-            <dl className="mt-3 space-y-3">
-              {semester.dates.map(({ label, at }) => (
-                <div key={`${label} ${at.toISOString()}`}>
-                  <dt className="font-medium">{label}</dt>
-                  <dd className="text-muted">{formatDateTime(at)}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="mt-1 text-muted">Dates will appear here when a semester starts.</p>
-          )}
-        </Card>
+        <div className="space-y-1 rounded-lg bg-page px-4 py-3">
+          <p className="flex flex-wrap items-center justify-center gap-2">
+            {semester && <strong className="font-semibold">{semester.name}</strong>}
+            <Label tone={semester?.registration.open ? "success" : "neutral"}>{semester?.registration.label ?? "Registration is closed"}</Label>
+          </p>
+          {dates.length > 0 && <p className="text-muted">{dates.join(" · ")}</p>}
+        </div>
+        <SignInArea />
+        <p className="text-xs text-muted">Only the team leader signs in for a team. Course teachers use their official Google account.</p>
       </div>
-    </div>
+    </section>
   );
 }

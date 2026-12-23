@@ -5,12 +5,10 @@ import { signIn } from "./sign-in";
 
 const semester = `/admin/s/${semesters.assigned.id}`;
 const publicPages = ["/", "/sign-in-problem", "/no-such-page"];
-const leaderPages = ["/register", "/team", "/team/uploads", "/team/requests"];
-const adminPages = [
-  "/admin", "/admin/settings", "/admin/activity", "/admin/people", "/admin/contact", "/admin/semesters/new", "/admin/settings/drive",
-  `${semester}/teams`, `${semester}/students`, `${semester}/companies`,
-  `${semester}/presentations`, `${semester}/notices`, `${semester}/settings`, `${semester}/students/upload`,
-];
+const leaderPages = ["/register", "/team", "/team/requests"];
+const manage = ["/admin/people", "/admin/settings", "/admin/settings/drive"];
+const semesterPages = ["", "/teams", "/students", "/students/upload", "/settings", "/settings/forms"];
+const adminPages = ["/admin", "/admin/contact", "/admin/semesters/new", ...manage, ...semesterPages.map((page) => `${semester}${page}`)];
 
 for (const path of [...publicPages, ...leaderPages, ...adminPages]) {
   test(`${path} is accessible, fits a phone and breaks no security rule`, async ({ page }) => {
@@ -48,11 +46,20 @@ test("the home page shows the title and never a course code", async ({ page }) =
   for (const code of [semesters.assigned.code, semesters.other.code]) expect(html).not.toContain(code);
 });
 
+test("signed-in people never stop at the home page", async ({ page }) => {
+  await signIn(page, people.owner);
+  await expect(page).toHaveURL("/admin");
+  await page.goto("/");
+  await expect(page).toHaveURL("/admin");
+  await page.getByRole("link", { name: `Open ${semesters.assigned.name}` }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+});
+
 test("the admin menu works by keyboard and marks the current page", async ({ page }) => {
   await signIn(page, people.owner);
   await expect(page).toHaveURL("/admin");
   await page.goto(`${semester}/teams`);
-  const students = page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Students" });
+  const students = page.getByRole("navigation", { name: "Semester" }).getByRole("link", { name: "Students" });
   await students.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Students" })).toBeVisible();
@@ -96,10 +103,11 @@ test("a student can't open admin pages, and signing out ends access", async ({ p
   await expect(page).toHaveURL("/");
 });
 
-test("a teacher signs in but can't open the super admin settings", async ({ page }) => {
+test("a teacher signs in but can't open the admin settings", async ({ page }) => {
   await signIn(page, people.teacher);
-  await expect(page.getByRole("heading", { level: 1, name: "Semesters" })).toBeVisible();
-  for (const path of ["/admin/settings", "/admin/settings/drive", "/admin/people", "/admin/semesters/new"]) {
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome, Invented Teacher" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Admin settings" })).toHaveCount(0);
+  for (const path of manage) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
   }
@@ -107,16 +115,17 @@ test("a teacher signs in but can't open the super admin settings", async ({ page
 
 test("a teacher sees only the assigned semester, also when changing the address", async ({ page }) => {
   await signIn(page, people.teacher);
-  await expect(page.getByRole("link", { name: semesters.assigned.name })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Open ${semesters.assigned.name}` })).toBeVisible();
   await expect(page.getByText(semesters.other.name)).toHaveCount(0);
-  for (const name of ["teams", "students", "students/upload", "companies", "presentations", "notices", "settings"]) {
-    await page.goto(`/admin/s/${semesters.other.id}/${name}`);
+  for (const name of semesterPages) {
+    await page.goto(`/admin/s/${semesters.other.id}${name}`);
     await expect(page.getByRole("heading", { name: "Page not found" }), name).toBeVisible();
     await expect(page.getByText(semesters.other.name), name).toHaveCount(0);
   }
   await page.goto(`${semester}/settings`);
-  await expect(page.getByText("Only a super admin can change these settings.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /save|archive|add date/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeVisible();
+  // Who teaches a semester is a decision of the admins.
+  await expect(page.getByRole("button", { name: /assign|remove/i })).toHaveCount(0);
 });
 
 test("an account without a confirmed email is refused", async ({ page }) => {

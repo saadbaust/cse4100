@@ -35,6 +35,13 @@ export async function requireStaff(): Promise<Viewer> {
   return viewer.isStaff ? viewer : notFound();
 }
 
+/** Admins and super admins. */
+export async function requireAdmin(): Promise<Viewer> {
+  const viewer = await requireUser();
+  return viewer.isAdmin ? viewer : notFound();
+}
+
+/** Only for the setup. */
 export async function requireSuperAdmin(): Promise<Viewer> {
   const viewer = await requireUser();
   return viewer.isSuperAdmin ? viewer : notFound();

@@ -30,7 +30,7 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 | Table | Holds | Important rules |
 |---|---|---|
 | `users` | Google account, name, blocked or not | Email is unique |
-| `staff` | Super admin or teacher, designation, phone, show phone or not | The last super admin can't be removed |
+| `staff` | Super admin, admin or teacher, designation, phone, show phone or not | The last super admin can't be removed |
 | `semester_teachers` | Which teacher has which semester | One row per pair |
 
 ### Semesters and students
@@ -91,7 +91,6 @@ Without a database, every address shows the "connect Neon" page.
 |---|---|
 | `/register` | Course code, then the registration form |
 | `/team` | What to do now, all steps, notices, presentation |
-| `/team/uploads` | Upload photos and documents |
 | `/team/requests` | Ask to change members or company |
 
 These addresses contain no team ID. The server finds the team from the login.
@@ -100,17 +99,16 @@ These addresses contain no team ID. The server finds the team from the login.
 
 | Address | Page |
 |---|---|
-| `/admin` | Choose a semester |
+| `/admin` | List of semesters |
+| `/admin/s/[semester]` | Dashboard of a semester |
 | `/admin/s/[semester]/teams` | Summary, search, filters, table, copy for CR |
 | `/admin/s/[semester]/teams/[team]` | Approval, details, files, notes, history |
 | `/admin/s/[semester]/students` | Student list and upload |
-| `/admin/s/[semester]/companies` | Companies and their history, shared by all semesters |
-| `/admin/s/[semester]/presentations` | Schedule |
-| `/admin/s/[semester]/notices` | Notices |
 | `/admin/s/[semester]/settings` | Dates, course code, files, ID card deletion |
 | `/admin/s/[semester]/settings/forms` | Printed forms, who signs the letter, and the space for the letterhead |
-| `/admin/settings` | App details, people, semesters, Google accounts (super admin) |
-| `/admin/activity` | Activity log |
+| `/admin/people` | Admins and course teachers (admins only) |
+| `/admin/settings` | App details, Head, pictures, Google login (admins only) |
+| `/admin/settings/drive` | Google Drive (admins only) |
 
 ### Print, without footer
 

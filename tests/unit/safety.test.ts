@@ -21,7 +21,7 @@ it("checks permission in every private page", () => {
   const privatePages = sources.filter(({ file }) => /^app\/(admin|\(site\)\/(team|register))\/.*page\.tsx$/.test(file));
   expect(privatePages.length).toBeGreaterThan(10);
   for (const { file, text } of privatePages) {
-    expect(text, file).toMatch(/await require(User|Staff|SuperAdmin)\(\)|await requireSemester\(/);
+    expect(text, file).toMatch(/await require(User|Staff|Admin|SuperAdmin)\(\)|await requireSemester\(/);
   }
 });
 
@@ -38,7 +38,7 @@ it("starts every admin and leader action with a permission check", () => {
   expect(actions.length).toBeGreaterThan(12);
   for (const { file, body } of actions) {
     const [name, firstLine] = [body.split("(")[0], body.slice(body.indexOf("{\n") + 2).split("\n")[0]];
-    expect(firstLine, `${file} ${name}`).toMatch(file.startsWith("app/admin/") ? /await require(Staff|SuperAdmin|Semester)\(/ : /await requireUser\(/);
+    expect(firstLine, `${file} ${name}`).toMatch(file.startsWith("app/admin/") ? /await require(Staff|Admin|SuperAdmin|Semester)\(/ : /await requireUser\(/);
   }
 });
 

@@ -33,7 +33,7 @@ export default async function RequestsPage() {
 
       {requests.length > 0 && (
         <Card className="space-y-4">
-          <h2 className="text-lg font-semibold">Your requests</h2>
+          <h2 className="text-base font-semibold">Your requests</h2>
           <ul className="divide-y divide-line">
             {requests.map((request) => (
               <li key={request.id} className="space-y-3 py-4">

@@ -68,10 +68,10 @@ function plannedState(semester: Semester, now: Date): RegistrationState {
   return { open: true, label: "Registration is open" };
 }
 
-/** Super admins see every semester. Teachers see only the ones assigned to them. */
+/** Admins see every semester. Teachers see only the ones assigned to them. */
 function visibleTo(viewer: Viewer) {
   if (!viewer.isStaff) return sql`false`;
-  if (viewer.isSuperAdmin) return undefined;
+  if (viewer.isAdmin) return undefined;
   return sql`EXISTS (SELECT 1 FROM ${semesterTeachers} WHERE ${semesterTeachers.semesterId} = ${semesters.id} AND ${semesterTeachers.userId} = ${viewer.userId})`;
 }
 
@@ -117,7 +117,8 @@ async function copyForms(tx: Transaction, from: string, to: string) {
     SELECT ${to}, kind, name, mime_type, data FROM ${formFiles} WHERE semester_id = ${from}`);
 }
 
-export async function createSemester(values: SemesterValues, userId: string): Promise<string> {
+/** A teacher who creates a semester becomes its course teacher. */
+export async function createSemester(values: SemesterValues, { userId, isAdmin }: Pick<Viewer, "userId" | "isAdmin">): Promise<string> {
   return getDb()
     .transaction(async (tx) => {
       const [last] = await tx
@@ -130,6 +131,7 @@ export async function createSemester(values: SemesterValues, userId: string): Pr
         .values({ ...values, padTopMargin: last?.padTopMargin })
         .returning({ id: semesters.id });
       if (last) await copyForms(tx, last.id, row!.id);
+      if (!isAdmin) await tx.insert(semesterTeachers).values({ semesterId: row!.id, userId });
       await logActivity(tx, "Created a semester", userId, { semesterId: row!.id, detail: values.name });
       return row!.id;
     })
@@ -215,8 +217,12 @@ export async function getPublicSemester(now = new Date()) {
     .orderBy(desc(semesters.createdAt));
   // A new semester may be prepared while the last one is still open.
   const semester = active.find((row) => registrationState(row, driveReady, now).open) ?? active[0];
-  if (!semester) return null;
+  return semester ? describeSemester(semester, now) : null;
+}
 
+/** Contacts and dates for the people who take part. It must never include the course code. */
+export async function describeSemester(semester: Semester, now = new Date()) {
+  const driveReady = await isDriveReady();
   const [dates, teachers] = await Promise.all([
     listImportantDates(semester.id),
     getDb()
@@ -244,6 +250,7 @@ export async function getPublicSemester(now = new Date()) {
   return {
     name: semester.name,
     registration: registrationState(semester, driveReady, now),
+    opensAt: registrationOpensAt,
     closesAt: registrationClosesAt,
     dates: allDates.sort((a, b) => a.at.getTime() - b.at.getTime()),
     teachers,

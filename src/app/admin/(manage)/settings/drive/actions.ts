@@ -7,7 +7,7 @@ import { formatSize } from "@/lib/files";
 import type { FormState } from "@/lib/form-state";
 import { createConnectState } from "@/server/auth/connect-cookie";
 import { currentOrigin } from "@/server/auth/origin";
-import { requireSuperAdmin } from "@/server/auth/viewer";
+import { requireAdmin } from "@/server/auth/viewer";
 import { createEmptyFile, deleteFile, newDriveId } from "@/server/google/drive";
 import { saveForm, withMessage } from "@/server/save-form";
 import { ensureSemesterFolders } from "@/server/services/drive-folders";
@@ -18,7 +18,7 @@ import { CONNECT_CALLBACK, getGoogleCredentials, testGoogleValues } from "@/serv
 import { listSemesters } from "@/server/services/semesters";
 
 export async function connect(): Promise<FormState> {
-  await requireSuperAdmin();
+  await requireAdmin();
   const [origin, google] = await Promise.all([currentOrigin(), getGoogleCredentials()]);
   if (google.state !== "ready") return { error: "Save the Google login values first." };
   // Google would show its own error page. This explains the problem here instead.
@@ -28,7 +28,7 @@ export async function connect(): Promise<FormState> {
 }
 
 export async function testConnection(): Promise<FormState> {
-  await requireSuperAdmin();
+  await requireAdmin();
   const result = await withMessage(async (): Promise<FormState> => {
     const { storageQuota } = await readAbout((await getDriveAccess()).token);
     const id = await newDriveId();
@@ -44,7 +44,7 @@ export async function testConnection(): Promise<FormState> {
 }
 
 export async function startTestUpload(input: unknown): Promise<{ fileId: string; uploadUrl: string } | { error: string }> {
-  const viewer = await requireSuperAdmin();
+  const viewer = await requireAdmin();
   const upload = uploadSchema.safeParse(input);
   if (!upload.success) return { error: upload.error.issues[0]?.message ?? "This file can't be used." };
   return withMessage(async () => {
@@ -62,16 +62,16 @@ export async function startTestUpload(input: unknown): Promise<{ fileId: string;
 }
 
 export async function finishTestUpload(fileId: string): Promise<FormState> {
-  const viewer = await requireSuperAdmin();
+  const viewer = await requireAdmin();
   return saveForm(z.uuid(), fileId, (id) => finishUpload(id, viewer.userId));
 }
 
 export async function cancelTestUpload(fileId: string): Promise<FormState> {
-  const viewer = await requireSuperAdmin();
+  const viewer = await requireAdmin();
   return saveForm(z.uuid(), fileId, (id) => cancelUpload(id, viewer.userId));
 }
 
 export async function removeTestFile(fileId: string): Promise<FormState> {
-  await requireSuperAdmin();
+  await requireAdmin();
   return saveForm(z.uuid(), fileId, deleteTestFile);
 }

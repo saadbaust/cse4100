@@ -121,7 +121,7 @@ export async function findFile(viewer: Viewer, id: string): Promise<StoredFile |
   if (!z.uuid().safeParse(id).success) return null;
   const [file] = await getDb().select().from(files).where(and(eq(files.id, id), isNotNull(files.checkedAt)));
   if (!file || !(await findSemester(viewer, file.semesterId))) return null;
-  return file.kind !== "test" || viewer.isSuperAdmin ? file : null;
+  return file.kind !== "test" || viewer.isAdmin ? file : null;
 }
 
 export async function openFile(file: StoredFile) {

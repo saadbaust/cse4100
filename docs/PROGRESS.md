@@ -10,7 +10,7 @@
 
 - Upload the three forms, and enter the course teacher and the Head.
 - Print one team on the pad. Tell the paper size of the pad and the height of its printed part.
-- Revisions after looking at everything.
+- Look at the new design and the three roles on the live site, and send more revisions.
 - Keep registration closed except while testing or when the semester really starts, because the real student list is on the live site.
 
 ## Not verified

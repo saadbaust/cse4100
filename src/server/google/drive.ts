@@ -11,10 +11,10 @@ type Reason = "missing" | "exists" | "full" | "busy" | "disabled" | "refused";
 const messages: Record<Reason, string> = {
   missing: "The file is not in Google Drive any more.",
   exists: "The file already exists in Google Drive.",
-  full: "Google Drive is full. A super admin has to free some space.",
+  full: "Google Drive is full. An admin has to free some space.",
   busy: "Google Drive is not answering well at the moment. Nothing was lost. Wait a minute and try again.",
   disabled: DRIVE_API_OFF,
-  refused: "Google Drive refused the request. A super admin can test the connection in App settings.",
+  refused: "Google Drive refused the request. An admin can test the connection in Admin settings.",
 };
 
 export class DriveError extends UserError {

@@ -36,7 +36,7 @@ function Conflicts({ conflicts, semesterId, own }: { conflicts: Team["conflicts"
   }));
   return (
     <Card className="space-y-4 border-error!">
-      <h2 className="text-lg font-semibold text-error">Conflict</h2>
+      <h2 className="text-base font-semibold text-error">Conflict</h2>
       <p>A student can be in only one approved team. Call both leaders before you decide.</p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg bg-page p-4">
@@ -94,7 +94,7 @@ function CompanySteps({ team, canEdit, semesterId, teamId }: { team: Team; canEd
   const time = (date: Date | null) => date && formatDateTime(date);
   return (
     <Card className="space-y-4">
-      <h2 className="text-lg font-semibold">Progress</h2>
+      <h2 className="text-base font-semibold">Progress</h2>
       <Details
         rows={[
           ["Company emailed", time(placement.emailedAt)],
@@ -106,23 +106,23 @@ function CompanySteps({ team, canEdit, semesterId, teamId }: { team: Team; canEd
       />
       {progress === "approved" && (
         <p className="text-muted">
-          Write to the company from your own email: <strong className="break-all">{placement.contactEmail}</strong>. Then press the button.
+          Write to the company from your own email: <strong className="break-words">{placement.contactEmail}</strong>. Then press the button.
         </p>
       )}
       {isReplyLate(progress, placement) && <Message tone="warning">The company has not replied for 5 days. Please ask again.</Message>}
       {progress === "declined" && <Message tone="info">The leader is asked to enter a new company. You get a request then.</Message>}
       {canEdit && (next.length > 0 || back) && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
           {next.map((step) => (
             <ActionForm
               key={step}
               action={markStep.bind(null, semesterId, teamId, step, true)}
               submit={stepNames[step].button}
               confirm={stepNames[step].confirm}
-              quiet={step === "declined"}
+              look={step === "declined" ? "danger" : undefined}
             />
           ))}
-          {back && <ActionForm key={`back-${back}`} action={markStep.bind(null, semesterId, teamId, back, false)} submit={stepNames[back].back} quiet />}
+          {back && <ActionForm key={`back-${back}`} action={markStep.bind(null, semesterId, teamId, back, false)} submit={stepNames[back].back} look="quiet" />}
         </div>
       )}
     </Card>
@@ -130,10 +130,10 @@ function CompanySteps({ team, canEdit, semesterId, teamId }: { team: Team; canEd
 }
 
 /** Finished Word files, made when someone presses the button. */
-function FormsToPrint({ kinds, missing, isSuperAdmin, semesterId, teamId }: { kinds: FormKind[]; missing: string[]; isSuperAdmin: boolean } & Ids) {
+function FormsToPrint({ kinds, missing, isAdmin, semesterId, teamId }: { kinds: FormKind[]; missing: string[]; isAdmin: boolean } & Ids) {
   return (
     <Card className="space-y-4">
-      <h2 className="text-lg font-semibold">Forms to print</h2>
+      <h2 className="text-base font-semibold">Forms to print</h2>
       <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {FORM_KINDS.filter((kind) => kinds.includes(kind)).map((kind) => (
@@ -145,7 +145,7 @@ function FormsToPrint({ kinds, missing, isSuperAdmin, semesterId, teamId }: { ki
       {missing.length > 0 && (
         <Message tone="warning">
           The letter still needs {missing.join(", ")}.{" "}
-          {isSuperAdmin && (
+          {isAdmin && (
             <Link href={`/admin/s/${semesterId}/settings/forms`} className={linkClass}>
               Enter it now
             </Link>
@@ -155,7 +155,7 @@ function FormsToPrint({ kinds, missing, isSuperAdmin, semesterId, teamId }: { ki
       {kinds.length < FORM_KINDS.length && (
         <p className="text-muted">
           Not uploaded yet: {FORM_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => FORMS[kind].title.toLowerCase()).join(", ")}.{" "}
-          {isSuperAdmin && (
+          {isAdmin && (
             <Link href={`/admin/s/${semesterId}/settings/forms`} className={linkClass}>
               Upload the files
             </Link>
@@ -170,7 +170,7 @@ function Decision({ team, semesterId, teamId }: { team: Team } & Ids) {
   return (
     <>
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">Approve</h2>
+        <h2 className="text-base font-semibold">Approve</h2>
         <ActionForm action={approve.bind(null, semesterId, teamId)} submit="Approve this team" busy="Approving…">
           <input type="hidden" name="submittedAt" value={team.team.submittedAt.toISOString()} />
           <div>
@@ -181,9 +181,9 @@ function Decision({ team, semesterId, teamId }: { team: Team } & Ids) {
         </ActionForm>
       </Card>
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">Reject</h2>
+        <h2 className="text-base font-semibold">Reject</h2>
         <p className="text-muted">The photo of the ID card is deleted. The leader reads your reason, corrects the form and sends it again.</p>
-        <ActionForm action={reject.bind(null, semesterId)} submit="Reject this team" busy="Rejecting…" quiet>
+        <ActionForm action={reject.bind(null, semesterId)} submit="Reject this team" busy="Rejecting…" look="danger">
           <input type="hidden" name="team" value={teamId} />
           <TextArea label="Reason" name="reason" required maxLength={500} />
         </ActionForm>
@@ -195,7 +195,7 @@ function Decision({ team, semesterId, teamId }: { team: Team } & Ids) {
 function OpenRequest({ request, semesterId, teamId }: { request: ChangeRequest } & Ids) {
   return (
     <Card className="space-y-4 border-info!">
-      <h2 className="text-lg font-semibold">The leader asks for a change</h2>
+      <h2 className="text-base font-semibold">The leader asks for a change</h2>
       <RequestDetails request={request} />
       <ActionForm action={acceptRequest.bind(null, semesterId, teamId, request.id)} submit="Approve the change" busy="Saving…">
         {request.kind === "company" && <Checkbox name="companyVerified">The new company is verified</Checkbox>}
@@ -203,7 +203,7 @@ function OpenRequest({ request, semesterId, teamId }: { request: ChangeRequest }
       <details>
         <summary className={`${linkClass} cursor-pointer`}>Refuse the change</summary>
         <div className="pt-3">
-          <ActionForm action={declineRequest.bind(null, semesterId, teamId, request.id)} submit="Refuse the change" quiet>
+          <ActionForm action={declineRequest.bind(null, semesterId, teamId, request.id)} submit="Refuse the change" look="quiet">
             <Field label="Reason for the leader" name="reason" required maxLength={500} />
           </ActionForm>
         </div>
@@ -226,15 +226,93 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
   const canEdit = !semester.archivedAt;
   const others = members.filter(({ id }) => id !== leader.id);
 
+  const isApproved = team.status === "approved";
+  // What a teacher does stands beside the details. On a phone it comes first for an approved team, and last while a decision is needed.
+  const side = (
+    <div className="space-y-5 lg:col-start-2 lg:row-start-1">
+      {canEdit &&
+        requests.filter(({ status }) => status === "open").map((request) => <OpenRequest key={request.id} request={request} {...ids} />)}
+
+      {team.status === "approved" && (
+        <>
+          <CompanySteps team={found} canEdit={canEdit} {...ids} />
+          <FormsToPrint kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} isAdmin={viewer.isAdmin} {...ids} />
+        </>
+      )}
+
+      {canEdit && team.status === "pending" && <Decision team={found} {...ids} />}
+
+      {canEdit && (
+        <Card className="py-3!">
+          <details>
+            <summary className={`${linkClass} cursor-pointer`}>Change the leader or the login email</summary>
+            <div className="space-y-4 py-3">
+              <p className="text-muted">The new Google account can open the team page at once. The old account can&apos;t open it any more.</p>
+              <ActionForm action={saveLeader.bind(null, semester.id, team.id)} submit="Save leader" confirm="Change who manages this team?">
+                <SelectField
+                  label="Team leader"
+                  name="leaderId"
+                  defaultValue={leader.id}
+                  options={members.map(({ id, studentId, name }) => ({ value: id, label: `${studentId} ${name}` }))}
+                />
+                <Field label="Leader's phone number" name="phone" type="tel" defaultValue={team.phone} required maxLength={25} />
+                <Field label="Leader's Google account email" name="email" type="email" defaultValue={login.email} required maxLength={254} />
+              </ActionForm>
+            </div>
+          </details>
+        </Card>
+      )}
+
+      {canEdit && team.status === "approved" && (
+        <Card className="space-y-4">
+          <h2 className="text-base font-semibold">Undo the approval</h2>
+          <p className="text-muted">The students become free again, and the team waits for a new decision. It keeps its group number.</p>
+          {placement.emailedAt && (
+            <Message tone="warning">
+              {placement.companyName} was already emailed about this team. If the team doesn&apos;t go there, tell the company yourself.
+            </Message>
+          )}
+          <ActionForm
+            action={undo.bind(null, semester.id, team.id, placement.emailedAt !== null)}
+            submit="Undo the approval"
+            busy="Undoing…"
+            confirm={`${placement.emailedAt ? "The company was already emailed! " : ""}Undo the approval of this team? Its students can then be chosen by other teams.`}
+            look="danger"
+          />
+        </Card>
+      )}
+
+      {canEdit && team.status !== "approved" && (
+        <Card className="space-y-4">
+          <h2 className="text-base font-semibold">{login.blockedAt ? "Unblock the Google account" : "Fake request?"}</h2>
+          <p className="text-muted">
+            {login.blockedAt
+              ? "The person can sign in again."
+              : "Blocking stops this Google account from signing in. A waiting registration is rejected."}
+          </p>
+          <ActionForm
+            action={block.bind(null, semester.id, team.id, !login.blockedAt)}
+            submit={login.blockedAt ? "Unblock this account" : "Block this account"}
+            confirm={login.blockedAt ? undefined : `Block ${login.email}?`}
+            look="quiet"
+          />
+        </Card>
+      )}
+
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       <Link href={`/admin/s/${semester.id}/teams`} className={linkClass}>
         Back to all teams
       </Link>
-      <div className="flex flex-wrap items-start justify-between gap-x-3">
-        <PageHeading title={team.groupNumber === null ? "New team" : groupName(team.groupNumber)}>{placement.companyName}</PageHeading>
-        <TeamStatus status={progressOf(team.status, placement)} />
-      </div>
+      <PageHeading
+        title={team.groupNumber === null ? "New team" : groupName(team.groupNumber)}
+        side={<TeamStatus status={progressOf(team.status, placement)} />}
+      >
+        {placement.companyName}
+      </PageHeading>
 
       {team.status === "rejected" && (
         <Message tone="info">
@@ -249,20 +327,13 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           <ActionForm action={makeFolder.bind(null, semester.id, team.id)} submit="Make the folder now" busy="Making the folder…" />
         </Card>
       )}
-      {canEdit &&
-        requests.filter(({ status }) => status === "open").map((request) => <OpenRequest key={request.id} request={request} {...ids} />)}
-
-      {team.status === "approved" && (
-        <>
-          <CompanySteps team={found} canEdit={canEdit} {...ids} />
-          <FormsToPrint kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} isSuperAdmin={viewer.isSuperAdmin} {...ids} />
-        </>
-      )}
-
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        {isApproved && side}
+        <div className="space-y-5 lg:col-start-1 lg:row-start-1">
       <Card>
         <div className="grid gap-5 md:grid-cols-2">
           <div>
-            <h2 className="mb-3 text-lg font-semibold">ID card of the leader</h2>
+            <h2 className="mb-3 text-base font-semibold">ID card of the leader</h2>
             {idCard ? (
               <a href={`/api/files/${idCard}`} target="_blank" rel="noopener" className="block">
                 {/* eslint-disable-next-line @next/next/no-img-element -- private file, checked on every request */}
@@ -273,8 +344,8 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
             )}
           </div>
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold">Chosen by the leader</h2>
-            <div className="rounded-lg bg-green-light p-4 text-lg break-words">
+            <h2 className="text-base font-semibold">Chosen by the leader</h2>
+            <div className="rounded-lg bg-green-light p-4 text-base break-words">
               <p className="font-semibold">{leader.studentId}</p>
               <p>{leader.name}</p>
             </div>
@@ -292,7 +363,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       <Conflicts conflicts={conflicts} semesterId={semester.id} own={found} />
 
       <Card className="space-y-3">
-        <h2 className="text-lg font-semibold">Other members</h2>
+        <h2 className="text-base font-semibold">Other members</h2>
         {others.length === 0 ? (
           <p className="text-muted">None. The leader goes alone.</p>
         ) : (
@@ -307,7 +378,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">Company</h2>
+        <h2 className="text-base font-semibold">Company</h2>
         {!placement.verifiedAt && usesFreeEmail(placement.contactEmail) && (
           <Message tone="warning">This company uses a free email address. Check that it is real.</Message>
         )}
@@ -338,21 +409,19 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           ]}
         />
         {canEdit && team.status === "approved" && !placement.verifiedAt && (
-          <ActionForm action={verify.bind(null, semester.id, team.id)} submit="The company is verified" quiet />
+          <ActionForm action={verify.bind(null, semester.id, team.id)} submit="The company is verified" look="quiet" />
         )}
       </Card>
 
-      {canEdit && team.status === "pending" && <Decision team={found} {...ids} />}
-
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">Private notes</h2>
+        <h2 className="text-base font-semibold">Private notes</h2>
         <p className="text-muted">Only teachers see these notes.</p>
         {notes.length > 0 && (
           <ul className="space-y-3">
             {notes.map((note) => (
               <li key={note.id} className="rounded-lg bg-page p-3">
                 <p className="break-words whitespace-pre-line">{note.text}</p>
-                <p className="mt-1 text-sm text-muted">
+                <p className="mt-1 text-xs text-muted">
                   {note.by}, {formatDateTime(note.at)}
                 </p>
               </li>
@@ -360,89 +429,35 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           </ul>
         )}
         {canEdit && (
-          <ActionForm action={saveNote.bind(null, semester.id, team.id)} submit="Add note" clearAfterSaving quiet>
+          <ActionForm action={saveNote.bind(null, semester.id, team.id)} submit="Add note" clearAfterSaving look="quiet">
             <TextArea label="New note" name="text" required maxLength={2000} />
           </ActionForm>
         )}
       </Card>
 
-      {canEdit && (
-        <Card className="py-3!">
-          <details>
-            <summary className={`${linkClass} cursor-pointer`}>Change the leader or the login email</summary>
-            <div className="space-y-4 py-3">
-              <p className="text-muted">The new Google account can open the team page at once. The old account can&apos;t open it any more.</p>
-              <ActionForm action={saveLeader.bind(null, semester.id, team.id)} submit="Save leader" confirm="Change who manages this team?">
-                <SelectField
-                  label="Team leader"
-                  name="leaderId"
-                  defaultValue={leader.id}
-                  options={members.map(({ id, studentId, name }) => ({ value: id, label: `${studentId} ${name}` }))}
-                />
-                <Field label="Leader's phone number" name="phone" type="tel" defaultValue={team.phone} required maxLength={25} />
-                <Field label="Leader's Google account email" name="email" type="email" defaultValue={login.email} required maxLength={254} />
-              </ActionForm>
-            </div>
-          </details>
-        </Card>
-      )}
-
-      {canEdit && team.status === "approved" && (
-        <Card className="space-y-4">
-          <h2 className="text-lg font-semibold">Undo the approval</h2>
-          <p className="text-muted">The students become free again, and the team waits for a new decision. It keeps its group number.</p>
-          {placement.emailedAt && (
-            <Message tone="warning">
-              {placement.companyName} was already emailed about this team. If the team doesn&apos;t go there, tell the company yourself.
-            </Message>
-          )}
-          <ActionForm
-            action={undo.bind(null, semester.id, team.id, placement.emailedAt !== null)}
-            submit="Undo the approval"
-            busy="Undoing…"
-            confirm={`${placement.emailedAt ? "The company was already emailed! " : ""}Undo the approval of this team? Its students can then be chosen by other teams.`}
-            quiet
-          />
-        </Card>
-      )}
-
-      {canEdit && team.status !== "approved" && (
-        <Card className="space-y-4">
-          <h2 className="text-lg font-semibold">{login.blockedAt ? "Unblock the Google account" : "Fake request?"}</h2>
-          <p className="text-muted">
-            {login.blockedAt
-              ? "The person can sign in again."
-              : "Blocking stops this Google account from signing in. A waiting registration is rejected."}
-          </p>
-          <ActionForm
-            action={block.bind(null, semester.id, team.id, !login.blockedAt)}
-            submit={login.blockedAt ? "Unblock this account" : "Block this account"}
-            confirm={login.blockedAt ? undefined : `Block ${login.email}?`}
-            quiet
-          />
-        </Card>
-      )}
-
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">History</h2>
+        <h2 className="text-base font-semibold">History</h2>
         <ul className="space-y-3">
           {history.map((entry) => (
             <li key={entry.id} className="break-words">
               {entry.action}
               {entry.detail && `: ${entry.detail}`}
-              <span className="block text-sm text-muted">
+              <span className="block text-xs text-muted">
                 {entry.by ?? "The app"}, {formatDateTime(entry.at)}
               </span>
             </li>
           ))}
           <li>
             Last sent from {team.submittedEmail}
-            <span className="block text-sm break-all text-muted">
+            <span className="block text-xs break-all text-muted">
               {formatDateTime(team.submittedAt)}, IP address {team.submittedIp ?? "unknown"}
             </span>
           </li>
         </ul>
       </Card>
+        </div>
+        {!isApproved && side}
+      </div>
     </div>
   );
 }

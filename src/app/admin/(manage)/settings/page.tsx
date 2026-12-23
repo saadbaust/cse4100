@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ActionForm, Field, FileField } from "@/components/form";
-import { Card, linkClass, PageHeading } from "@/components/ui";
+import { Card, PageHeading } from "@/components/ui";
 import { GoogleValueFields } from "@/app/(site)/setup/forms";
 import { GoogleGuide } from "@/app/(site)/setup/google-guide";
 import { currentOrigin } from "@/server/auth/origin";
-import { requireSuperAdmin } from "@/server/auth/viewer";
+import { requireAdmin } from "@/server/auth/viewer";
 import { getHead } from "@/server/services/forms";
 import { getAppIdentity } from "@/server/services/settings";
 import { saveDetails, saveGoogle, saveHeadInfo, savePicture } from "./actions";
 
-export const metadata: Metadata = { title: "App settings" };
+export const metadata: Metadata = { title: "App details" };
 
 const pictures = [
   { kind: "logo", title: "Logo", hint: "Shown at the top of every page. PNG or JPG, smaller than 4 MB." },
@@ -18,14 +17,15 @@ const pictures = [
 ] as const;
 
 export default async function AppSettingsPage() {
-  await requireSuperAdmin();
+  await requireAdmin();
   const [app, head, origin] = await Promise.all([getAppIdentity(), getHead(), currentOrigin()]);
   return (
-    <div className="max-w-2xl space-y-5">
-      <PageHeading title="App settings">These settings are used in all semesters.</PageHeading>
+    <div className="space-y-5">
+      <PageHeading title="App details">Used in all semesters.</PageHeading>
 
+      <div className="grid items-start gap-5 md:grid-cols-2">
       <Card>
-        <h2 className="mb-3 text-lg font-semibold">App details</h2>
+        <h2 className="mb-3 text-base font-semibold">App details</h2>
         <ActionForm action={saveDetails} submit="Save details">
           <Field label="App title" name="title" defaultValue={app.title} required maxLength={80} />
           <Field label="Department name" name="department" defaultValue={app.department ?? ""} hint="Shown under the title on every page." maxLength={120} />
@@ -34,7 +34,7 @@ export default async function AppSettingsPage() {
 
       <div id="head">
         <Card>
-          <h2 className="mb-3 text-lg font-semibold">Head of the department</h2>
+          <h2 className="mb-3 text-base font-semibold">Head of the department</h2>
           <ActionForm action={saveHeadInfo} submit="Save Head">
             <Field label="Name of the Head" name="name" defaultValue={head.name ?? ""} hint="Printed on the application letters of all semesters." maxLength={120} />
             <Field label="Designation of the Head" name="title" defaultValue={head.title ?? ""} maxLength={120} />
@@ -44,25 +44,18 @@ export default async function AppSettingsPage() {
 
       {pictures.map(({ kind, title, hint }) => (
         <Card key={kind} className="space-y-4">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-base font-semibold">{title}</h2>
           {/* eslint-disable-next-line @next/next/no-img-element -- served from the database */}
           <img src={app[kind].url} alt={`Current ${kind}`} width={app[kind].width} height={app[kind].height} className="h-auto max-h-40 w-auto max-w-full rounded border border-line" />
-          <ActionForm action={savePicture.bind(null, kind)} submit={`Save ${kind}`} busy="Uploading…" clearAfterSaving quiet>
+          <ActionForm action={savePicture.bind(null, kind)} submit={`Save ${kind}`} busy="Uploading…" clearAfterSaving look="quiet">
             <FileField label={`New ${kind}`} name="picture" accept="image/png,image/jpeg,image/webp" hint={hint} maxMegabytes={4} />
           </ActionForm>
         </Card>
       ))}
-
-      <Card className="space-y-2">
-        <h2 className="text-lg font-semibold">Google Drive</h2>
-        <p className="text-muted">Keeps ID card photos, documents and reports.</p>
-        <Link href="/admin/settings/drive" className={linkClass}>
-          Connect or test Google Drive
-        </Link>
-      </Card>
+      </div>
 
       <Card>
-        <h2 className="text-lg font-semibold">Google login</h2>
+        <h2 className="text-base font-semibold">Google login</h2>
         <details>
           <summary className="flex min-h-11 cursor-pointer items-center text-green underline underline-offset-2">
             Change the Google values

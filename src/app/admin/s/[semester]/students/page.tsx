@@ -57,7 +57,7 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
             <EmptyState title="No student found">Check the spelling, or search for a part of the ID.</EmptyState>
           ) : (
             <div className="space-y-2">
-              {canEdit && <p className="text-sm text-muted">Press a student ID to edit or remove the student.</p>}
+              {canEdit && <p className="text-xs text-muted">Press a student ID to edit or remove the student.</p>}
               <TableBox label="Student list">
               <thead>
                 <tr>
