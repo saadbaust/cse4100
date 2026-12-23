@@ -114,7 +114,7 @@ export const semesters = pgTable(
     registrationOpensAt: time("registration_opens_at"),
     registrationClosesAt: time("registration_closes_at"),
     registrationSwitch: registrationSwitch("registration_switch").notNull().default("by-date"),
-    registrationsPerHour: integer("registrations_per_hour").notNull().default(30),
+    registrationsPerHour: integer("registrations_per_hour").notNull().default(100),
     /** Set when too many registrations arrive in an hour. A super admin has to look and resume. */
     registrationPausedAt: time("registration_paused_at"),
     /** Registrations before this moment do not count towards the hourly limit. */
@@ -382,7 +382,7 @@ export const activityLog = pgTable(
 
 /** The Google account that keeps the files. */
 export const googleConnections = pgTable("google_connections", {
-  purpose: text("purpose", { enum: ["drive", "email"] }).primaryKey(),
+  purpose: text("purpose", { enum: ["drive"] }).primaryKey(),
   /** Google's own ID for the account, because an email address can change. */
   accountId: text("account_id").notNull(),
   email: text("email").notNull(),
@@ -390,7 +390,7 @@ export const googleConnections = pgTable("google_connections", {
   /** Set when Google refuses the saved permission. The super admin has to connect again. */
   brokenAt: time("broken_at"),
   connectedAt: time("connected_at").notNull().defaultNow(),
-});
+}, (table) => [check("google_connections_only_drive", sql`${table.purpose} = 'drive'`)]);
 
 /** Folders the app made. The key says what a folder is for, so that each is made only once. */
 export const driveFolders = pgTable(

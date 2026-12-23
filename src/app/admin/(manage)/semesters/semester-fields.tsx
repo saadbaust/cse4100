@@ -40,7 +40,7 @@ export function SemesterFields({ values }: { values: Partial<Semester> }) {
           min={1}
           max={1000}
           required
-          defaultValue={values.registrationsPerHour ?? 30}
+          defaultValue={values.registrationsPerHour ?? 100}
         />
       </div>
       <p className="text-xs text-muted">All times are in Bangladesh time.</p>
