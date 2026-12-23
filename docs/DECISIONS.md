@@ -113,3 +113,4 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 95 | The sign-in button is green with the Google logo on a white circle. This replaces Google's standard white button. | Same as the owner's other app. |
 | 96 | Pages that are not built yet are not in the menu. | They made the admin area confusing. |
 | 97 | The pad is A4. The Word files hold the space for the letterhead, 5 cm at the top. There is no margin setting. | Owner's choice on 23 Dec 2026. |
+| 98 | The banner on the home page is cut to a wide 16:9 shape around its middle. This replaces "shown whole, never cropped" in the spec. | Same as the owner's other app. A square banner pushed the sign-in button off the screen. |

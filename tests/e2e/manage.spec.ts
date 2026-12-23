@@ -177,6 +177,9 @@ test("app details, pictures and dates appear on the home page", async ({ request
   await expect(visitor.getByText("Opens: 1 Jan 2031, 9:00 am")).toBeVisible();
   const banner = visitor.locator('main img[src^="/api/assets/"]');
   expect(await banner.evaluate((image: HTMLImageElement) => image.naturalWidth / image.naturalHeight)).toBe(4);
+  const box = (await banner.boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+  await expect(visitor.getByRole("button", { name: "Sign in with Google" })).toBeInViewport();
   const response = await request.get((await banner.getAttribute("src"))!);
   expect(response.headers()["cache-control"]).toContain("immutable");
   expect((await request.get("/api/assets/33333333-3333-4333-8333-333333333333")).status()).toBe(404);

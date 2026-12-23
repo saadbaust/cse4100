@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "App details" };
 
 const pictures = [
   { kind: "logo", title: "Logo", hint: "Shown at the top of every page. PNG or JPG, smaller than 4 MB." },
-  { kind: "banner", title: "Banner", hint: "Shown whole on the home page. PNG or JPG, smaller than 4 MB." },
+  { kind: "banner", title: "Banner", hint: "Shown on the home page, cut to a wide shape around its middle. PNG or JPG, smaller than 4 MB." },
 ] as const;
 
 export default async function AppSettingsPage() {
