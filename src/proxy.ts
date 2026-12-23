@@ -8,6 +8,8 @@ function contentSecurityPolicy(nonce: string) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     development ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' blob: data:",
+    // Files go straight from the browser to Google Drive.
+    `connect-src 'self' https://www.googleapis.com${development ? " ws:" : ""}`,
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

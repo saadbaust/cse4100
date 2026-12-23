@@ -63,3 +63,9 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 45 | Old `.xls` files are refused, with a message that explains how to save as `.xlsx`. | It avoids a large extra library for an outdated format. |
 | 47 | From the university's student list, the app saves only **Roll** (as the student ID), Name and Section. Phone, registration number, credits, quota and the rest are ignored. | The app does not need them, so it should not hold them. |
 | 46 | Wizard step 6 links to the same pages as Settings instead of repeating the forms. | One place to maintain. |
+| 48 | The server reserves the Drive file ID before an upload starts. | The app never trusts a file ID sent by a browser, and it can always find and delete an unfinished upload. |
+| 49 | Each folder is remembered by its purpose and by the connected account. A folder deleted in Drive is made again. | Two requests can't make the same folder twice, and changing the account starts clean. |
+| 50 | Folders are named when they are first needed. Renaming a semester later does not rename its folder. | A stable name is easier to find. |
+| 51 | A file whose content does not match its type is refused, also a JPG that is named PNG. | A wrong type often means a broken or renamed file. |
+| 52 | If Google takes the permission back, registration closes by itself until Drive is connected again. | Leaders could not send the ID card photo. |
+| 53 | Drive has its own page under App settings, with a connection test and an upload test. | Problems can be found without a student. |

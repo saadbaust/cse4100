@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buttonClass, Card, EmptyState, Label, PageHeading } from "@/components/ui";
+import { buttonClass, Card, EmptyState, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { requireStaff } from "@/server/auth/viewer";
+import { isDriveReady } from "@/server/services/google-connections";
 import { listSemesters, registrationState } from "@/server/services/semesters";
 
 export const metadata: Metadata = { title: "Semesters" };
 
 export default async function SemestersPage() {
   const viewer = await requireStaff();
-  const semesters = await listSemesters(viewer);
+  const [semesters, driveReady] = await Promise.all([listSemesters(viewer), isDriveReady()]);
   return (
     <>
       <PageHeading title="Semesters">Choose a semester to manage.</PageHeading>
@@ -16,6 +17,16 @@ export default async function SemestersPage() {
         <Link href="/admin/semesters/new" className={`${buttonClass} mb-5`}>
           New semester
         </Link>
+      )}
+      {viewer.isSuperAdmin && !driveReady && (
+        <div className="mb-5">
+          <Message tone="warning">
+            Registration stays closed until Google Drive is connected.{" "}
+            <Link href="/admin/settings/drive" className={linkClass}>
+              Connect Google Drive
+            </Link>
+          </Message>
+        </div>
       )}
       {semesters.length === 0 ? (
         <EmptyState title="No semesters yet">
@@ -26,7 +37,7 @@ export default async function SemestersPage() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {semesters.map((semester) => {
-            const registration = registrationState(semester);
+            const registration = registrationState(semester, driveReady);
             return (
               <li key={semester.id}>
                 <Card className="relative h-full space-y-2 hover:border-green">

@@ -8,6 +8,7 @@ import { importantDates, semesters, semesterTeachers, staff, users } from "@/ser
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
+import { isDriveReady } from "./google-connections";
 
 export type Semester = typeof semesters.$inferSelect;
 
@@ -46,12 +47,20 @@ export type SemesterValues = z.output<typeof semesterSchema>;
 
 export type RegistrationState = { open: boolean; label: string };
 
-export function registrationState(semester: Semester, now = new Date()): RegistrationState {
+/** Registration needs a place for the ID card photos, so it stays closed until Google Drive is connected. */
+export function registrationState(semester: Semester, driveReady: boolean, now = new Date()): RegistrationState {
+  const planned = plannedState(semester, now);
+  return planned.open && !driveReady ? NOT_YET : planned;
+}
+
+const NOT_YET = { open: false, label: "Registration is not open yet" };
+
+function plannedState(semester: Semester, now: Date): RegistrationState {
   const closed = { open: false, label: "Registration is closed" };
   if (semester.archivedAt || semester.registrationSwitch === "closed") return closed;
   if (semester.registrationSwitch === "open") return { open: true, label: "Registration is open" };
   const { registrationOpensAt: opens, registrationClosesAt: closes } = semester;
-  if (!opens || now < opens) return { open: false, label: "Registration is not open yet" };
+  if (!opens || now < opens) return NOT_YET;
   if (closes && now >= closes) return closed;
   return { open: true, label: "Registration is open" };
 }
@@ -163,13 +172,14 @@ export async function removeImportantDate(semesterId: string, id: string, userId
 
 /** What everyone may see on the home page. It must never include the course code. */
 export async function getPublicSemester(now = new Date()) {
+  const driveReady = await isDriveReady();
   const active = await getDb()
     .select()
     .from(semesters)
     .where(sql`${semesters.archivedAt} IS NULL`)
     .orderBy(desc(semesters.createdAt));
   // A new semester may be prepared while the last one is still open.
-  const semester = active.find((row) => registrationState(row, now).open) ?? active[0];
+  const semester = active.find((row) => registrationState(row, driveReady, now).open) ?? active[0];
   if (!semester) return null;
 
   const [dates, teachers] = await Promise.all([
@@ -198,7 +208,7 @@ export async function getPublicSemester(now = new Date()) {
 
   return {
     name: semester.name,
-    registration: registrationState(semester, now),
+    registration: registrationState(semester, driveReady, now),
     closesAt: registrationClosesAt,
     dates: allDates.sort((a, b) => a.at.getTime() - b.at.getTime()),
     teachers,

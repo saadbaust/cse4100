@@ -1,0 +1,147 @@
+import "server-only";
+import { z } from "zod";
+import { UserError } from "@/server/services/errors";
+import { DRIVE_API_OFF, type DriveAccess, getDriveAccess, NotConnectedError } from "@/server/services/google-connections";
+
+const API = "https://www.googleapis.com/drive/v3/files";
+const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+const FOLDER = "application/vnd.google-apps.folder";
+
+type Reason = "missing" | "exists" | "full" | "busy" | "disabled" | "refused";
+const messages: Record<Reason, string> = {
+  missing: "The file is not in Google Drive any more.",
+  exists: "The file already exists in Google Drive.",
+  full: "Google Drive is full. A super admin has to free some space.",
+  busy: "Google Drive is not answering well at the moment. Nothing was lost. Wait a minute and try again.",
+  disabled: DRIVE_API_OFF,
+  refused: "Google Drive refused the request. A super admin can test the connection in App settings.",
+};
+
+export class DriveError extends UserError {
+  constructor(readonly reason: Reason) {
+    super(messages[reason]);
+  }
+}
+
+const errorSchema = z.object({ error: z.object({ errors: z.array(z.object({ reason: z.string() })).optional() }) });
+
+async function explain(response: Response): Promise<DriveError> {
+  const body: unknown = await response.json().catch(() => null);
+  const reason = errorSchema.safeParse(body).data?.error.errors?.[0]?.reason ?? "";
+  if (reason === "accessNotConfigured") return new DriveError("disabled");
+  if (response.status === 404) return new DriveError("missing");
+  if (response.status === 409) return new DriveError("exists");
+  if (/quotaExceeded$/i.test(reason) && /storage/i.test(reason)) return new DriveError("full");
+  if (response.status === 429 || response.status >= 500 || /rateLimitExceeded/i.test(reason)) return new DriveError("busy");
+  console.error("Google Drive refused a request:", response.status, reason || "no reason");
+  return new DriveError("refused");
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Every request can be repeated safely: files are made with an ID that was
+ * chosen before, so a second try can't make a second file.
+ */
+async function send(url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const access = await getDriveAccess();
+    let problem: UserError = new DriveError("busy");
+    try {
+      const response = await fetch(url, {
+        ...init,
+        headers: { ...init.headers, Authorization: `Bearer ${access.token}` },
+        signal: AbortSignal.timeout(20_000),
+        cache: "no-store",
+      });
+      if (response.ok) return response;
+      if (response.status === 401) {
+        access.forget();
+        problem = new NotConnectedError();
+      } else {
+        problem = await explain(response);
+        if (problem instanceof DriveError && problem.reason !== "busy") throw problem;
+      }
+    } catch (error) {
+      if (error instanceof UserError) throw error;
+    }
+    if (attempt === 2) throw problem;
+    await wait(300 * 2 ** attempt);
+  }
+}
+
+const json = (value: object) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
+
+export async function driveAccountId(): Promise<DriveAccess["accountId"]> {
+  return (await getDriveAccess()).accountId;
+}
+
+/** Reserves an ID, so that the app knows a file before it exists. */
+export async function newDriveId(): Promise<string> {
+  const response = await send(`${API}/generateIds?count=1&space=drive&type=files`);
+  return z.object({ ids: z.tuple([z.string().min(1)]) }).parse(await response.json()).ids[0];
+}
+
+export async function createEmptyFile(id: string, name: string) {
+  await send(API, { method: "POST", ...json({ id, name, mimeType: "text/plain" }) });
+}
+
+export async function createFolder(id: string, name: string, parentId: string | null) {
+  const parents = parentId ? { parents: [parentId] } : {};
+  await send(API, { method: "POST", ...json({ id, name, mimeType: FOLDER, ...parents }) });
+}
+
+const detailsSchema = z.object({
+  trashed: z.boolean().default(false),
+  size: z.coerce.number().optional(),
+  parents: z.array(z.string()).default([]),
+});
+
+/** Returns null when the file or folder does not exist. */
+export async function readDetails(id: string) {
+  try {
+    const response = await send(`${API}/${encodeURIComponent(id)}?fields=trashed,size,parents`);
+    return detailsSchema.parse(await response.json());
+  } catch (error) {
+    if (error instanceof DriveError && error.reason === "missing") return null;
+    throw error;
+  }
+}
+
+export async function readStart(id: string, bytes: number) {
+  const response = await send(`${API}/${encodeURIComponent(id)}?alt=media`, { headers: { Range: `bytes=0-${bytes - 1}` } });
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function openContent(id: string) {
+  return (await send(`${API}/${encodeURIComponent(id)}?alt=media`)).body;
+}
+
+export async function deleteFile(id: string) {
+  try {
+    await send(`${API}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  } catch (error) {
+    if (!(error instanceof DriveError && error.reason === "missing")) throw error;
+  }
+}
+
+type NewUpload = { id: string; name: string; folderId: string; mimeType: string; size: number; origin: string };
+
+/** Returns a one-time address. Whoever has it can send this one file and nothing else. */
+export async function startUploadSession({ id, name, folderId, mimeType, size, origin }: NewUpload) {
+  const { headers, body } = json({ id, name, mimeType, parents: [folderId] });
+  const response = await send(`${UPLOAD}?uploadType=resumable`, {
+    method: "POST",
+    body,
+    headers: {
+      ...headers,
+      "X-Upload-Content-Type": mimeType,
+      "X-Upload-Content-Length": String(size),
+      // Google then lets a page from this address send the file.
+      Origin: origin,
+    },
+  });
+  const address = response.headers.get("location");
+  if (!address?.startsWith("https://www.googleapis.com/upload/")) throw new DriveError("refused");
+  return address;
+}

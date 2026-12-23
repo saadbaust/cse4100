@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Field } from "@/components/form";
-import { Card, linkClass, PageHeading } from "@/components/ui";
+import { Card, linkClass, Message, PageHeading } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { requireSemester } from "@/server/auth/viewer";
+import { isDriveReady } from "@/server/services/google-connections";
 import { listImportantDates, registrationState } from "@/server/services/semesters";
 import { listPeople } from "@/server/services/staff";
 import { SemesterFields } from "../../../semesters/semester-fields";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Semester settings" };
 
 export default async function SemesterSettingsPage({ params }: PageProps<"/admin/s/[semester]/settings">) {
   const { viewer, semester } = await requireSemester((await params).semester);
-  const [dates, people] = await Promise.all([listImportantDates(semester.id), listPeople()]);
+  const [dates, people, driveReady] = await Promise.all([listImportantDates(semester.id), listPeople(), isDriveReady()]);
   const teachers = people.filter((person) => person.semesters.some(({ id }) => id === semester.id));
   const canEdit = viewer.isSuperAdmin && !semester.archivedAt;
   const show = (date: Date | null) => (date ? formatDateTime(date) : "Not set");
@@ -24,6 +25,15 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
         {canEdit ? "Dates, code and registration for this semester." : "Only a super admin can change these settings."}
       </PageHeading>
 
+      {canEdit && !driveReady && (
+        <Message tone="warning">
+          Registration stays closed until Google Drive is connected, whatever you choose here.{" "}
+          <Link href="/admin/settings/drive" className={linkClass}>
+            Connect Google Drive
+          </Link>
+        </Message>
+      )}
+
       <Card>
         {canEdit ? (
           <ActionForm action={saveSemester.bind(null, semester.id)} submit="Save settings">
@@ -33,7 +43,7 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
           <dl className="grid gap-4 sm:grid-cols-2">
             {[
               ["Code", semester.courseCode],
-              ["Registration", registrationState(semester).label],
+              ["Registration", registrationState(semester, driveReady).label],
               ["Registration opens", show(semester.registrationOpensAt)],
               ["Registration closes", show(semester.registrationClosesAt)],
               ["Documents due", show(semester.documentsDueAt)],
