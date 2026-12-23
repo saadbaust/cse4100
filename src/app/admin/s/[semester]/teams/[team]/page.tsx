@@ -146,7 +146,7 @@ function FormsToPrint({ kinds, missing, isAdmin, semesterId, teamId }: { kinds: 
         <Message tone="warning">
           The letter still needs {missing.join(", ")}.{" "}
           {isAdmin && (
-            <Link href={`/admin/s/${semesterId}/settings/forms`} className={linkClass}>
+            <Link href={`/admin/semesters/${semesterId}/forms`} className={linkClass}>
               Enter it now
             </Link>
           )}
@@ -156,7 +156,7 @@ function FormsToPrint({ kinds, missing, isAdmin, semesterId, teamId }: { kinds: 
         <p className="text-muted">
           Not uploaded yet: {FORM_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => FORMS[kind].title.toLowerCase()).join(", ")}.{" "}
           {isAdmin && (
-            <Link href={`/admin/s/${semesterId}/settings/forms`} className={linkClass}>
+            <Link href={`/admin/semesters/${semesterId}/forms`} className={linkClass}>
               Upload the files
             </Link>
           )}
@@ -309,7 +309,16 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       </Link>
       <PageHeading
         title={team.groupNumber === null ? "New team" : groupName(team.groupNumber)}
-        side={<TeamStatus status={progressOf(team.status, placement)} />}
+        side={
+          <span className="flex flex-wrap items-center gap-3">
+            <TeamStatus status={progressOf(team.status, placement)} />
+            {canEdit && (
+              <Link href={`/admin/s/${semester.id}/teams/${team.id}/edit`} className={quietButtonClass}>
+                Edit or delete
+              </Link>
+            )}
+          </span>
+        }
       >
         {placement.companyName}
       </PageHeading>

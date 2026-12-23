@@ -118,7 +118,7 @@ test("mistakes are explained and nothing that was typed is lost", async () => {
 
 test("registration closes while the leader fills in the form, then opens again", async () => {
   const set = async (value: string) => {
-    await owner.goto(`/admin/s/${semesters.assigned.id}/settings`);
+    await owner.goto(`/admin/semesters/${semesters.assigned.id}`);
     await owner.getByLabel("Registration", { exact: true }).selectOption(value);
     await owner.getByRole("button", { name: "Save settings" }).click();
     await expect(owner.getByText("Saved.", { exact: true })).toBeVisible();
@@ -169,7 +169,7 @@ test("a saved company can be picked, and too many teams pause registration", asy
 
     await owner.goto(teams);
     await expect(owner.getByText("Registration was paused on")).toBeVisible();
-    await owner.goto(`/admin/s/${semesters.assigned.id}/settings`);
+    await owner.goto(`/admin/semesters/${semesters.assigned.id}`);
     await owner.getByRole("button", { name: "Resume registration" }).click();
     await expect(owner.getByText("Registration was paused on")).toHaveCount(0);
     await send(page);

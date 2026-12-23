@@ -26,7 +26,7 @@ it("checks permission in every private page", () => {
 });
 
 it("checks that the person may see the semester on every page inside a semester", () => {
-  const pages = sources.filter(({ file }) => /^app\/admin\/s\/.*(page|layout)\.tsx$/.test(file));
+  const pages = sources.filter(({ file }) => /^app\/admin\/(s|\(manage\)\/semesters)\/\[semester\]\/.*(page|layout)\.tsx$/.test(file));
   expect(pages.length).toBeGreaterThan(8);
   for (const { file, text } of pages) expect(text, file).toContain("await requireSemester(");
 });

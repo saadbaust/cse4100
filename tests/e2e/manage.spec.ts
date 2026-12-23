@@ -10,6 +10,7 @@ let owner: Page;
 let teacher: Page;
 let visitor: Page;
 let base: string;
+let settings: string;
 
 test.beforeAll(async ({ browser, baseURL }) => {
   owner = await (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
@@ -23,7 +24,8 @@ const saved = (page: Page) => page.getByText("Saved.", { exact: true });
 
 test("the super admin creates a semester, and mistakes keep the typed text", async () => {
   await signIn(owner, people.owner);
-  await owner.getByRole("link", { name: "New semester" }).click();
+  await expect(owner).toHaveURL("/admin");
+  await owner.goto("/admin/semesters");
   await owner.getByLabel("Semester name").fill("Invented Winter");
   await owner.getByLabel("Code").fill("SAMPLE 1234");
   await owner.getByLabel("Registration opens").fill("2031-01-20T09:00");
@@ -33,8 +35,10 @@ test("the super admin creates a semester, and mistakes keep the typed text", asy
   await expect(owner.getByLabel("Semester name")).toHaveValue("Invented Winter");
   await owner.getByLabel("Registration opens").fill("2031-01-01T09:00");
   await owner.getByRole("button", { name: "Create semester" }).click();
+  await owner.getByRole("link", { name: "Students of Invented Winter" }).click();
   await expect(owner.getByRole("heading", { level: 1, name: "Students" })).toBeVisible();
   base = new URL(owner.url()).pathname.replace("/students", "");
+  settings = base.replace("/admin/s/", "/admin/semesters/");
 });
 
 test("the student list is uploaded with errors, repeats and unusual columns", async () => {
@@ -89,28 +93,16 @@ test("an admin manages people, but not super admins", async ({ browser, baseURL 
   const admin = await (await browser.newContext({ baseURL })).newPage();
   await signIn(admin, { ...people.teacher, sub: "google-admin", email: "new.admin@example.test" });
   await admin.getByRole("link", { name: "Admin settings" }).click();
+  await admin.getByRole("link", { name: "People" }).click();
   await expect(admin.getByRole("link", { name: "Edit New Teacher" })).toBeVisible();
   await expect(admin.getByRole("link", { name: `Edit ${people.owner.name}` })).toHaveCount(0);
   await expect(admin.getByLabel("Role").getByRole("option")).toHaveText(["Admin"]);
   await admin.context().close();
 });
 
-test("a course teacher creates a semester and sees only the own ones", async () => {
-  await signIn(teacher, { ...people.teacher, sub: "google-new", email: "new.teacher@example.test" });
-  await teacher.getByRole("link", { name: "New semester" }).click();
-  await teacher.getByLabel("Semester name").fill("Teacher Semester");
-  await teacher.getByLabel("Code").fill("TEACH 1234");
-  await teacher.getByRole("button", { name: "Create semester" }).click();
-  await expect(teacher.getByRole("heading", { level: 1, name: "Students" })).toBeVisible();
-  await teacher.goto("/admin");
-  await expect(teacher.getByRole("link", { name: /^Open/ })).toHaveCount(2);
-  await teacher.getByRole("link", { name: "Open Teacher Semester" }).click();
-  await teacher.getByRole("link", { name: "Settings", exact: true }).click();
-  await teacher.getByRole("button", { name: "Archive semester" }).click();
-  await expect(teacher.getByText("This semester is archived.")).toBeVisible();
-});
-
 test("the teacher edits students and chooses to show a phone number", async () => {
+  await signIn(teacher, { ...people.teacher, sub: "google-new", email: "new.teacher@example.test" });
+  await expect(teacher).toHaveURL("/admin");
   await teacher.goto(`${base}/students`);
   await teacher.getByText("Add one student by hand").click();
   await teacher.getByLabel("Student ID").fill("990001");
@@ -121,8 +113,8 @@ test("the teacher edits students and chooses to show a phone number", async () =
   await teacher.getByRole("button", { name: "Add student" }).click();
   await expect(saved(teacher)).toBeVisible();
 
-  await teacher.getByLabel("Search by ID or name").fill("someone");
-  await teacher.getByRole("button", { name: "Search" }).click();
+  await teacher.getByLabel("Search by ID, name or company").fill("someone");
+  await teacher.getByRole("button", { name: "Show" }).click();
   await teacher.getByRole("link", { name: "Edit 990999" }).click();
   await teacher.getByLabel("Name", { exact: true }).fill("Corrected Name");
   await teacher.getByRole("button", { name: "Save student" }).click();
@@ -163,7 +155,7 @@ test("app details, pictures and dates appear on the home page", async ({ request
   await owner.getByRole("button", { name: "Save banner" }).click();
   await expect(owner.getByAltText("Current banner")).toHaveAttribute("src", /^\/api\/assets\//);
 
-  await owner.goto(`${base}/settings`);
+  await owner.goto(`${settings}`);
   await owner.getByLabel("What happens").fill("Presentation day");
   await owner.getByLabel("Date and time").fill("2031-02-01T10:00");
   await owner.getByRole("button", { name: "Add date" }).click();
@@ -241,7 +233,7 @@ test("nobody can finish a Drive connection that they did not start", async () =>
 });
 
 test("the manual switch opens registration", async () => {
-  await owner.goto(`${base}/settings`);
+  await owner.goto(`${settings}`);
   await owner.getByLabel("Registration", { exact: true }).selectOption("open");
   await owner.getByRole("button", { name: "Save settings" }).click();
   await expect(saved(owner)).toBeVisible();
@@ -283,14 +275,30 @@ test("a removed teacher loses access at once, and the last super admin stays", a
   await expect(owner.getByText("This is the last super admin.")).toBeVisible();
 });
 
-test("an archived semester can be searched but not changed", async () => {
-  await owner.goto(`${base}/settings`);
-  await owner.getByRole("button", { name: "Archive semester" }).click();
-  await expect(owner.getByText("This semester is archived.")).toBeVisible();
-  await expect(owner.getByRole("button", { name: /save|add date|archive|assign|remove/i })).toHaveCount(0);
+test("a locked semester can be searched but not changed, unlocked and finally deleted", async () => {
+  await owner.goto("/admin/semesters");
+  await expect(owner.getByText("Delete this semester")).toHaveCount(0);
+  await owner.getByRole("button", { name: "Lock", exact: true }).click();
+  await expect(owner.getByText("Locked", { exact: true })).toBeVisible();
+  await owner.goto(settings);
+  await expect(owner.getByRole("button", { name: /save|add date|assign|remove/i })).toHaveCount(0);
   await owner.goto(`${base}/students?q=990001`);
+  await expect(owner.getByText("This semester is locked.")).toBeVisible();
   await expect(owner.getByRole("cell", { name: "990001" })).toBeVisible();
   await expect(owner.getByRole("link", { name: /upload|edit/i })).toHaveCount(0);
   await owner.goto(`${base}/students/upload`);
+  await expect(owner.getByRole("heading", { name: "Page not found" })).toBeVisible();
+
+  await owner.goto("/admin/semesters");
+  await owner.getByRole("button", { name: "Unlock" }).click();
+  await owner.getByRole("button", { name: "Lock", exact: true }).click();
+  await owner.getByText("Delete this semester").click();
+  await owner.getByLabel("Type the name to confirm").fill("Something else");
+  await owner.getByRole("button", { name: "Delete for ever" }).click();
+  await expect(owner.getByText("Type the name exactly")).toBeVisible();
+  await owner.getByLabel("Type the name to confirm").fill("Invented Winter");
+  await owner.getByRole("button", { name: "Delete for ever" }).click();
+  await expect(owner.getByRole("heading", { name: "Invented Winter" })).toHaveCount(0);
+  await owner.goto(base);
   await expect(owner.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

@@ -20,9 +20,11 @@ export default async function SemestersPage() {
       <PageHeading
         title={`Welcome, ${viewer.name}`}
         side={
-          <Link href="/admin/semesters/new" className={buttonClass}>
-            New semester
-          </Link>
+          viewer.isAdmin && (
+            <Link href="/admin/semesters" className={quietButtonClass}>
+              Manage semesters
+            </Link>
+          )
         }
       >
         Choose a semester. Everything about it is inside.
@@ -42,7 +44,7 @@ export default async function SemestersPage() {
       <h2 className="font-semibold tracking-wide text-muted uppercase">Semesters</h2>
       {semesters.length === 0 ? (
         <EmptyState title="No semesters yet">
-          {viewer.isAdmin ? "Create the first semester to start." : "Create a semester, or ask an admin to assign you to one."}
+          {viewer.isAdmin ? "Create the first semester to start." : "Please ask an admin to assign you to one."}
         </EmptyState>
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -65,7 +67,7 @@ export default async function SemestersPage() {
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-lg font-semibold break-words">{semester.name}</h3>
                   {semester.archivedAt ? (
-                    <Label tone="neutral">Archived</Label>
+                    <Label tone="error">Locked</Label>
                   ) : (
                     <Label tone={semester.registrationPausedAt ? "warning" : registration.open ? "success" : "neutral"}>
                       {registration.label.replace("Registration is ", "").replace(/^./, (letter) => letter.toUpperCase())}

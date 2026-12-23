@@ -4,6 +4,7 @@ import { z } from "zod";
 import { line, phone } from "@/lib/contact";
 import { cleanName, FILE_TYPES, type FileType } from "@/lib/files";
 import { replyDueBefore } from "@/lib/progress";
+import type { MemberChange, Placement } from "@/lib/registration";
 import { getDb, type Transaction } from "@/server/db";
 import {
   activityLog,
@@ -22,10 +23,10 @@ import {
 } from "@/server/db/schema";
 import { driveAccountId, DriveError, placeFile } from "@/server/google/drive";
 import { logActivity } from "./activity";
-import { ensureFolder, ensureSemesterFolders } from "./drive-folders";
+import { ensureFolder, ensureSemesterFolders, trashFolder } from "./drive-folders";
 import { isDuplicate, UserError } from "./errors";
 import { discardLater, type StoredFile } from "./files";
-import { checkMembers, listMembers } from "./registration";
+import { checkMembers, listMembers, readPlacement } from "./registration";
 import { requireEditable } from "./semesters";
 import { pattern } from "./students";
 
@@ -385,6 +386,101 @@ export async function addNote(semesterId: string, id: string, text: string, { us
     await requireEditable(tx, semesterId);
     await lockTeam(tx, semesterId, id);
     await tx.insert(teamNotes).values({ teamId: id, userId, text });
+  });
+}
+
+// ---------- Changes by a teacher ----------
+
+/** Adds and removes students. In an approved team they are locked, so no other team can take them. */
+export async function changeMembers(tx: Transaction, team: Team, { add, remove }: MemberChange) {
+  if (remove.includes(team.leaderStudentId)) throw new UserError("The team leader can't be removed. Choose another leader first.");
+  const { id: teamId, semesterId } = team;
+  if (add.length > 0) {
+    await checkMembers(tx, semesterId, add);
+    if (team.status === "approved") await tx.insert(studentLocks).values(add.map((studentId) => ({ semesterId, studentId, teamId })));
+    await tx.insert(teamMembers).values(add.map((studentId) => ({ studentId, teamId })));
+  }
+  if (remove.length > 0) {
+    await tx.delete(studentLocks).where(and(eq(studentLocks.teamId, teamId), inArray(studentLocks.studentId, remove)));
+    await tx.delete(teamMembers).where(and(eq(teamMembers.teamId, teamId), inArray(teamMembers.studentId, remove)));
+  }
+}
+
+type PlacementDetails = Omit<typeof teamPlacements.$inferInsert, "id" | "teamId">;
+
+/** The old company stays as history. */
+export async function replacePlacement(tx: Transaction, teamId: string, details: PlacementDetails) {
+  await tx.update(teamPlacements).set({ isActive: false }).where(and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive));
+  await tx.insert(teamPlacements).values({ teamId, ...details });
+  await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, teamId));
+}
+
+export async function editMembers(semesterId: string, id: string, change: MemberChange, { userId }: Actor) {
+  await getDb()
+    .transaction(async (tx) => {
+      await requireEditable(tx, semesterId, "update");
+      await changeMembers(tx, await lockTeam(tx, semesterId, id), change);
+      await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: "Members" });
+    })
+    .catch((error: unknown) => {
+      if (isDuplicate(error)) throw new UserError("One of these students is already in a team. Reload the page.");
+      throw error;
+    });
+}
+
+/** Corrections keep the finished steps. Another company starts from the beginning, because it has to be asked too. */
+export async function editPlacement(semesterId: string, id: string, values: Placement, { userId }: Actor) {
+  const approved = await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId);
+    const team = await lockTeam(tx, semesterId, id);
+    const active = and(eq(teamPlacements.teamId, id), teamPlacements.isActive);
+    const [before] = await tx.select().from(teamPlacements).where(active);
+    const details = await readPlacement(tx, values);
+    const same = before!.companyName.toLowerCase() === details.companyName.toLowerCase();
+    if (same || team.status !== "approved") {
+      const checked = same ? {} : { verifiedAt: null };
+      await tx.update(teamPlacements).set({ ...details, companyId: details.companyId ?? (same ? before!.companyId : null), ...checked }).where(active);
+    } else await replacePlacement(tx, id, details);
+    await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: "Company" });
+    return !same && team.status === "approved";
+  });
+  if (approved) await tryToFile(id);
+}
+
+export const groupNumberSchema = z.object({ number: z.coerce.number("Enter the group number.").int("Enter a whole number.").min(1, "The number starts at 1.").max(9999, "The number is too large.") });
+
+export async function changeGroupNumber(semesterId: string, id: string, groupNumber: number, { userId }: Actor) {
+  await getDb()
+    .transaction(async (tx) => {
+      await requireEditable(tx, semesterId, "update");
+      const team = await lockTeam(tx, semesterId, id);
+      if (team.status !== "approved") throw new UserError("Approve the team first.");
+      await tx.update(teams).set({ groupNumber, filedAt: null }).where(eq(teams.id, id));
+      await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: groupName(groupNumber) });
+    })
+    .catch((error: unknown) => {
+      if (isDuplicate(error)) throw new UserError(`Another team already has ${groupName(groupNumber)}.`);
+      throw error;
+    });
+  await tryToFile(id);
+}
+
+/** Frees the students and removes everything about the team. Its Drive folder goes to the trash. */
+export async function deleteTeam(semesterId: string, id: string, { userId }: Actor) {
+  const photos = await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId, "update");
+    const team = await lockTeam(tx, semesterId, id);
+    const [leader] = await tx.select({ studentId: students.studentId }).from(students).where(eq(students.id, team.leaderStudentId));
+    const rows = await tx.update(files).set({ teamId: null, checkedAt: null }).where(eq(files.teamId, id)).returning();
+    await tx.delete(studentLocks).where(eq(studentLocks.teamId, id));
+    await tx.delete(teams).where(eq(teams.id, id));
+    const detail = [team.groupNumber === null ? null : groupName(team.groupNumber), leader!.studentId].filter(Boolean).join(", ");
+    await logActivity(tx, "Deleted a team", userId, { semesterId, detail });
+    return rows;
+  });
+  await discardLater(photos);
+  await trashFolder(`team:${id}`).catch((error: unknown) => {
+    console.error("A team folder was not moved to the trash:", error instanceof Error ? error.name : "unknown error");
   });
 }
 

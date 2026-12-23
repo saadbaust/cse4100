@@ -49,7 +49,7 @@ async function findAccess(userId: string) {
   return mine.find(({ state }) => state.open) ?? mine[0] ?? null;
 }
 
-/** The team this account leads. An archived semester does not count any more. */
+/** The team this account leads. A locked semester does not count any more. */
 export async function findOwnTeam(userId: string) {
   const [row] = await getDb()
     .select({ team: teams, placement: teamPlacements, semester: semesters })
@@ -105,6 +105,12 @@ export async function getRegistration(userId: string) {
   return { step: "closed" as const, label: (access ?? active[0])?.state.label ?? "Registration is closed" };
 }
 
+/** For the admins, who may see the whole list of the semester. */
+export async function searchSemester(semesterId: string, typed: string) {
+  const text = typed.trim().slice(0, 100);
+  return [...text].length < 3 ? [] : findStudents(semesterId, text);
+}
+
 /** Shows only ID and name, and only to accounts that know the course code. */
 export async function searchStudents(typed: string, userId: string) {
   const text = typed.trim().slice(0, 100);
@@ -113,6 +119,10 @@ export async function searchStudents(typed: string, userId: string) {
   if (!(await takeAttempt(`student-search:${userId}`, { limit: 120, minutes: 10 }))) {
     throw new UserError("Too many searches. Please wait 10 minutes and try again.");
   }
+  return findStudents(semester.id, text);
+}
+
+function findStudents(semesterId: string, text: string) {
   return getDb()
     .select({
       id: students.id,
@@ -124,7 +134,7 @@ export async function searchStudents(typed: string, userId: string) {
     .leftJoin(studentLocks, eq(studentLocks.studentId, students.id))
     .where(
       and(
-        eq(students.semesterId, semester.id),
+        eq(students.semesterId, semesterId),
         or(ilike(students.studentId, pattern(text)), ilike(students.name, pattern(text))),
       ),
     )

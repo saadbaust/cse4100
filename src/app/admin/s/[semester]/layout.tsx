@@ -16,7 +16,7 @@ export default async function SemesterLayout({ children, params }: LayoutProps<"
         <p className="flex flex-wrap items-center gap-2">
           <span className="sr-only">Semester: </span>
           <span className="text-lg font-bold">{semester.name}</span>
-          {semester.archivedAt ? <Label tone="neutral">Archived</Label> : <Label tone={registration.open ? "success" : "neutral"}>{registration.label}</Label>}
+          {semester.archivedAt ? <Label tone="error">Locked</Label> : <Label tone={registration.open ? "success" : "neutral"}>{registration.label}</Label>}
         </p>
         <Link href="/admin" className={quietButtonClass}>
           All semesters
@@ -28,14 +28,13 @@ export default async function SemesterLayout({ children, params }: LayoutProps<"
           { label: "Dashboard", href: base, exact: true },
           { label: "Teams", href: `${base}/teams` },
           { label: "Students", href: `${base}/students` },
-          { label: "Settings", href: `${base}/settings` },
         ]}
       />
-      {semester.archivedAt && <Message tone="info">This semester is archived. You can read and search it, but nothing can be changed.</Message>}
+      {semester.archivedAt && <Message tone="info">This semester is locked. You can read and search it, but nothing can be changed.</Message>}
       {semester.registrationPausedAt && !semester.archivedAt && (
         <Message tone="warning">
           Registration was paused on {formatDateTime(semester.registrationPausedAt)}, because more than {semester.registrationsPerHour} teams
-          registered within an hour. Check that the teams are real. Then resume it in the semester settings.
+          registered within an hour. Check that the teams are real. Then an admin can resume it in the semester settings.
         </Message>
       )}
       <div>{children}</div>

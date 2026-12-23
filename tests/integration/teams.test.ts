@@ -6,9 +6,11 @@ import { activityLog, changeRequests, companies, files, semesters, studentLocks,
 import { findViewer, recordSignIn, type Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, askForMembers, listRequests, refuseRequest } from "@/server/services/change-requests";
 import { findOwnTeam, getRegistration, listCompanies, listMembers, registerTeam, searchStudents } from "@/server/services/registration";
-import { archiveSemester } from "@/server/services/semesters";
+import { deleteSemester, setLocked } from "@/server/services/semesters";
+import { setStep } from "@/server/services/steps";
+import { listWithTeams } from "@/server/services/students";
 import {
-  addNote, approveTeam, changeLeader, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
+  addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editMembers, editPlacement, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
 } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
@@ -281,10 +283,10 @@ describe("access", () => {
   it("changes nothing in an archived semester", async () => {
     const [a, b] = [await register("a", 0), await register("b", 1)];
     await approve(a);
-    await archiveSemester(semester.id, admin.userId);
-    await expect(approve(b)).rejects.toThrow("archived");
-    await expect(reject([b.id])).rejects.toThrow("archived");
-    await expect(undoApproval(semester.id, a.id, false, admin)).rejects.toThrow("archived");
+    await setLocked(semester.id, true, admin.userId);
+    await expect(approve(b)).rejects.toThrow("locked");
+    await expect(reject([b.id])).rejects.toThrow("locked");
+    await expect(undoApproval(semester.id, a.id, false, admin)).rejects.toThrow("locked");
     await expect(askForMembers({ add: [people[2]!.id], remove: [] }, a.viewer.userId)).rejects.toThrow("after your team is approved");
   });
 
@@ -313,4 +315,99 @@ it("finds teams by ID, name, company and group", async () => {
   expect(await getDb().select().from(companies)).toEqual([]);
   expect(await getDb().select().from(changeRequests)).toHaveLength(1);
   expect((await getDb().select().from(users)).length).toBeGreaterThan(2);
+});
+
+describe("changes by a teacher", () => {
+  it("adds and removes members at once, and never takes a student from another group", async () => {
+    const [a, b] = [await register("a", 0, [1]), await register("b", 2)];
+    await approve(a);
+    await approve(b);
+    await editMembers(semester.id, a.id, { add: [people[3]!.id], remove: [people[1]!.id] }, admin);
+    expect((await listMembers(a.id)).map(({ studentId }) => studentId)).toEqual(["990001", "990004"]);
+    expect(await locks()).toBe(3);
+    await expect(editMembers(semester.id, a.id, { add: [people[2]!.id], remove: [] }, admin)).rejects.toThrow("Already in an approved team");
+    await expect(editMembers(semester.id, a.id, { add: [], remove: [people[0]!.id] }, admin)).rejects.toThrow("leader can't be removed");
+    await expect(editMembers(crypto.randomUUID(), a.id, { add: [people[5]!.id], remove: [] }, admin)).rejects.toThrow("does not exist");
+  });
+
+  it("keeps the steps after a correction, and starts again with another company", async () => {
+    const team = await register("a", 0);
+    await approve(team, "on");
+    await setStep(semester.id, team.id, "emailed", true, admin.userId);
+    await editPlacement(semester.id, team.id, newPlacement("INVENTED company"), admin);
+    const active = async () => (await findTeam(semester.id, team.id))!.placement;
+    expect(await active()).toMatchObject({ address: "Road 2", emailedAt: expect.any(Date), verifiedAt: expect.any(Date) });
+    await editPlacement(semester.id, team.id, newPlacement("Another Company"), admin);
+    expect(await active()).toMatchObject({ companyName: "Another Company", emailedAt: null, verifiedAt: null });
+    expect(await getDb().select().from(teamPlacements)).toHaveLength(2);
+  });
+
+  it("changes a group number, but never to one that is taken", async () => {
+    const [a, b] = [await register("a", 0), await register("b", 1)];
+    await approve(a);
+    await approve(b);
+    await expect(changeGroupNumber(semester.id, a.id, 2, admin)).rejects.toThrow("Another team already has Group 02");
+    await changeGroupNumber(semester.id, a.id, 7, admin);
+    expect(await read(a.id)).toMatchObject({ groupNumber: 7, filedAt: expect.any(Date) });
+    expect([...drive.items.values()].some(({ name }) => name === "Group 07 - Invented Company")).toBe(true);
+  });
+
+  it("deletes a group with its files, frees the students and lets the leader register again", async () => {
+    const team = await register("a", 0, [1]);
+    await approve(team);
+    await addNote(semester.id, team.id, "x", admin);
+    await expect(deleteTeam(crypto.randomUUID(), team.id, admin)).rejects.toThrow("does not exist");
+    await deleteTeam(semester.id, team.id, admin);
+    expect(await findTeam(semester.id, team.id)).toBeNull();
+    expect(await locks()).toBe(0);
+    expect(await getDb().select().from(files)).toEqual([]);
+    expect([...drive.items.values()].find(({ name }) => name.startsWith("Group 01"))?.trashed).toBe(true);
+    expect((await getDb().select().from(activityLog)).map(({ action }) => action)).toContain("Deleted a team");
+    await registerTeam(form(await quickPhoto(team.viewer), 0, [1]), team.viewer, "x");
+  });
+
+  it("lists every student with the group, the role and the company", async () => {
+    const [a, b] = [await register("a", 4, [1]), await register("b", 2, [1])];
+    await approve(b);
+    const rows = await listWithTeams(semester.id, { byGroup: true });
+    expect(rows).toHaveLength(30);
+    expect(rows.slice(0, 3)).toMatchObject([
+      { studentId: "990002", team: { id: b.id, groupNumber: 1, isLeader: false, companyName: "Invented Company" } },
+      { studentId: "990003", team: { id: b.id, isLeader: true } },
+      { studentId: "990005", team: { id: a.id, status: "pending", groupNumber: null } },
+    ]);
+    expect(await listWithTeams(semester.id, { show: "in-team" })).toHaveLength(3);
+    expect(await listWithTeams(semester.id, { show: "without" })).toHaveLength(27);
+    expect((await listWithTeams(semester.id, { show: "without" }))[0]!.team).toBeNull();
+    expect(await listWithTeams(semester.id, { search: "invented comp" })).toHaveLength(3);
+  });
+});
+
+describe("a semester", () => {
+  it("is deleted only when it is locked and its name is typed, and takes nothing else with it", async () => {
+    const team = await register("a", 0, [1]);
+    await approve(team, "on");
+    const [other] = await getDb().insert(semesters).values({ name: "Other", courseCode: "OTHER 1" }).returning();
+    await expect(deleteSemester(semester.id, "Invented", admin.userId)).rejects.toThrow("Lock the semester first");
+    await setLocked(semester.id, true, admin.userId);
+    await expect(deleteSemester(semester.id, "invented", admin.userId)).rejects.toThrow("Type the name exactly");
+    drive.failures.push(...Array.from({ length: 9 }, () => ({ status: 503, reason: "backendError" })));
+    await expect(deleteSemester(semester.id, "Invented", admin.userId)).rejects.toThrow("Nothing was lost");
+    expect(await findTeam(semester.id, team.id)).not.toBeNull();
+    drive.failures.length = 0;
+    await deleteSemester(semester.id, "Invented", admin.userId);
+    expect((await getDb().select().from(semesters)).map(({ id }) => id)).toEqual([other!.id]);
+    for (const table of [teams, files, studentLocks, teamPlacements]) expect(await getDb().select().from(table)).toEqual([]);
+    expect([...drive.items.values()].find(({ name }) => name.startsWith("XYZ 1234"))?.trashed).toBe(true);
+    expect(await listCompanies()).toHaveLength(1);
+    expect((await getDb().select().from(activityLog)).at(-1)).toMatchObject({ action: "Deleted a semester", detail: "Invented" });
+  });
+
+  it("can be unlocked again", async () => {
+    const team = await register("a", 0);
+    await setLocked(semester.id, true, admin.userId);
+    await expect(approve(team)).rejects.toThrow("locked");
+    await setLocked(semester.id, false, admin.userId);
+    await approve(team);
+  });
 });

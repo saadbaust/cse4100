@@ -11,6 +11,7 @@ let owner: Page;
 let leader: Page;
 const baseURL = "http://localhost:3108";
 const semester = `/admin/s/${semesters.assigned.id}`;
+const settings = `/admin/semesters/${semesters.assigned.id}`;
 const newPage = async (browser: Browser) => (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
 const word = (name: string, text: string[]) => ({
   name, mimeType: "application/octet-stream", buffer: makeWord(text.map((row) => [row])),
@@ -53,7 +54,7 @@ test("the Head and the course teacher are entered in the settings", async () => 
   await owner.getByRole("button", { name: "Save Head" }).click();
   await expect(owner.getByText("Saved.")).toBeVisible();
   await noProblems(owner);
-  await owner.goto(`${semester}/settings/forms`);
+  await owner.goto(`${settings}/forms`);
   await expect(owner.getByText("Dr. Invented Head, Professor and Head")).toBeVisible();
   await owner.getByLabel("Course teacher of this semester").fill("Invented Signer");
   await owner.getByLabel("Designation", { exact: true }).fill("Lecturer");
@@ -137,9 +138,55 @@ test("a teacher can print, but only in assigned semesters, and leaders can't at 
   expect(await status(teacher, `/api/forms/${semesters.other.id}/letter`)).toBe(404);
   expect(await status(leader, `/api/forms/${semesters.assigned.id}/letter`)).toBe(404);
   expect((await fetch(`${baseURL}/api/forms/${semesters.assigned.id}/letter`)).status).toBe(404);
-  await teacher.goto(`${semester}/settings/forms`);
-  await expect(teacher.getByRole("button", { name: "Save file" })).toHaveCount(3);
-  await expect(teacher.getByText("An admin enters the Head.")).toBeVisible();
+  await teacher.goto(`${settings}/forms`);
+  await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await teacher.goto("/admin/settings");
   await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("a teacher edits a whole group and deletes it, and the student table shows the groups", async () => {
+  await owner.goto(`${semester}/students?sort=group`);
+  const row = (id: string) => owner.getByRole("row").filter({ hasText: id });
+  await expect(row("990101")).toContainText("Group 01");
+  await expect(row("990101")).toContainText("Leader");
+  await expect(row("990112")).toContainText("Group 02");
+  await expect(row("990105")).toContainText("No group");
+  const colour = (id: string) => row(id).evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await colour("990101")).toBe(await colour("990111"));
+  expect(await colour("990101")).not.toBe(await colour("990102"));
+  await noProblems(owner);
+
+  await openTeam("990102");
+  await owner.getByRole("link", { name: "Edit or delete" }).click();
+  await owner.getByRole("combobox", { name: "Add members" }).fill("990105");
+  await owner.getByRole("option", { name: "990105" }).click();
+  await owner.getByLabel("990112 Invented Member 12").check();
+  await owner.getByRole("button", { name: "Save members" }).click();
+  await expect(owner.getByText("The members were changed.")).toBeVisible();
+  await owner.getByLabel("Number", { exact: true }).fill("1");
+  await owner.getByRole("button", { name: "Save number" }).click();
+  await expect(owner.getByText("Another team already has Group 01.")).toBeVisible();
+  await owner.getByLabel("Type of work").fill("Networking");
+  await owner.getByRole("button", { name: "Save company" }).click();
+  await expect(owner.getByText("The company was changed.")).toBeVisible();
+  await noProblems(owner);
+  await owner.goto(`${semester}/students?show=in-team`);
+  await expect(row("990105")).toContainText("Group 02");
+  await expect(row("990112")).toHaveCount(0);
+
+  await openTeam("990102");
+  await owner.getByRole("link", { name: "Edit or delete" }).click();
+  await owner.getByRole("button", { name: "Delete Group 02" }).click();
+  await expect(owner.getByRole("heading", { level: 1, name: "Teams" })).toBeVisible();
+  await expect(owner.getByText("Group 02")).toHaveCount(0);
+});
+
+test("a teacher searches only the students of an assigned semester", async ({ browser }) => {
+  const teacher = await newPage(browser);
+  await signIn(teacher, people.teacher);
+  await expect(teacher).toHaveURL("/admin");
+  const status = async (page: Page, id: string) => (await page.request.get(`/api/students/search?q=990&semester=${id}`)).status();
+  expect(await status(teacher, semesters.assigned.id)).toBe(200);
+  expect(await status(teacher, semesters.other.id)).toBe(404);
+  expect(await status(leader, semesters.assigned.id)).toBe(404);
 });

@@ -6,7 +6,9 @@ import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { requireUser } from "@/server/auth/viewer";
 import { listRequests } from "@/server/services/change-requests";
 import { findOwnTeam, listCompanies, listMembers } from "@/server/services/registration";
-import { CompanyForm, MembersForm } from "./request-forms";
+import { CompanyForm, MembersForm } from "@/components/team-forms";
+
+import { sendCompany, sendMembers } from "./actions";
 
 export const metadata: Metadata = { title: "Ask for a change" };
 
@@ -51,7 +53,7 @@ export default async function RequestsPage() {
           <summary className={`${linkClass} cursor-pointer`}>Add or remove members</summary>
           <div className="space-y-4 pt-3">
             {isOpen("members") && replaces}
-            <MembersForm members={members} leaderId={own.team.leaderStudentId} />
+            <MembersForm members={members} leaderId={own.team.leaderStudentId} send={sendMembers} submit="Send request" saved="Your request was sent." />
           </div>
         </details>
       </Card>
@@ -60,7 +62,7 @@ export default async function RequestsPage() {
           <summary className={`${linkClass} cursor-pointer`}>Go to another company</summary>
           <div className="space-y-4 pt-3">
             {isOpen("company") && replaces}
-            <CompanyForm companies={companies} />
+            <CompanyForm companies={companies} send={sendCompany} titles={["New company", "Dates"]} submit="Send request" saved="Your request was sent." />
           </div>
         </details>
       </Card>

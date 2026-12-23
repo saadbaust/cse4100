@@ -2,6 +2,7 @@ import { Tabs } from "@/components/tabs";
 import { requireAdmin } from "@/server/auth/viewer";
 
 const tabs = [
+  { label: "Semesters", href: "/admin/semesters" },
   { label: "People", href: "/admin/people" },
   { label: "App details", href: "/admin/settings" },
   { label: "Google Drive", href: "/admin/settings/drive" },

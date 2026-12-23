@@ -133,7 +133,7 @@ export default async function SetupPage() {
               <Link href="/admin/settings" className={linkClass}>
                 App details and pictures
               </Link>
-              <Link href="/admin/semesters/new" className={linkClass}>
+              <Link href="/admin/semesters" className={linkClass}>
                 Create a semester
               </Link>
             </div>
