@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { Message } from "@/components/ui";
+import { LOGIN_CALLBACK } from "@/server/services/google-login";
 
 function Address({ text, what }: { text: string; what: string }) {
   return (
@@ -94,7 +95,7 @@ export function GoogleGuide({ origin }: { origin: string }) {
         </li>
         <li>
           Under <strong>Authorized redirect URIs</strong>, press <strong>Add URI</strong> and paste this address:
-          <Address text={`${origin}/api/auth/callback/google`} what="the login address" />
+          <Address text={`${origin}${LOGIN_CALLBACK}`} what="the login address" />
         </li>
         <li>
           Press <strong>Add URI</strong> again and paste this address. Drive and email will use it later:

@@ -53,3 +53,4 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 35 | Tests replace Google at the network level, outside the app. | The app then has no test login that could be left on by mistake. |
 | 36 | The app runs in Vercel's Singapore region. | The database is there, and it is close to Bangladesh. |
 | 37 | Other `vercel.app` addresses of the project redirect to the main one. | Google login works only on registered addresses. |
+| 38 | The Google test sends the app's real login address. | Google rejects an invented address before it looks at the Client ID. It also lets the wizard say when the address is missing in Google. |
