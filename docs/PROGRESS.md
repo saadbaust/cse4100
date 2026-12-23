@@ -2,8 +2,8 @@
 
 | Phase | Status |
 |---|---|
-| 0. Plan | In review |
-| 1. Skeleton and deploy | Not started |
+| 0. Plan | Done |
+| 1. Skeleton and deploy | Built and tested locally. Waiting for the first deployment |
 | 2. Setup wizard and Google login | Not started |
 | 3. Semesters and students | Not started |
 | 4. Google Drive | Not started |
@@ -21,6 +21,10 @@
 
 - Phase 3: logo, banner and student list format.
 - Phase 7: student form, rubric and company email text.
+
+## Must be done in the next phases
+
+- Phase 2: protect every `/admin`, `/team` and `/register` page on the server. In Phase 1 they are empty shells with no data, open to anyone.
 
 ## To verify later
 

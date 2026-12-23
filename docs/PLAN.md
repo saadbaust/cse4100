@@ -107,10 +107,10 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin/s/[semester]/teams/[team]` | Approval, details, files, notes, history |
 | `/admin/s/[semester]/teams/[team]/email` | Company email preview and send |
 | `/admin/s/[semester]/students` | Student list and upload |
+| `/admin/s/[semester]/companies` | Companies and their history, shared by all semesters |
 | `/admin/s/[semester]/presentations` | Schedule |
 | `/admin/s/[semester]/notices` | Notices |
 | `/admin/s/[semester]/settings` | Dates, course code, templates, files, ID card deletion |
-| `/admin/companies` | Companies and their history |
 | `/admin/settings` | App details, people, semesters, Google accounts (super admin) |
 | `/admin/activity` | Activity log |
 
@@ -142,6 +142,7 @@ docs/                specification, plan, decisions, progress, guides
 drizzle/             migrations (structure only)
 public/placeholder/  neutral placeholder images
 scripts/             migration runner, repository checks
+                     (tables are added phase by phase, when they are first used)
 src/
   app/               pages and API routes from section 3
   components/        shared buttons, fields, cards, layouts
