@@ -7,7 +7,7 @@ const semester = `/admin/s/${semesters.assigned.id}`;
 const publicPages = ["/", "/sign-in-problem", "/no-such-page"];
 const leaderPages = ["/register", "/team", "/team/requests"];
 const settings = `/admin/semesters/${semesters.assigned.id}`;
-const manage = ["/admin/semesters", settings, `${settings}/forms`, "/admin/people", "/admin/settings", "/admin/settings/drive"];
+const manage = ["/admin/semesters", settings, `${settings}/forms`, "/admin/people", "/admin/settings", "/admin/settings/drive", "/admin/backup"];
 const semesterPages = ["", "/teams", "/students", "/students/upload"];
 const adminPages = ["/admin", "/admin/contact", ...manage, ...semesterPages.map((page) => `${semester}${page}`)];
 

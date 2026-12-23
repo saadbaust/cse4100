@@ -171,7 +171,7 @@ test("a saved company can be picked, and too many teams pause registration", asy
     await expect(owner.getByText("Registration was paused on")).toBeVisible();
     await owner.goto(`/admin/semesters/${semesters.assigned.id}`);
     await owner.getByRole("button", { name: "Resume registration" }).click();
-    await expect(owner.getByText("Registration was paused on")).toHaveCount(0);
+    await expect(owner.getByRole("heading", { name: "Registration is paused" })).toHaveCount(0);
     await send(page);
     await expect(page.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
   }

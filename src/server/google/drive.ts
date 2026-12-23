@@ -148,11 +148,11 @@ export async function placeFile(id: string, name: string, folderId?: string) {
   await send(`${API}/${encodeURIComponent(id)}?${query}`, { method: "PATCH", ...json({ name }) });
 }
 
-type NewUpload = { id: string; name: string; folderId: string; mimeType: string; size: number; origin: string };
+type NewUpload = { /** Google chooses the ID of its own documents. */ id?: string; name: string; folderId?: string; mimeType: string; size: number; /** Google turns the file into this type. */ becomes?: string; /** Only for uploads from a browser. */ origin?: string };
 
 /** Returns a one-time address. Whoever has it can send this one file and nothing else. */
-export async function startUploadSession({ id, name, folderId, mimeType, size, origin }: NewUpload) {
-  const { headers, body } = json({ id, name, mimeType, parents: [folderId] });
+export async function startUploadSession({ id, name, folderId, mimeType, size, origin, becomes }: NewUpload) {
+  const { headers, body } = json({ id, name, mimeType: becomes ?? mimeType, ...(folderId ? { parents: [folderId] } : {}) });
   const response = await send(`${UPLOAD}?uploadType=resumable`, {
     method: "POST",
     body,
@@ -161,10 +161,51 @@ export async function startUploadSession({ id, name, folderId, mimeType, size, o
       "X-Upload-Content-Type": mimeType,
       "X-Upload-Content-Length": String(size),
       // Google then lets a page from this address send the file.
-      Origin: origin,
+      ...(origin ? { Origin: origin } : {}),
     },
   });
   const address = response.headers.get("location");
   if (!address?.startsWith("https://www.googleapis.com/upload/")) throw new DriveError("refused");
   return address;
+}
+
+/** Saves a file that the app made itself. A file that arrived only in part is removed again. */
+export async function saveNewFile({ data, ...file }: { name: string; folderId: string; mimeType: string; data: Uint8Array }) {
+  const id = await newDriveId();
+  const address = await startUploadSession({ ...file, id, size: data.length });
+  const response = await fetch(address, {
+    method: "PUT",
+    headers: { "Content-Type": file.mimeType },
+    body: new Uint8Array(data),
+    signal: AbortSignal.timeout(40_000),
+    cache: "no-store",
+  }).catch(() => null);
+  const details = await readDetails(id);
+  if (response?.ok && details?.size === data.length) return;
+  await deleteFile(id);
+  throw new DriveError("busy");
+}
+
+/** Google turns the Word file into a document of its own and gives it back as PDF. The document is deleted at once. */
+export async function convertToPdf(word: Uint8Array): Promise<Uint8Array> {
+  const mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const becomes = "application/vnd.google-apps.document";
+  const address = await startUploadSession({ name: "PDF (can be deleted)", mimeType, becomes, size: word.length });
+  const answer: unknown = await fetch(address, {
+    method: "PUT",
+    headers: { "Content-Type": mimeType },
+    body: new Uint8Array(word),
+    signal: AbortSignal.timeout(40_000),
+    cache: "no-store",
+  })
+    .then((response) => response.json())
+    .catch(() => null);
+  const id = z.object({ id: z.string().min(1) }).safeParse(answer).data?.id;
+  if (!id) throw new DriveError("busy");
+  try {
+    const response = await send(`${API}/${encodeURIComponent(id)}/export?mimeType=application%2Fpdf`);
+    return new Uint8Array(await response.arrayBuffer());
+  } finally {
+    await deleteFile(id).catch(() => console.error("A helper document could not be deleted from Google Drive."));
+  }
 }

@@ -16,6 +16,7 @@ import {
   studentListSchema,
   updateStudent,
 } from "@/server/services/students";
+import { moveStudent } from "@/server/services/teams";
 
 export async function add(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
@@ -56,4 +57,13 @@ export async function compare(semesterId: string, list: unknown): Promise<ListCo
 export async function saveList(semesterId: string, list: unknown): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
   return saveForm(studentListSchema, list, (students) => saveStudentList(semester.id, students, viewer.userId));
+}
+
+/** An empty choice means "no group". */
+export async function move(semesterId: string, studentId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  const input = { studentId, teamId: form.get("team") || null };
+  return saveForm(z.object({ studentId: z.uuid(), teamId: z.uuid().nullable() }), input, (values) =>
+    moveStudent(semester.id, values.studentId, values.teamId, viewer),
+  );
 }

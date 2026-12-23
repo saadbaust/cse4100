@@ -90,7 +90,7 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 72 | The printed forms are the owner's own Word files. A super admin uploads them for each semester, with words such as `{{students}}` where the app writes. | Owner's choice on 23 Dec 2026. The layout stays exactly as the department wants it, and nothing about it is in the code. |
 | 73 | There are three downloads for each approved team: one letter for the team, mark sheets with one page for each student, and the rubrics page, which is the same for everyone. This replaces "one form per student" in the spec. | Owner's choice. The letter and the mark sheets go on the pad, the rubrics on normal paper. |
 | 74 | On the mark sheet, only the student's name is filled in. Other words are available if the owner wants more later. | Owner's choice. |
-| 75 | The app makes Word files, not PDF. | Word files print directly and can still be corrected. A PDF would need a large extra program that the free hosting can't run. |
+| 75 | Replaced by 108. The app makes Word files, not PDF. | Word files print directly and can still be corrected. A PDF would need a large extra program that the free hosting can't run. |
 | 76 | Replaced by 97. The space for the letterhead is one number for each semester. It is used for the letter and the mark sheets. | Asked for in the spec as an adjustable top margin. |
 | 77 | Replaced by 84. Email uses its own Google connection. It may be another account than Drive. The app asks only for the right to send. | It can't read any email. |
 | 78 | Replaced by 84. When Google does not answer, an email is marked "Not clear" and is never repeated by itself. A teacher looks in the Sent folder and answers. | A company must not get the same email twice. |
@@ -120,3 +120,8 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 102 | Teachers can change the members, company and number of a group directly, and delete a group. A correction keeps the finished steps. Another company starts again. | Owner's choice. |
 | 103 | A super admin can view the app as an admin or a teacher. The server then really refuses everything else, so the view is true. The setting can only take rights away. | Owner's choice. |
 | 104 | The activity log keeps its entries when a team or a semester is deleted. | It must stay clear who deleted something. |
+| 105 | There is no automatic backup. An admin presses **Back up now** for a semester, and the app saves one Excel file in Google Drive. This replaces the daily backup of the spec, and nothing deletes old files. | Owner's choice on 23 Dec 2026. |
+| 106 | Backups are in their own Drive folder, outside the folder of the semester. | They must stay when a semester is deleted. |
+| 107 | The Excel file is for reading and for typing data in again. The app can't load it back by itself. It has no ID card photos, printed forms, secrets or IP addresses. | Restoring would be a new feature. The student list in it can be uploaded again. |
+| 108 | Every form can be downloaded as Word or PDF, for one group or for all approved groups in one file. Google Drive makes the PDF from the Word file. The helper document in Drive is deleted at once. | Owner's choice. The free hosting can't make PDFs from Word files, but Google can. |
+| 109 | Teachers and admins move a student to another group, or out of a group, in the student list. It is saved with a button, because the arrow keys also change a list. A leader can't be moved before the team has another leader. | Owner's choice. |

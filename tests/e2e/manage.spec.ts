@@ -225,6 +225,16 @@ test("Google Drive is connected, tested and used for a direct upload", async ({ 
   expect((await owner.request.get(address)).status()).toBe(404);
 });
 
+test("one press saves a backup, and nothing happens before that", async () => {
+  await owner.goto("/admin/backup");
+  await expect(owner.getByText("No backup yet")).toBeVisible();
+  await owner.getByRole("button", { name: "Back up now" }).click();
+  await expect(owner.getByText(/^Saved in Google Drive as “Invented Winter - .*\.xlsx”\.$/)).toBeVisible();
+  await expect(owner.getByText(/^Last backup: /)).toBeVisible();
+  await teacher.goto("/admin/backup");
+  await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
 test("nobody can finish a Drive connection that they did not start", async () => {
   await owner.goto("/api/google/callback?code=drive-code&state=invented");
   await expect(owner.getByText("it was started in another browser")).toBeVisible();

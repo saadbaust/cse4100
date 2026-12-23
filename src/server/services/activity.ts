@@ -19,6 +19,7 @@ type Action =
   | "Locked a semester"
   | "Unlocked a semester"
   | "Deleted a semester"
+  | "Made a backup"
   | "Added an important date"
   | "Removed an important date"
   | "Added a student"

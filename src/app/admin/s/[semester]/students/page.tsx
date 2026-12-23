@@ -4,6 +4,7 @@ import { ActionForm, Field, SelectField } from "@/components/form";
 import { buttonClass, Card, EmptyState, PageHeading, quietButtonClass } from "@/components/ui";
 import { requireSemester } from "@/server/auth/viewer";
 import { countStudents, listWithTeams, STUDENT_FILTERS } from "@/server/services/students";
+import { listGroups } from "@/server/services/teams";
 import { add } from "./actions";
 import { StudentFields } from "./student-fields";
 import { StudentTable } from "./student-table";
@@ -16,7 +17,8 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
   const show = STUDENT_FILTERS.find((name) => name === query.show) ?? "all";
   const sort = query.sort === "group" ? "group" : "id";
   const search = typeof q === "string" ? q.trim() : "";
-  const [students, total] = await Promise.all([listWithTeams(semester.id, { search, show, byGroup: sort === "group" }), countStudents(semester.id)]);
+  const [students, total, groups] = await Promise.all([
+    listWithTeams(semester.id, { search, show, byGroup: sort === "group" }), countStudents(semester.id), listGroups(semester.id)]);
   const base = `/admin/s/${semester.id}/students`;
   const canEdit = !semester.archivedAt;
 
@@ -64,7 +66,10 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
           {students.length === 0 ? (
             <EmptyState title="No student found">Check the spelling, or choose “All students”.</EmptyState>
           ) : (
-            <StudentTable students={students} base={`/admin/s/${semester.id}`} canEdit={canEdit} />
+            <>
+              {canEdit && <p className="text-xs text-muted">Choose another group in the column “Group” and press Save. A leader stays until the team has another leader.</p>}
+              <StudentTable students={students} groups={groups} semesterId={semester.id} canEdit={canEdit} />
+            </>
           )}
         </>
       )}

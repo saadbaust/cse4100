@@ -94,7 +94,7 @@ test("forms are uploaded once and filled in for each team", async () => {
 
   await openTeam("990101");
   const download = async (name: string) => {
-    const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name }).click()]);
+    const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: `Word of ${name}` }).click()]);
     return { name: file.suggestedFilename(), text: readWord(readFileSync(await file.path())).filter(Boolean) };
   };
   expect(await download("Application letter")).toEqual({
@@ -106,6 +106,22 @@ test("forms are uploaded once and filled in for each team", async () => {
     text: ["Name: Invented Member 1", "Name: Invented Member 11"],
   });
   expect(await download("Rubrics page")).toEqual({ name: "rubrics.docx", text: ["Rubrics for everyone"] });
+});
+
+test("the forms of all groups come in one file, also as PDF", async () => {
+  await owner.goto(`${semester}/teams`);
+  await noProblems(owner);
+  const card = owner.locator("section").filter({ has: owner.getByRole("heading", { name: "Print for all approved groups" }) });
+  const download = async (name: string) => {
+    const [file] = await Promise.all([owner.waitForEvent("download"), card.getByRole("link", { name }).click()]);
+    return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
+  };
+  const word = await download("Word of Mark sheets, one for each student");
+  expect(readWord(word.data).filter(Boolean)).toHaveLength(4);
+  const pdf = await download("PDF of Application letter");
+  expect(pdf.name).toBe("All groups - Application letter.pdf");
+  expect(pdf.data.toString()).toMatch(/^%PDF/);
+  await openTeam("990101");
 });
 
 test("the steps follow, and the leader sees when the documents are ready", async () => {
@@ -147,10 +163,19 @@ test("a teacher can print, but only in assigned semesters, and leaders can't at 
 test("a teacher edits a whole group and deletes it, and the student table shows the groups", async () => {
   await owner.goto(`${semester}/students?sort=group`);
   const row = (id: string) => owner.getByRole("row").filter({ hasText: id });
-  await expect(row("990101")).toContainText("Group 01");
+  const group = (id: string) => owner.getByLabel(`Group of ${id}`);
+  const shown = (id: string) => group(id).evaluate((field: HTMLSelectElement) => field.selectedOptions[0]!.text);
   await expect(row("990101")).toContainText("Leader");
-  await expect(row("990112")).toContainText("Group 02");
-  await expect(row("990105")).toContainText("No group");
+  await expect(group("990101")).toHaveCount(0);
+  expect(await shown("990112")).toBe("Group 02");
+  expect(await shown("990105")).toBe("No group");
+  await group("990105").selectOption("Group 01");
+  await owner.getByRole("button", { name: "Save the group of 990105" }).click();
+  await expect(row("990105")).toContainText("Saved Invented Company");
+  expect(await shown("990105")).toBe("Group 01");
+  await group("990105").selectOption("No group");
+  await owner.getByRole("button", { name: "Save the group of 990105" }).click();
+  await expect(row("990105")).not.toContainText("Saved Invented Company");
   const colour = (id: string) => row(id).evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(await colour("990101")).toBe(await colour("990111"));
   expect(await colour("990101")).not.toBe(await colour("990102"));
@@ -171,7 +196,7 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await expect(owner.getByText("The company was changed.")).toBeVisible();
   await noProblems(owner);
   await owner.goto(`${semester}/students?show=in-team`);
-  await expect(row("990105")).toContainText("Group 02");
+  expect(await shown("990105")).toBe("Group 02");
   await expect(row("990112")).toHaveCount(0);
 
   await openTeam("990102");

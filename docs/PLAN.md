@@ -69,7 +69,6 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 |---|---|---|
 | `activity_log` | Who did what and when | Never edited; no phone numbers or secrets |
 | `rate_limits` | Tries for course code, search, registration and uploads | Kept in the database, so it works across servers |
-| `job_runs` | Daily job results | One run per day |
 
 ## 3. Pages
 
@@ -111,6 +110,7 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin/people` | Admins and course teachers (admins only) |
 | `/admin/settings` | App details, Head, pictures, Google login (admins only) |
 | `/admin/settings/drive` | Google Drive (admins only) |
+| `/admin/backup` | Excel backup in Google Drive (admins only) |
 
 ### Print, without footer
 
@@ -128,7 +128,6 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/api/forms/[semester]/[kind]` | Finished Word files to print |
 | `/api/files/[file]` | View a file after a permission check |
 | `/api/assets/[asset]` | Logo and banner |
-| `/api/jobs/daily` | Daily job, at most once a day |
 
 ## 4. Folder structure
 
