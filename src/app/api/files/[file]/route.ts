@@ -1,5 +1,6 @@
 import { databaseState } from "@/lib/environment";
 import { getViewer } from "@/server/auth/viewer";
+import { inline } from "@/server/file-name";
 import { UserError } from "@/server/services/errors";
 import { findFile, openFile } from "@/server/services/files";
 
@@ -15,7 +16,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/file
     return new Response(await openFile(file), {
       headers: {
         "Content-Type": file.mimeType,
-        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+        "Content-Disposition": inline(file.name),
         "Cache-Control": "private, no-store",
       },
     });

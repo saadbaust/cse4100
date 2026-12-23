@@ -5,13 +5,19 @@ import { Details } from "@/components/details";
 import { ActionForm, Checkbox, Field, SelectField, TextArea } from "@/components/form";
 import { RequestDetails } from "@/components/request-details";
 import { TeamStatus } from "@/components/team-status";
-import { Card, linkClass, Message, PageHeading } from "@/components/ui";
+import { buttonClass, Card, Label, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
 import { usesFreeEmail } from "@/lib/contact";
 import { formatDateTime, formatDay } from "@/lib/dates";
+import { FORM_KINDS, type FormKind, FORMS } from "@/lib/forms";
+import { isReplyLate, progressOf, type Step, stepOptions } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
+import { emailNeeded, listEmails } from "@/server/services/emails";
+import { listFormFiles } from "@/server/services/forms";
+import { isEmailReady } from "@/server/services/google-connections";
 import { findTeam, groupName } from "@/server/services/teams";
-import { acceptRequest, approve, block, declineRequest, makeFolder, reject, saveLeader, saveNote, undo, verify } from "../actions";
+import { acceptRequest, approve, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
+import { UnclearEmail } from "./unclear-email";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -71,6 +77,120 @@ function Conflicts({ conflicts, semesterId, own }: { conflicts: Team["conflicts"
   );
 }
 
+const stepNames: Record<Step, { button: string; back: string; confirm?: string }> = {
+  confirmed: { button: "The company confirmed", back: "Not confirmed yet" },
+  "documents-ready": { button: "Documents are ready", back: "Documents are not ready yet" },
+  collected: { button: "The team collected them", back: "Not collected yet" },
+  declined: {
+    button: "The company declined",
+    back: "The company did not decline",
+    confirm: "Mark that the company declined? The leader is then asked for a new company.",
+  },
+};
+
+/** The way from the approval to the collected documents. */
+function CompanySteps({ team, canEdit, ready, semesterId, teamId }: { team: Team; canEdit: boolean; ready: boolean } & Ids) {
+  const { placement } = team;
+  const progress = progressOf(team.team.status, placement);
+  const { next, back } = stepOptions(progress);
+  const needed = emailNeeded({ status: team.team.status, placement });
+  const time = (date: Date | null) => date && formatDateTime(date);
+  return (
+    <Card className="space-y-4">
+      <h2 className="text-lg font-semibold">Progress</h2>
+      <Details
+        rows={[
+          ["Company emailed", time(placement.emailedAt)],
+          ["Last reminder", placement.lastEmailAt?.getTime() !== placement.emailedAt?.getTime() && time(placement.lastEmailAt)],
+          ["Company confirmed", time(placement.confirmedAt)],
+          ["Company declined", time(placement.declinedAt)],
+          ["Documents ready", time(placement.documentsReadyAt)],
+          ["Collected by the team", time(placement.collectedAt)],
+        ]}
+      />
+      {progress === "approved" && (
+        <p className="text-muted">{placement.verifiedAt ? "Next: email the company." : "Next: check the company, and mark it as verified below."}</p>
+      )}
+      {isReplyLate(progress, placement) && <Message tone="warning">The company has not replied for 5 days.</Message>}
+      {progress === "declined" && <Message tone="info">The leader is asked to enter a new company. You get a request then.</Message>}
+      {canEdit && needed && (
+        <Link href={`/admin/s/${semesterId}/teams/${teamId}/email`} className={`${buttonClass} w-full sm:w-auto`}>
+          {needed === "reminder" ? "Send reminder" : ready ? "Write to the company" : "Prepare the email"}
+        </Link>
+      )}
+      {canEdit && (next.length > 0 || back) && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          {next.map((step) => (
+            <ActionForm
+              key={step}
+              action={markStep.bind(null, semesterId, teamId, step, true)}
+              submit={stepNames[step].button}
+              confirm={stepNames[step].confirm}
+              quiet={step === "declined"}
+            />
+          ))}
+          {back && <ActionForm key={`back-${back}`} action={markStep.bind(null, semesterId, teamId, back, false)} submit={stepNames[back].back} quiet />}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Finished Word files, made when someone presses the button. */
+function FormsToPrint({ kinds, isSuperAdmin, semesterId, teamId }: { kinds: FormKind[]; isSuperAdmin: boolean } & Ids) {
+  return (
+    <Card className="space-y-4">
+      <h2 className="text-lg font-semibold">Forms to print</h2>
+      <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        {FORM_KINDS.filter((kind) => kinds.includes(kind)).map((kind) => (
+          <a key={kind} href={`/api/forms/${semesterId}/${kind}?team=${teamId}`} className={quietButtonClass}>
+            {FORMS[kind].button}
+          </a>
+        ))}
+      </div>
+      {kinds.length < FORM_KINDS.length && (
+        <p className="text-muted">
+          Not uploaded yet: {FORM_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => FORMS[kind].title.toLowerCase()).join(", ")}.{" "}
+          {isSuperAdmin && (
+            <Link href={`/admin/s/${semesterId}/settings/forms`} className={linkClass}>
+              Upload the files
+            </Link>
+          )}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+const emailStates = {
+  sending: { tone: "info", text: "Sending" },
+  sent: { tone: "success", text: "Sent" },
+  "by-hand": { tone: "success", text: "Sent by hand" },
+  failed: { tone: "error", text: "Not sent" },
+  unclear: { tone: "warning", text: "Not clear" },
+} as const;
+
+function EmailList({ emails }: { emails: Awaited<ReturnType<typeof listEmails>> }) {
+  if (emails.length === 0) return null;
+  return (
+    <Card className="space-y-4">
+      <h2 className="text-lg font-semibold">Emails</h2>
+      <ul className="space-y-4">
+        {emails.map((email) => (
+          <li key={email.id} className="break-words">
+            <Label tone={emailStates[email.state].tone}>{emailStates[email.state].text}</Label> {email.subject}
+            <span className="block text-sm break-all text-muted">
+              To {email.recipients.join(", ")}, {formatDateTime(email.at)}
+            </span>
+            {email.problem && <span className="block text-sm text-error">{email.problem}</span>}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function Decision({ team, semesterId, teamId }: { team: Team } & Ids) {
   return (
     <>
@@ -118,11 +238,17 @@ function OpenRequest({ request, semesterId, teamId }: { request: ChangeRequest }
 }
 
 export default async function TeamPage({ params }: PageProps<"/admin/s/[semester]/teams/[team]">) {
-  const { semester } = await requireSemester((await params).semester);
+  const { viewer, semester } = await requireSemester((await params).semester);
   const found = await findTeam(semester.id, (await params).team);
   if (!found) notFound();
   const { team, placement, members, leader, login, idCard, conflicts, notes, history, knownCompany } = found;
-  const requests = await listRequests(team.id);
+  const [requests, emails, forms, emailReady] = await Promise.all([
+    listRequests(team.id),
+    listEmails(team.id),
+    listFormFiles(semester.id),
+    isEmailReady(),
+  ]);
+  const unclear = emails.find((email) => email.needsAnswer && email.placementId === placement.id);
   const ids = { semesterId: semester.id, teamId: team.id };
   const canEdit = !semester.archivedAt;
   const others = members.filter(({ id }) => id !== leader.id);
@@ -134,7 +260,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-x-3">
         <PageHeading title={team.groupNumber === null ? "New team" : groupName(team.groupNumber)}>{placement.companyName}</PageHeading>
-        <TeamStatus status={team.status} />
+        <TeamStatus status={progressOf(team.status, placement)} />
       </div>
 
       {team.status === "rejected" && (
@@ -152,6 +278,14 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       )}
       {canEdit &&
         requests.filter(({ status }) => status === "open").map((request) => <OpenRequest key={request.id} request={request} {...ids} />)}
+
+      {canEdit && unclear && <UnclearEmail semesterId={semester.id} email={unclear} />}
+      {team.status === "approved" && (
+        <>
+          <CompanySteps team={found} canEdit={canEdit} ready={emailReady} {...ids} />
+          <FormsToPrint kinds={forms.map(({ kind }) => kind)} isSuperAdmin={viewer.isSuperAdmin} {...ids} />
+        </>
+      )}
 
       <Card>
         <div className="grid gap-5 md:grid-cols-2">
@@ -285,11 +419,16 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
         <Card className="space-y-4">
           <h2 className="text-lg font-semibold">Undo the approval</h2>
           <p className="text-muted">The students become free again, and the team waits for a new decision. It keeps its group number.</p>
+          {placement.emailedAt && (
+            <Message tone="warning">
+              {placement.companyName} was already emailed about this team. If the team doesn&apos;t go there, tell the company yourself.
+            </Message>
+          )}
           <ActionForm
-            action={undo.bind(null, semester.id, team.id)}
+            action={undo.bind(null, semester.id, team.id, placement.emailedAt !== null)}
             submit="Undo the approval"
             busy="Undoing…"
-            confirm="Undo the approval of this team? Its students can then be chosen by other teams."
+            confirm={`${placement.emailedAt ? "The company was already emailed! " : ""}Undo the approval of this team? Its students can then be chosen by other teams.`}
             quiet
           />
         </Card>
@@ -311,6 +450,8 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           />
         </Card>
       )}
+
+      <EmailList emails={emails} />
 
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">History</h2>

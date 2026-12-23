@@ -33,7 +33,7 @@ it("checks that the person may see the semester on every page inside a semester"
 
 it("starts every admin and leader action with a permission check", () => {
   const actions = sources
-    .filter(({ file }) => /^app\/(admin|\(site\)\/register)\/.*actions\.ts$/.test(file))
+    .filter(({ file }) => /^app\/(admin|\(site\)\/(team|register))\/.*actions\.ts$/.test(file))
     .flatMap(({ file, text }) => text.split("export async function ").slice(1).map((body) => ({ file, body })));
   expect(actions.length).toBeGreaterThan(12);
   for (const { file, body } of actions) {
@@ -42,10 +42,10 @@ it("starts every admin and leader action with a permission check", () => {
   }
 });
 
-it("never makes a Drive file public and asks Google for the smallest permission", () => {
+it("never makes a Drive file public and asks Google for the smallest permissions", () => {
   for (const { file, text } of sources) {
     expect(text, file).not.toMatch(/\/permissions|anyoneWithLink|"anyone"/);
     const scopes = text.match(/googleapis\.com\/auth\/[a-z.]+/g) ?? [];
-    expect(scopes.filter((scope) => !scope.endsWith("/drive.file")), file).toEqual([]);
+    expect(scopes.filter((scope) => !/\/(drive\.file|gmail\.send)$/.test(scope)), file).toEqual([]);
   }
 });

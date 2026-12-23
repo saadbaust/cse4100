@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { UserError } from "@/server/services/errors";
-import { DRIVE_API_OFF, type DriveAccess, getDriveAccess, NotConnectedError } from "@/server/services/google-connections";
+import { DRIVE_API_OFF, getAccess, NotConnectedError } from "@/server/services/google-connections";
 
 const API = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
@@ -45,7 +45,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 async function send(url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
   for (let attempt = 0; ; attempt++) {
-    const access = await getDriveAccess();
+    const access = await getAccess("drive");
     let problem: UserError = new DriveError("busy");
     try {
       const response = await fetch(url, {
@@ -57,7 +57,7 @@ async function send(url: string, init: { method?: string; headers?: Record<strin
       if (response.ok) return response;
       if (response.status === 401) {
         access.forget();
-        problem = new NotConnectedError();
+        problem = new NotConnectedError("drive");
       } else {
         problem = await explain(response);
         if (problem instanceof DriveError && problem.reason !== "busy") throw problem;
@@ -72,8 +72,8 @@ async function send(url: string, init: { method?: string; headers?: Record<strin
 
 const json = (value: object) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
 
-export async function driveAccountId(): Promise<DriveAccess["accountId"]> {
-  return (await getDriveAccess()).accountId;
+export async function driveAccountId(): Promise<string> {
+  return (await getAccess("drive")).accountId;
 }
 
 /** Reserves an ID, so that the app knows a file before it exists. */

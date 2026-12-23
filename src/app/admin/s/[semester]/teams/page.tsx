@@ -4,6 +4,7 @@ import { ActionForm, Field, SelectField } from "@/components/form";
 import { TeamStatus } from "@/components/team-status";
 import { Card, EmptyState, Label, linkClass, PageHeading, quietButtonClass, TableBox } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
+import { isReplyLate, progressOf } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
 import { countAssigned, groupName, listTeams, TEAM_FILTERS, type TeamFilter } from "@/server/services/teams";
 import { reject } from "./actions";
@@ -16,7 +17,14 @@ const filterNames: Record<TeamFilter, string> = {
   approved: "Approved",
   rejected: "Rejected",
   requests: "Asked for a change",
+  "no-reply": "No reply from the company",
 };
+
+function missing({ status, companyVerified, steps }: Awaited<ReturnType<typeof listTeams>>[number]) {
+  if (status !== "approved") return "–";
+  if (!companyVerified) return "Company check";
+  return steps.emailedAt ? "–" : "Company email";
+}
 
 export default async function TeamsPage({ params, searchParams }: PageProps<"/admin/s/[semester]/teams">) {
   const { semester } = await requireSemester((await params).semester);
@@ -106,12 +114,13 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                 <td className="min-w-40">{team.companyName}</td>
                 <td>
                   <span className="flex flex-wrap gap-1">
-                    <TeamStatus status={team.status} />
+                    <TeamStatus status={progressOf(team.status, team.steps)} />
+                    {isReplyLate(progressOf(team.status, team.steps), team.steps) && <Label tone="warning">No reply</Label>}
                     {team.hasConflict && <Label tone="error">Conflict</Label>}
                     {team.hasRequest && <Label tone="info">Asked for a change</Label>}
                   </span>
                 </td>
-                <td className="whitespace-nowrap">{team.status === "approved" && !team.companyVerified ? "Company check" : "–"}</td>
+                <td className="whitespace-nowrap">{missing(team)}</td>
                 <td className="whitespace-nowrap">{formatDateTime(team.submittedAt)}</td>
               </tr>
             ))}

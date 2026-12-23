@@ -50,6 +50,14 @@ export default async function AppSettingsPage() {
         </Link>
       </Card>
 
+      <Card className="space-y-2">
+        <h2 className="text-lg font-semibold">Email account</h2>
+        <p className="text-muted">Sends the emails to companies and team leaders.</p>
+        <Link href="/admin/settings/email" className={linkClass}>
+          Connect or test the email account
+        </Link>
+      </Card>
+
       <Card>
         <h2 className="text-lg font-semibold">Google login</h2>
         <details>

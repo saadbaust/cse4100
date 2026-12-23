@@ -37,7 +37,17 @@ type Action =
   | "Unblocked a Google account"
   | "Asked for a change"
   | "Approved a change"
-  | "Refused a change";
+  | "Refused a change"
+  | "Connected the email account"
+  | "Changed an email text"
+  | "Changed a printed form"
+  | "Emailed a company"
+  | "Sent a reminder"
+  | "Company confirmed"
+  | "Company declined"
+  | "Documents ready"
+  | "Documents collected"
+  | "Took back a step";
 
 type About = { semesterId?: string; teamId?: string; detail?: string };
 

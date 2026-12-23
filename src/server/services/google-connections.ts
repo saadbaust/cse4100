@@ -10,13 +10,30 @@ import { logActivity } from "./activity";
 import { UserError } from "./errors";
 import { CONNECT_CALLBACK, readGoogleCredentials } from "./google-login";
 
-/** The app can see only the files it made itself. */
-export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const TOKEN_PURPOSE = "google-drive-token";
+export type Purpose = "drive" | "email";
+
+const purposes = {
+  /** The app can see only the files it made itself. */
+  drive: {
+    name: "Google Drive",
+    scope: "https://www.googleapis.com/auth/drive.file",
+    alsoAsk: "",
+    key: "google-drive-token",
+    action: "Connected Google Drive",
+  },
+  /** The app can send, but it can't read any email. The other two words tell it which account this is. */
+  email: {
+    name: "The email account",
+    scope: "https://www.googleapis.com/auth/gmail.send",
+    alsoAsk: "openid email ",
+    key: "google-email-token",
+    action: "Connected the email account",
+  },
+} as const;
 
 export class NotConnectedError extends UserError {
-  constructor() {
-    super("Google Drive is not connected. A super admin has to connect it again in App settings.");
+  constructor(purpose: Purpose) {
+    super(`${purposes[purpose].name} is not connected. A super admin has to connect it again in App settings.`);
   }
 }
 
@@ -26,7 +43,7 @@ const GOOGLE_SILENT = "Google did not answer. Wait a minute and try again.";
 
 async function askForToken(values: Record<string, string>) {
   const google = await readGoogleCredentials(getDb());
-  if (google.state !== "ready") throw new NotConnectedError();
+  if (google.state !== "ready") throw new UserError("The Google login values are missing. A super admin has to save them again.");
   let answer: unknown;
   try {
     const response = await fetch("https://oauth2.googleapis.com/token", {
@@ -46,19 +63,20 @@ async function askForToken(values: Record<string, string>) {
       refresh_token: z.string().optional(),
       expires_in: z.number().optional(),
       scope: z.string().optional(),
+      id_token: z.string().optional(),
     })
     .parse(answer);
 }
 
 /** The address of Google's permission page. */
-export async function connectAddress(origin: string, state: string) {
+export async function connectAddress(purpose: Purpose, origin: string, state: string) {
   const google = await readGoogleCredentials(getDb());
   if (google.state !== "ready") throw new UserError("Save the Google login values first.");
   const query = new URLSearchParams({
     client_id: google.clientId,
     redirect_uri: `${origin}${CONNECT_CALLBACK}`,
     response_type: "code",
-    scope: DRIVE_SCOPE,
+    scope: `${purposes[purpose].alsoAsk}${purposes[purpose].scope}`,
     state,
     // Google sends a lasting permission only when it asks for consent again.
     access_type: "offline",
@@ -89,74 +107,85 @@ export async function readAbout(accessToken: string) {
   throw new UserError(GOOGLE_SILENT);
 }
 
+/** Google sent this directly to the server a moment ago, so its signature needs no check. */
+function readIdToken(token: string | undefined) {
+  const claims: unknown = JSON.parse(Buffer.from(token?.split(".")[1] ?? "", "base64url").toString() || "null");
+  const { sub, email } = z.object({ sub: z.string().min(1), email: z.email() }).parse(claims);
+  return { accountId: sub, email };
+}
+
 /** Finishes the connection after the person has agreed on Google's page. */
-export async function saveDriveConnection(code: string, origin: string, userId: string) {
+export async function saveConnection(purpose: Purpose, code: string, origin: string, userId: string) {
   const answer = await askForToken({
     grant_type: "authorization_code",
     code,
     redirect_uri: `${origin}${CONNECT_CALLBACK}`,
   });
   if (!answer.access_token || !answer.refresh_token) {
-    console.error("Google Drive was not connected:", answer.error ?? "no lasting permission");
+    console.error(`${purposes[purpose].name} was not connected:`, answer.error ?? "no lasting permission");
     throw new UserError("Google did not finish the connection. Please press Connect again.");
   }
-  if (!answer.scope?.split(" ").includes(DRIVE_SCOPE)) {
-    throw new UserError("The permission for Google Drive was not ticked on Google's page. Press Connect again and tick it.");
+  if (!answer.scope?.split(" ").includes(purposes[purpose].scope)) {
+    throw new UserError("The permission was not ticked on Google's page. Press Connect again and tick it.");
   }
-  const { user } = await readAbout(answer.access_token);
+  let account;
+  if (purpose === "email") account = readIdToken(answer.id_token);
+  else {
+    const { user } = await readAbout(answer.access_token);
+    account = { accountId: user.permissionId, email: user.emailAddress };
+  }
   const values = {
-    accountId: user.permissionId,
-    email: user.emailAddress,
-    encryptedToken: encryptSecret(answer.refresh_token, TOKEN_PURPOSE),
+    ...account,
+    encryptedToken: encryptSecret(answer.refresh_token, purposes[purpose].key),
     brokenAt: null,
     connectedAt: new Date(),
   };
   await getDb().transaction(async (tx) => {
     await tx
       .insert(googleConnections)
-      .values({ purpose: "drive", ...values })
+      .values({ purpose, ...values })
       .onConflictDoUpdate({ target: googleConnections.purpose, set: values });
-    await logActivity(tx, "Connected Google Drive", userId, { detail: user.emailAddress });
+    await logActivity(tx, purposes[purpose].action, userId, { detail: account.email });
   });
 }
 
-export type DriveConnection = { state: "missing" } | { state: "broken" | "ready"; email: string; connectedAt: Date };
+export type Connection = { state: "missing" } | { state: "broken" | "ready"; email: string; connectedAt: Date };
 
-export const getDriveConnection = cache(async (): Promise<DriveConnection> => {
-  const [row] = await getDb().select().from(googleConnections).where(eq(googleConnections.purpose, "drive"));
+export const getConnection = cache(async (purpose: Purpose): Promise<Connection> => {
+  const [row] = await getDb().select().from(googleConnections).where(eq(googleConnections.purpose, purpose));
   if (!row) return { state: "missing" };
   let readable = !row.brokenAt;
   try {
-    decryptSecret(row.encryptedToken, TOKEN_PURPOSE);
+    decryptSecret(row.encryptedToken, purposes[purpose].key);
   } catch {
     readable = false;
   }
   return { state: readable ? "ready" : "broken", email: row.email, connectedAt: row.connectedAt };
 });
 
-export async function isDriveReady() {
-  return (await getDriveConnection()).state === "ready";
-}
+export const isDriveReady = async () => (await getConnection("drive")).state === "ready";
+export const isEmailReady = async () => (await getConnection("email")).state === "ready";
 
 /** Access tokens last an hour. They are kept in memory only. */
-const tokens = new Map<string, { value: string; until: number }>();
+const tokens = new Map<Purpose, { key: string; value: string; until: number }>();
 
-export type DriveAccess = { accountId: string; token: string; forget: () => void };
+export type Access = { accountId: string; email: string; token: string; forget: () => void };
 
-export async function getDriveAccess(): Promise<DriveAccess> {
-  const [row] = await getDb().select().from(googleConnections).where(eq(googleConnections.purpose, "drive"));
-  if (!row || row.brokenAt) throw new NotConnectedError();
+export async function getAccess(purpose: Purpose): Promise<Access> {
+  const [row] = await getDb().select().from(googleConnections).where(eq(googleConnections.purpose, purpose));
+  if (!row || row.brokenAt) throw new NotConnectedError(purpose);
   let refreshToken: string;
   try {
-    refreshToken = decryptSecret(row.encryptedToken, TOKEN_PURPOSE);
+    refreshToken = decryptSecret(row.encryptedToken, purposes[purpose].key);
   } catch (error) {
-    if (error instanceof UnreadableSecretError) throw new NotConnectedError();
+    if (error instanceof UnreadableSecretError) throw new NotConnectedError(purpose);
     throw error;
   }
   const key = createHash("sha256").update(refreshToken).digest("hex");
-  const forget = () => void tokens.delete(key);
-  const known = tokens.get(key);
-  if (known && known.until > Date.now()) return { accountId: row.accountId, token: known.value, forget };
+  const { accountId, email } = row;
+  const forget = () => void tokens.delete(purpose);
+  const known = tokens.get(purpose);
+  if (known?.key === key && known.until > Date.now()) return { accountId, email, token: known.value, forget };
 
   const answer = await askForToken({ grant_type: "refresh_token", refresh_token: refreshToken });
   if (answer.error === "invalid_grant") {
@@ -164,14 +193,13 @@ export async function getDriveAccess(): Promise<DriveAccess> {
     await getDb()
       .update(googleConnections)
       .set({ brokenAt: new Date() })
-      .where(and(eq(googleConnections.purpose, "drive"), eq(googleConnections.encryptedToken, row.encryptedToken)));
-    throw new NotConnectedError();
+      .where(and(eq(googleConnections.purpose, purpose), eq(googleConnections.encryptedToken, row.encryptedToken)));
+    throw new NotConnectedError(purpose);
   }
   if (!answer.access_token) {
-    console.error("Google gave no access to Drive:", answer.error ?? "no error code");
+    console.error("Google gave no access:", answer.error ?? "no error code");
     throw new UserError(GOOGLE_SILENT);
   }
-  tokens.clear();
-  tokens.set(key, { value: answer.access_token, until: Date.now() + ((answer.expires_in ?? 3600) - 120) * 1000 });
-  return { accountId: row.accountId, token: answer.access_token, forget };
+  tokens.set(purpose, { key, value: answer.access_token, until: Date.now() + ((answer.expires_in ?? 3600) - 120) * 1000 });
+  return { accountId, email, token: answer.access_token, forget };
 }

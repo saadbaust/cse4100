@@ -1,7 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { people, semesters } from "../support/invented";
+import { noProblems } from "./no-problems";
 import { passUploads, signIn } from "./sign-in";
 
 test.describe.configure({ mode: "serial" });
@@ -49,13 +49,6 @@ async function fillIn(page: Page, own: string) {
   await page.getByLabel("End date").fill("2031-02-10");
 }
 const send = (page: Page) => page.getByRole("button", { name: "Send registration" }).click();
-
-/** Accessible, and nothing is wider than a small phone. */
-async function noProblems(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(violations).toEqual([]);
-}
 
 test("a stranger sees no student, and the sixth wrong code is blocked", async ({ browser }) => {
   const stranger = await newPage(browser);

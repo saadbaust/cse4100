@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, type ReactNode, startTransition, useActionState, useId, useRef } from "react";
+import { type ComponentProps, type ReactNode, startTransition, useActionState, useId, useRef, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass, Card, Message, quietButtonClass } from "@/components/ui";
 import type { FormState } from "@/lib/form-state";
@@ -61,8 +61,15 @@ export function FileField({ maxMegabytes, ...field }: FieldProps & { maxMegabyte
   );
 }
 
+const never = () => () => undefined;
+
+/**
+ * When a page starts to work, React puts the first text back into a large text field. What someone
+ * typed before that moment would be lost without a sign, so typing is possible only afterwards.
+ */
 export function TextArea({ label, hint, ...area }: ComponentProps<"textarea"> & { label: string; hint?: ReactNode }) {
   const id = useId();
+  const isReady = useSyncExternalStore(never, () => true, () => false);
   return (
     <div>
       <label htmlFor={id} className="block font-medium">
@@ -73,7 +80,7 @@ export function TextArea({ label, hint, ...area }: ComponentProps<"textarea"> & 
           {hint}
         </p>
       )}
-      <textarea rows={3} {...area} id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={`${inputClass} py-2`} />
+      <textarea rows={3} {...area} readOnly={!isReady} id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={`${inputClass} py-2`} />
     </div>
   );
 }

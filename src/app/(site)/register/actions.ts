@@ -1,11 +1,13 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { registrationSchema } from "@/lib/registration";
 import { clientAddress, currentOrigin } from "@/server/auth/origin";
 import { requireUser } from "@/server/auth/viewer";
 import { saveForm, withMessage } from "@/server/save-form";
+import { alertPaused } from "@/server/services/emails";
 import { cancelUpload, finishUpload } from "@/server/services/files";
 import { enterCourseCode, registerTeam, startIdCardUpload } from "@/server/services/registration";
 
@@ -39,5 +41,9 @@ export async function cancelIdCard(fileId: string): Promise<FormState> {
 
 export async function register(input: unknown): Promise<FormState> {
   const viewer = await requireUser();
-  return saveForm(registrationSchema, input, async (values) => registerTeam(values, viewer, await clientAddress()));
+  const [origin, address] = await Promise.all([currentOrigin(), clientAddress()]);
+  const result = await saveForm(registrationSchema, input, (values) => registerTeam(values, viewer, address));
+  // This registration may be the one that paused registration.
+  if (result.error) after(() => alertPaused(origin));
+  return result;
 }
