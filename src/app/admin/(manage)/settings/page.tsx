@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ActionForm, Field, FileField } from "@/components/form";
+import { FileField } from "@/components/file-field";
+import { ActionForm, Field } from "@/components/form";
 import { Card, PageHeading } from "@/components/ui";
 import { GoogleValueFields } from "@/app/(site)/setup/forms";
 import { GoogleGuide } from "@/app/(site)/setup/google-guide";

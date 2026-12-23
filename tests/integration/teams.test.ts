@@ -346,6 +346,17 @@ describe("changes by a teacher", () => {
     expect(signedIn.ok && (await findOwnTeam(signedIn.userId))?.team.id).toBe(mine.id);
   });
 
+  it("leaves no empty company behind when the leader enters the first one", async () => {
+    await moveStudent(semester.id, people[1]!.id, "new", admin);
+    const [group] = await listGroups(semester.id);
+    await changeLeader(semester.id, group!.id, { leaderId: people[1]!.id, phone: "01000000000", email: "late@example.test" }, admin);
+    const { leaderUserId } = await read(group!.id);
+    await askForCompany(newPlacement("First Company"), leaderUserId!);
+    const [request] = await listRequests(group!.id);
+    await approveRequest(semester.id, group!.id, request!.id, false, admin.userId);
+    expect(await getDb().select().from(teamPlacements)).toMatchObject([{ companyName: "First Company", isActive: true }]);
+  });
+
   it("keeps the steps after a correction, and starts again with another company", async () => {
     const team = await register("a", 0);
     await approve(team, "on");

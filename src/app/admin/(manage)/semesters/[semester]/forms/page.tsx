@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Details } from "@/components/details";
-import { ActionForm, FileField, SelectField } from "@/components/form";
+import { FileField } from "@/components/file-field";
+import { ActionForm, SelectField } from "@/components/form";
 import { Card, Label, linkClass, PageHeading } from "@/components/ui";
 import { WordList } from "@/components/word-list";
 import { formatDateTime } from "@/lib/dates";

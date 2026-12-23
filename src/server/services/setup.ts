@@ -80,15 +80,18 @@ export async function isSetupBrowser(token: string | undefined): Promise<boolean
 type Editor = { origin: string; setupToken: string | undefined; viewer: { userId: string; isSuperAdmin: boolean } | null };
 type SaveResult = { ok: true; setupToken: string | null } | { ok: false; message: string };
 
+const FINISHED = { ok: false, message: "Setup is already finished." } as const;
 const NOT_ALLOWED = "Setup was started on another device. Reload this page to continue.";
 
 export async function saveSetupCredentials(values: GoogleValues, editor: Editor): Promise<SaveResult> {
+  // After the setup, strangers can't use this to send requests to Google.
+  if ((await getSetupState()).completed) return FINISHED;
   const problem = await testGoogleValues(values, editor.origin);
   if (problem) return { ok: false, message: problem };
 
   return getDb().transaction(async (tx): Promise<SaveResult> => {
     const settings = await lockSettings(tx);
-    if (settings.setupCompletedAt) return { ok: false, message: "Setup is already finished." };
+    if (settings.setupCompletedAt) return FINISHED;
 
     if (await hasSuperAdmin(tx)) {
       if (!editor.viewer?.isSuperAdmin) return { ok: false, message: NOT_ALLOWED };

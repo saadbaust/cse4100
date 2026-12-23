@@ -23,7 +23,7 @@ import {
 } from "@/server/db/schema";
 import { driveAccountId, DriveError, placeFile } from "@/server/google/drive";
 import { logActivity } from "./activity";
-import { ensureFolder, ensureSemesterFolders, trashFolder } from "./drive-folders";
+import { ensureFolder, ensureSemesterRoot, trashFolder } from "./drive-folders";
 import { isDuplicate, UserError } from "./errors";
 import { discardLater, type StoredFile } from "./files";
 import { checkMembers, listMembers, readPlacement } from "./registration";
@@ -409,9 +409,11 @@ export async function changeMembers(tx: Transaction, team: Team, { add, remove }
 
 type PlacementDetails = Omit<typeof teamPlacements.$inferInsert, "id" | "teamId">;
 
-/** The old company stays as history. */
+/** The old company stays as history. A group that had none yet simply gets its first one. */
 export async function replacePlacement(tx: Transaction, teamId: string, details: PlacementDetails) {
-  await tx.update(teamPlacements).set({ isActive: false }).where(and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive));
+  const active = and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive);
+  await tx.delete(teamPlacements).where(and(active, eq(teamPlacements.companyName, "")));
+  await tx.update(teamPlacements).set({ isActive: false }).where(active);
   await tx.insert(teamPlacements).values({ teamId, ...details });
   await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, teamId));
 }
@@ -492,12 +494,10 @@ export async function editPlacement(semesterId: string, id: string, values: Plac
     const active = and(eq(teamPlacements.teamId, id), teamPlacements.isActive);
     const [before] = await tx.select().from(teamPlacements).where(active);
     const details = readPlacement(values);
-    const isFirst = before!.companyName === "";
     const same = before!.companyName.toLowerCase() === details.companyName.toLowerCase();
-    if (same || isFirst || team.status !== "approved") {
+    if (same || team.status !== "approved") {
       const checked = same ? {} : { verifiedAt: null };
       await tx.update(teamPlacements).set({ ...details, companyId: same ? before!.companyId : null, ...checked }).where(active);
-      if (isFirst) await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, id));
     } else await replacePlacement(tx, id, details);
     await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: "Company" });
     return !same && team.status === "approved";
@@ -565,7 +565,7 @@ export async function fileTeam(semesterId: string, id: string) {
 
   const key = `team:${id}`;
   const name = `${groupName(row.groupNumber!)} - ${row.companyName || NO_COMPANY}`;
-  const { root } = await ensureSemesterFolders(row.semester);
+  const root = await ensureSemesterRoot(row.semester);
   const folder = await ensureFolder(key, name, root);
   const [idCardFolder] = await Promise.all([
     ensureFolder(`${key}:id-card`, "ID Card", folder),

@@ -8,7 +8,7 @@ import type { FormState } from "@/lib/form-state";
 /** Large enough for a thumb, and small on a computer. Phones zoom in when the text is smaller than 16 px. */
 const inputClass =
   "mt-1 block min-h-11 w-full rounded-md border border-field bg-white px-2.5 text-base shadow-xs placeholder:text-muted sm:min-h-8.5 sm:text-sm";
-const labelClass = "block text-xs font-medium text-muted";
+export const labelClass = "block text-xs font-medium text-muted";
 
 type FieldProps = ComponentProps<"input"> & { label: string; hint?: ReactNode };
 
@@ -23,7 +23,7 @@ export function Field({ label, hint, ...input }: FieldProps) {
         {...input}
         id={id}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className={`${inputClass} ${input.type === "file" ? "py-2 sm:py-1" : ""}`}
+        className={inputClass}
       />
       {hint && (
         <p id={`${id}-hint`} className="mt-1 text-xs text-muted">
@@ -46,22 +46,6 @@ export function SubmitButton({ children, busy = "Please wait…" }: { children: 
 /** Screen readers announce the text when it appears. */
 export function FormError({ message }: { message: string | undefined }) {
   return <div role="alert" className="empty:mb-0">{message && <Message tone="error">{message}</Message>}</div>;
-}
-
-/** Refuses files that are too large before they are sent. */
-export function FileField({ maxMegabytes, ...field }: FieldProps & { maxMegabytes: number }) {
-  return (
-    <Field
-      {...field}
-      type="file"
-      required
-      onChange={({ currentTarget }) => {
-        const tooLarge = (currentTarget.files?.[0]?.size ?? 0) > maxMegabytes * 1_000_000;
-        currentTarget.setCustomValidity(tooLarge ? `The file must be smaller than ${maxMegabytes} MB.` : "");
-        currentTarget.reportValidity();
-      }}
-    />
-  );
 }
 
 const never = () => () => undefined;

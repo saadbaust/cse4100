@@ -91,8 +91,8 @@ export const findSemester = cache(async (viewer: Viewer, id: string): Promise<Se
 
 /**
  * Every change inside a semester calls this first. The lock stops the semester
- * from being locked while the change is being saved. With "update", changes that
- * assign students wait for each other.
+ * from being locked while the change is being saved. With "update", changes wait for
+ * each other. That is needed to assign students and to change the semester itself.
  */
 export async function requireEditable(tx: Transaction, semesterId: string, lock: "share" | "update" = "share") {
   const [row] = await tx.select().from(semesters).where(eq(semesters.id, semesterId)).for(lock);
@@ -140,7 +140,7 @@ export async function createSemester(values: SemesterValues, userId: string): Pr
 export async function updateSemester(id: string, values: SemesterValues, userId: string) {
   await getDb()
     .transaction(async (tx) => {
-      const before = await requireEditable(tx, id);
+      const before = await requireEditable(tx, id, "update");
       await tx.update(semesters).set(values).where(eq(semesters.id, id));
       // A code is often changed because strangers know it, so everyone has to enter the new one.
       if (!sameCode(before.courseCode, values.courseCode)) {
@@ -188,7 +188,7 @@ export async function deleteSemester(id: string, typedName: string, userId: stri
 
 export async function resumeRegistration(id: string, userId: string) {
   await getDb().transaction(async (tx) => {
-    await requireEditable(tx, id);
+    await requireEditable(tx, id, "update");
     const [row] = await tx
       .update(semesters)
       .set({ registrationPausedAt: null, registrationResumedAt: new Date() })

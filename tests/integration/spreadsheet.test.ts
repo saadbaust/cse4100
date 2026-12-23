@@ -1,3 +1,4 @@
+import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { guessColumns, sortRows } from "@/lib/student-list";
 import { readSpreadsheet } from "@/server/services/spreadsheet";
@@ -27,6 +28,12 @@ describe("readSpreadsheet", () => {
     const result = await read("list.csv", '\uFEFFID,Name\r\n0101,"Doe, ""J"""\r\n0102,"Two\nlines"\r\n');
     expect(result).toEqual({ ok: true, table: [["ID", "Name"], ["0101", 'Doe, "J"'], ["0102", "Two\nlines"]] });
     expect(await read("list.csv", "ID;Name\n1;A")).toEqual({ ok: true, table: [["ID", "Name"], ["1", "A"]] });
+  });
+
+  it("refuses a small file that would unpack to a huge one", async () => {
+    const bomb = zipSync({ "xl/worksheets/sheet1.xml": new Uint8Array(60_000_000) }, { level: 9 });
+    expect(bomb.length).toBeLessThan(2_000_000);
+    expect(await read("list.xlsx", bomb)).toEqual({ ok: false, message: expect.stringContaining("too much") });
   });
 
   it("explains files it can't use", async () => {

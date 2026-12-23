@@ -4,13 +4,19 @@ import { getDb } from "@/server/db";
 import { files, googleConnections, googleCredentials, semesters, staff, users } from "@/server/db/schema";
 import { encryptSecret } from "@/server/crypto/vault";
 import { findViewer, type Viewer } from "@/server/services/accounts";
-import { ensureSemesterFolders } from "@/server/services/drive-folders";
+import { ensurePendingFolder, ensureSemesterRoot } from "@/server/services/drive-folders";
 import { cancelUpload, finishUpload, findFile, startUpload, uploadSchema } from "@/server/services/files";
 import { getDriveConnection, saveDriveConnection } from "@/server/services/google-connections";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
 import { client } from "../support/invented";
 import "../support/fake-google";
+
+type Names = Parameters<typeof ensureSemesterRoot>[0];
+const ensureSemesterFolders = async (semester: Names) => {
+  const pending = await ensurePendingFolder(semester);
+  return { pending, root: await ensureSemesterRoot(semester) };
+};
 
 const ORIGIN = "https://app.example.test";
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);

@@ -14,6 +14,8 @@ export const drive = {
   /** The next requests fail with these reasons. */
   failures: [] as { status: number; reason: string }[],
   requests: [] as string[],
+  /** These files can't be deleted. */
+  keep: new Set<string>(),
 };
 
 /** Answers for the token address. Returns null when the request is not about Drive. */
@@ -84,6 +86,7 @@ function answer(request: IncomingMessage, url: URL, body: Buffer): { status: num
   const item = drive.items.get(path.split("/").pop()!);
   if (!item) return failure(404, "notFound");
   if (request.method === "DELETE") {
+    if (drive.keep.has(item.id)) return failure(403, "forbidden");
     drive.items.delete(item.id);
     return { status: 204 };
   }

@@ -130,3 +130,5 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 112 | Students are added to groups and taken out only in the student list, not on the page of a group. A whole group can still be deleted there. | Owner's choice. |
 | 113 | An uploaded list shows the new students and every change (now, and after saving) first. Only these are saved. Other students are not touched. | Owner's choice. |
 | 114 | Leaders and teachers always type the company. No earlier companies are shown. A teacher who verifies a company still sees if it was used before. | Owner's choice. |
+| 115 | Groups made by a teacher do not count towards the hourly limit that pauses registration. | A teacher who makes many groups must not lock the students out. |
+| 116 | A photo of an ID card that belongs to no registration is deleted a day later, when somebody starts a new upload. Counters of old tries are deleted too. | Personal photos must not stay without a reason. No daily job is needed. |

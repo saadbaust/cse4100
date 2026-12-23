@@ -7,7 +7,7 @@ import { getDb, type Transaction } from "@/server/db";
 import { courseAccess, files, semesters, studentLocks, students, teamMembers, teamPlacements, teams } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
-import { ensureSemesterFolders } from "./drive-folders";
+import { ensurePendingFolder } from "./drive-folders";
 import { isDuplicate, UserError } from "./errors";
 import { discardUnusedFiles, startUpload, uploadSchema } from "./files";
 import { isDriveReady } from "./google-connections";
@@ -140,12 +140,11 @@ export async function startIdCardUpload(input: unknown, viewer: Viewer, origin: 
   const semester = await requireAccess(viewer.userId);
   const own = await findOwnTeam(viewer.userId);
   if (own && own.team.status !== "rejected") throw new UserError(REGISTERED);
-  const { pending } = await ensureSemesterFolders(semester);
-  await discardUnusedFiles("id-card", semester.id, viewer.userId);
+  const [folderId] = await Promise.all([ensurePendingFolder(semester), discardUnusedFiles("id-card", semester.id, viewer.userId)]);
   const name = `ID card - ${viewer.name}.${FILE_TYPES[upload.data.type].toLowerCase()}`;
   return startUpload(
     { ...upload.data, name },
-    { kind: "id-card", semesterId: semester.id, folderId: pending, userId: viewer.userId, origin },
+    { kind: "id-card", semesterId: semester.id, folderId, userId: viewer.userId, origin },
   );
 }
 
@@ -180,6 +179,8 @@ async function pauseIfTooMany(tx: Transaction, semester: Semester) {
     .where(
       and(
         eq(teams.semesterId, semester.id),
+        // Groups made by a teacher have no sender.
+        isNotNull(teams.submittedIp),
         gt(teams.createdAt, sql`now() - interval '1 hour'`),
         semester.registrationResumedAt ? gt(teams.createdAt, semester.registrationResumedAt) : undefined,
       ),

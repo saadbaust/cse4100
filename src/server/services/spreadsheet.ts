@@ -1,8 +1,11 @@
 import "server-only";
+import { unzipSync } from "fflate";
 import { readSheet } from "read-excel-file/node";
 import type { RawTable } from "@/lib/student-list";
 
 const MAX_BYTES = 2_000_000;
+/** A small file can unpack to a huge one, which would stop the server. */
+const MAX_UNPACKED = 50_000_000;
 const MAX_ROWS = 2000;
 const MAX_COLUMNS = 50;
 
@@ -10,6 +13,18 @@ export type SpreadsheetResult = { ok: true; table: RawTable } | { ok: false; mes
 
 function refuse(message: string): SpreadsheetResult {
   return { ok: false, message };
+}
+
+/** Reads only the sizes, without unpacking anything. */
+function unpackedSize(bytes: Uint8Array) {
+  let total = 0;
+  unzipSync(bytes, {
+    filter: ({ originalSize }) => {
+      total += originalSize;
+      return false;
+    },
+  });
+  return total;
 }
 
 /** Reads the first sheet of an Excel or CSV file as plain text. */
@@ -23,6 +38,7 @@ export async function readSpreadsheet(fileName: string, bytes: Buffer): Promise<
       return refuse("This is not a real Excel file. Open it in Excel and save it again as .xlsx.");
     }
     try {
+      if (unpackedSize(bytes) > MAX_UNPACKED) return refuse("There is too much in this Excel file. Copy only the student list to a new file.");
       const rows = await readSheet(bytes);
       table = rows.map((row) => row.map((cell) => (cell instanceof Date ? cell.toISOString() : String(cell ?? ""))));
     } catch {

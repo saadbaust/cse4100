@@ -1,7 +1,8 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
-import { Checkbox, Field, FileField, FormError, FormPart } from "@/components/form";
+import { FileField } from "@/components/file-field";
+import { Checkbox, Field, FormError, FormPart } from "@/components/form";
 import { PlacementFields, type PlacementValues, readPlacement } from "@/components/placement-fields";
 import { Chosen, type Student, StudentList, StudentSearch } from "@/components/student-search";
 import { buttonClass, Card, quietButtonClass } from "@/components/ui";
