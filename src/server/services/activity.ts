@@ -22,7 +22,8 @@ type Action =
   | "Added a student"
   | "Changed a student"
   | "Removed a student"
-  | "Uploaded the student list";
+  | "Uploaded the student list"
+  | "Connected Google Drive";
 
 type About = { semesterId?: string; detail?: string };
 

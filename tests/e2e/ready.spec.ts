@@ -7,7 +7,7 @@ const semester = `/admin/s/${semesters.assigned.id}`;
 const publicPages = ["/", "/sign-in-problem", "/no-such-page"];
 const leaderPages = ["/register", "/team", "/team/uploads", "/team/requests"];
 const adminPages = [
-  "/admin", "/admin/settings", "/admin/activity", "/admin/people", "/admin/contact", "/admin/semesters/new",
+  "/admin", "/admin/settings", "/admin/activity", "/admin/people", "/admin/contact", "/admin/semesters/new", "/admin/settings/drive",
   `${semester}/teams`, `${semester}/students`, `${semester}/companies`,
   `${semester}/presentations`, `${semester}/notices`, `${semester}/settings`, `${semester}/students/upload`,
 ];
@@ -64,6 +64,7 @@ test("security headers are set and the nonce changes on every request", async ({
   const policy = first.headers()["content-security-policy"] ?? "";
   expect(policy).toContain("frame-ancestors 'none'");
   expect(policy).not.toContain("unsafe");
+  expect(policy).toContain("connect-src 'self' https://www.googleapis.com;");
   expect(second.headers()["content-security-policy"]).not.toBe(policy);
   expect(first.headers()["x-content-type-options"]).toBe("nosniff");
   expect(first.headers()["x-powered-by"]).toBeUndefined();
@@ -98,7 +99,7 @@ test("a student can't open admin pages, and signing out ends access", async ({ p
 test("a teacher signs in but can't open the super admin settings", async ({ page }) => {
   await signIn(page, people.teacher);
   await expect(page.getByRole("heading", { level: 1, name: "Semesters" })).toBeVisible();
-  for (const path of ["/admin/settings", "/admin/people", "/admin/semesters/new"]) {
+  for (const path of ["/admin/settings", "/admin/settings/drive", "/admin/people", "/admin/semesters/new"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
   }

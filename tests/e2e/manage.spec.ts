@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { people } from "../support/invented";
 import { makeXlsx } from "../support/xlsx";
-import { signIn } from "./sign-in";
+import { connectDrive, signIn } from "./sign-in";
 
 test.describe.configure({ mode: "serial" });
 
@@ -144,6 +144,61 @@ test("app details, pictures and dates appear on the home page", async ({ request
   const response = await request.get((await banner.getAttribute("src"))!);
   expect(response.headers()["cache-control"]).toContain("immutable");
   expect((await request.get("/api/assets/33333333-3333-4333-8333-333333333333")).status()).toBe(404);
+});
+
+test("Google Drive is connected, tested and used for a direct upload", async ({ request }) => {
+  await connectDrive(owner, 4106, "");
+  await expect(owner.getByText("the permission was not given")).toBeVisible();
+  await connectDrive(owner, 4106, "drive-not-ticked");
+  await expect(owner.getByText("The box for Google Drive was not ticked")).toBeVisible();
+  await connectDrive(owner, 4106);
+  await expect(owner.getByText("Google Drive is connected.")).toBeVisible();
+  await expect(owner.getByText("drive@example.test")).toBeVisible();
+
+  await owner.getByRole("button", { name: "Test the connection" }).click();
+  await expect(owner.getByText("Google Drive works.")).toBeVisible();
+
+  const picture = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#0a7a3b" } }).png().toBuffer();
+  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
+    await owner.getByLabel("Test file").setInputFiles({ name, mimeType, buffer });
+    await owner.getByRole("button", { name: "Upload", exact: true }).click();
+  };
+  await upload("renamed.png", "image/png", Buffer.from("MZ this is a program"));
+  await expect(owner.getByText("This is not a real PNG file.")).toBeVisible();
+  await upload("program.exe", "application/octet-stream", Buffer.from("MZ"));
+  await expect(owner.getByText("Please choose a PDF, JPG or PNG file.")).toBeVisible();
+
+  const slow = "https://www.googleapis.com/upload/**";
+  await owner.context().route(slow, () => undefined);
+  await upload("cancelled.png", "image/png", picture);
+  await owner.getByRole("button", { name: "Cancel" }).click();
+  await expect(owner.getByText("The upload was cancelled.")).toBeVisible();
+  await owner.context().unroute(slow);
+
+  await owner.context().route(slow, (route) => route.abort("connectionreset"));
+  await upload("interrupted.png", "image/png", picture);
+  await expect(owner.getByText("The file did not arrive completely.")).toBeVisible();
+  await owner.context().unroute(slow);
+
+  await upload("My: photo.png", "image/png", picture);
+  await expect(owner.getByText("The file was uploaded and checked.")).toBeVisible();
+
+  const address = (await owner.getByRole("link", { name: "My photo.png" }).getAttribute("href"))!;
+  const seen = await owner.request.get(address);
+  expect(seen.headers()).toMatchObject({ "content-type": "image/png", "cache-control": "private, no-store" });
+  expect((await seen.body()).equals(picture)).toBe(true);
+  expect((await request.get(address)).status()).toBe(404);
+  expect((await teacher.request.get(address)).status()).toBe(404);
+  await owner.getByRole("button", { name: "Delete" }).click();
+  await expect(owner.getByRole("link", { name: "My photo.png" })).toHaveCount(0);
+  expect((await owner.request.get(address)).status()).toBe(404);
+});
+
+test("nobody can finish a Drive connection that they did not start", async () => {
+  await owner.goto("/api/google/callback?code=drive-code&state=invented");
+  await expect(owner.getByText("it was started in another browser")).toBeVisible();
+  await teacher.goto("/api/google/callback?code=drive-code&state=invented");
+  await expect(teacher).toHaveURL("/");
 });
 
 test("the manual switch opens registration", async () => {

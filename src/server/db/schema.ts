@@ -180,3 +180,50 @@ export const activityLog = pgTable(
   },
   (table) => [index("activity_log_at").on(table.at)],
 );
+
+/** The Google account that keeps the files. Email gets its own row later. */
+export const googleConnections = pgTable("google_connections", {
+  purpose: text("purpose", { enum: ["drive", "email"] }).primaryKey(),
+  /** Google's own ID for the account, because an email address can change. */
+  accountId: text("account_id").notNull(),
+  email: text("email").notNull(),
+  encryptedToken: text("encrypted_token").notNull(),
+  /** Set when Google refuses the saved permission. The super admin has to connect again. */
+  brokenAt: time("broken_at"),
+  connectedAt: time("connected_at").notNull().defaultNow(),
+});
+
+/** Folders the app made. The key says what a folder is for, so that each is made only once. */
+export const driveFolders = pgTable(
+  "drive_folders",
+  {
+    accountId: text("account_id").notNull(),
+    key: text("key").notNull(),
+    driveId: text("drive_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.key] })],
+);
+
+export const files = pgTable(
+  "files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: ["test"] }).notNull(),
+    semesterId: uuid("semester_id")
+      .notNull()
+      .references(() => semesters.id),
+    uploadedBy: uuid("uploaded_by")
+      .notNull()
+      .references(() => users.id),
+    accountId: text("account_id").notNull(),
+    driveId: text("drive_id").notNull().unique(),
+    folderId: text("folder_id").notNull(),
+    name: text("name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    size: integer("size").notNull(),
+    /** Empty while the browser is still sending the file. */
+    checkedAt: time("checked_at"),
+    createdAt: createdAt(),
+  },
+  (table) => [index("files_semester").on(table.semesterId, table.kind)],
+);

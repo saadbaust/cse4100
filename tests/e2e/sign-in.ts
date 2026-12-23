@@ -19,3 +19,22 @@ export async function signIn(page: Page, person: Person, from = "/") {
   await page.goto(from);
   await page.getByRole("button", { name: "Sign in with Google" }).click();
 }
+
+/** Plays Google's permission page for Drive and passes browser uploads on to the fake Drive. */
+export async function connectDrive(page: Page, fakeGooglePort: number, code = "drive-code") {
+  await page.context().unroute("https://accounts.google.com/**");
+  await page.context().route("https://accounts.google.com/**", async (route) => {
+    const asked = new URL(route.request().url()).searchParams;
+    const back = new URL(asked.get("redirect_uri")!);
+    back.searchParams.set("state", asked.get("state")!);
+    if (code) back.searchParams.set("code", code);
+    else back.searchParams.set("error", "access_denied");
+    await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
+  });
+  await page.context().route("https://www.googleapis.com/**", async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: `http://127.0.0.1:${fakeGooglePort}${pathname}${search}` }) });
+  });
+  await page.goto("/admin/settings/drive");
+  await page.getByRole("button", { name: /^Connect/ }).click();
+}

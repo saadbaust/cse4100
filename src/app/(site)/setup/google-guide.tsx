@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { Message } from "@/components/ui";
-import { LOGIN_CALLBACK } from "@/server/services/google-login";
+import { CONNECT_CALLBACK, LOGIN_CALLBACK } from "@/server/services/google-login";
 
 function Address({ text, what }: { text: string; what: string }) {
   return (
@@ -99,7 +99,7 @@ export function GoogleGuide({ origin }: { origin: string }) {
         </li>
         <li>
           Press <strong>Add URI</strong> again and paste this address. Drive and email will use it later:
-          <Address text={`${origin}/api/google/callback`} what="the Drive and email address" />
+          <Address text={`${origin}${CONNECT_CALLBACK}`} what="the Drive and email address" />
         </li>
         <li>
           Press <strong>Create</strong>. Google shows the <strong>Client ID</strong> and <strong>Client Secret</strong>.

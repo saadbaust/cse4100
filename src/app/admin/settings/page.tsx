@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm, Field, FileField } from "@/components/form";
-import { Card, PageHeading } from "@/components/ui";
+import { Card, linkClass, PageHeading } from "@/components/ui";
 import { GoogleValueFields } from "@/app/(site)/setup/forms";
 import { GoogleGuide } from "@/app/(site)/setup/google-guide";
 import { currentOrigin } from "@/server/auth/origin";
@@ -40,6 +41,14 @@ export default async function AppSettingsPage() {
           </ActionForm>
         </Card>
       ))}
+
+      <Card className="space-y-2">
+        <h2 className="text-lg font-semibold">Google Drive</h2>
+        <p className="text-muted">Keeps ID card photos, documents and reports.</p>
+        <Link href="/admin/settings/drive" className={linkClass}>
+          Connect or test Google Drive
+        </Link>
+      </Card>
 
       <Card>
         <h2 className="text-lg font-semibold">Google login</h2>

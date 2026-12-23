@@ -11,6 +11,8 @@ const [situation, port = "3100"] = process.argv.slice(2);
 const env = { ...process.env };
 delete env.DATABASE_URL;
 delete env.VERCEL_ENV;
+// The tests send browser uploads to this port, because the browser can't reach the fake Google by itself.
+env.FAKE_GOOGLE_PORT = String(Number(port) + 1000);
 let drop = async () => {};
 
 /** A finished setup with one super admin and one course teacher. */

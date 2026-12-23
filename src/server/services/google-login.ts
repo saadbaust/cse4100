@@ -8,6 +8,7 @@ import { decryptSecret, encryptSecret, UnreadableSecretError } from "@/server/cr
 const PURPOSE = "google-client-secret";
 
 export const LOGIN_CALLBACK = "/api/auth/callback/google";
+export const CONNECT_CALLBACK = "/api/google/callback";
 
 export const googleValuesSchema = z.object({
   clientId: z
@@ -54,6 +55,7 @@ export async function writeGoogleCredentials(db: Transaction, { clientId, client
 export async function testGoogleValues(
   { clientId, clientSecret }: GoogleValues,
   origin: string,
+  callback: string = LOGIN_CALLBACK,
 ): Promise<string | null> {
   let answer: unknown;
   try {
@@ -65,19 +67,19 @@ export async function testGoogleValues(
         client_id: clientId,
         client_secret: clientSecret,
         // Google rejects an invented address before it checks anything else.
-        redirect_uri: `${origin}${LOGIN_CALLBACK}`,
+        redirect_uri: `${origin}${callback}`,
       }),
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
     });
     answer = await response.json();
   } catch {
-    return "Google did not answer. Your values were not saved. Wait a minute and try again.";
+    return "Google did not answer. Nothing was saved. Wait a minute and try again.";
   }
   const error = z.object({ error: z.string() }).safeParse(answer).data?.error;
   if (error === "invalid_grant") return null;
   if (error === "redirect_uri_mismatch") {
-    return `Google does not know this app's address. Add ${origin}${LOGIN_CALLBACK} under “Authorized redirect URIs”, save, wait a few minutes and try again.`;
+    return `Google does not know this app's address. Add ${origin}${callback} under “Authorized redirect URIs”, save, wait a few minutes and try again.`;
   }
   if (error === "invalid_client" || error === "unauthorized_client") {
     return "Google does not accept this Client ID and Client Secret. Copy both again from the same Google client.";

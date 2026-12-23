@@ -1,0 +1,48 @@
+import "server-only";
+import { and, eq } from "drizzle-orm";
+import { cleanName } from "@/lib/files";
+import { getDb } from "@/server/db";
+import { driveFolders } from "@/server/db/schema";
+import { createFolder, driveAccountId, DriveError, newDriveId, readDetails } from "@/server/google/drive";
+import type { Semester } from "./semesters";
+
+const exists = async (id: string) => (await readDetails(id))?.trashed === false;
+
+/**
+ * Finds or makes a folder. The ID is saved before the folder is made, so two
+ * requests at the same moment, or a failure in between, can't make it twice.
+ * A folder that someone deleted in Drive is replaced.
+ */
+export async function ensureFolder(key: string, name: string, parentId: string | null): Promise<string> {
+  const db = getDb();
+  const accountId = await driveAccountId();
+  const place = and(eq(driveFolders.accountId, accountId), eq(driveFolders.key, key));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let [row] = await db.select().from(driveFolders).where(place);
+    if (row && (await exists(row.driveId))) return row.driveId;
+    if (!row) {
+      await db.insert(driveFolders).values({ accountId, key, driveId: await newDriveId() }).onConflictDoNothing();
+      [row] = await db.select().from(driveFolders).where(place);
+    }
+    const id = row!.driveId;
+    try {
+      await createFolder(id, cleanName(name), parentId);
+      return id;
+    } catch (error) {
+      if (!(error instanceof DriveError && ["exists", "refused"].includes(error.reason))) throw error;
+    }
+    if (await exists(id)) return id;
+    await db.update(driveFolders).set({ driveId: await newDriveId() }).where(and(place, eq(driveFolders.driveId, id)));
+  }
+  throw new DriveError("busy");
+}
+
+export async function ensureSemesterFolders(semester: Pick<Semester, "id" | "name" | "courseCode">) {
+  const key = `semester:${semester.id}`;
+  const root = await ensureFolder(key, `${semester.courseCode} - ${semester.name}`, null);
+  const [pending, backups] = await Promise.all([
+    ensureFolder(`${key}:pending`, "_Pending", root),
+    ensureFolder(`${key}:backups`, "_Backups", root),
+  ]);
+  return { root, pending, backups };
+}

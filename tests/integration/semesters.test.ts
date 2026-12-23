@@ -2,8 +2,9 @@ import { eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { studentSchema } from "@/lib/student-list";
+import { encryptSecret } from "@/server/crypto/vault";
 import { getDb } from "@/server/db";
-import { assets, staff, users } from "@/server/db/schema";
+import { assets, googleConnections, staff, users } from "@/server/db/schema";
 import { findViewer, type Viewer } from "@/server/services/accounts";
 import { findImage, saveImage } from "@/server/services/images";
 import {
@@ -40,7 +41,7 @@ beforeAll(async () => {
 afterAll(async () => database.drop());
 beforeEach(async () => {
   const db = getDb();
-  await db.execute(sql`TRUNCATE app_settings, assets, users, staff, semesters, students, activity_log CASCADE`);
+  await db.execute(sql`TRUNCATE google_connections, app_settings, assets, users, staff, semesters, students, activity_log CASCADE`);
   const [user] = await db.insert(users).values({ email: "owner@example.test", name: "Invented Owner" }).returning();
   await db.insert(staff).values({ userId: user!.id, isSuperAdmin: true });
   owner = (await findViewer(user!.id))!;
@@ -113,7 +114,8 @@ describe("semesters", () => {
       ...values("S1", { registrationOpensAt: "2027-01-10T09:00", registrationClosesAt: "2027-01-20T17:00" }),
       archivedAt: null,
     } as unknown as Semester;
-    const open = (semester: Semester, time: string) => registrationState(semester, at(time)).open;
+    const open = (semester: Semester, time: string) => registrationState(semester, true, at(time)).open;
+    expect(registrationState(base, false, at("2027-01-12T10:00"))).toMatchObject({ open: false });
     expect(open(base, "2027-01-10T08:59")).toBe(false);
     expect(open(base, "2027-01-10T09:00")).toBe(true);
     expect(open(base, "2027-01-20T16:59")).toBe(true);
@@ -146,6 +148,12 @@ describe("home page", () => {
   it("keeps showing the open semester while the next one is prepared", async () => {
     await createSemester(values("Running", { registrationSwitch: "open" }), owner.userId);
     await createSemester(values("Next"), owner.userId);
+    await getDb().insert(googleConnections).values({
+      purpose: "drive",
+      accountId: "invented",
+      email: "drive@example.test",
+      encryptedToken: encryptSecret("invented", "google-drive-token"),
+    });
     expect((await getPublicSemester())!.name).toBe("Running");
   });
 });

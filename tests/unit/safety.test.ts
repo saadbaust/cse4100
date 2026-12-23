@@ -41,3 +41,11 @@ it("starts every admin action with a permission check", () => {
     expect(firstLine, `${file} ${name}`).toMatch(/await require(Staff|SuperAdmin|Semester)\(/);
   }
 });
+
+it("never makes a Drive file public and asks Google for the smallest permission", () => {
+  for (const { file, text } of sources) {
+    expect(text, file).not.toMatch(/\/permissions|anyoneWithLink|"anyone"/);
+    const scopes = text.match(/googleapis\.com\/auth\/[a-z.]+/g) ?? [];
+    expect(scopes.filter((scope) => !scope.endsWith("/drive.file")), file).toEqual([]);
+  }
+});

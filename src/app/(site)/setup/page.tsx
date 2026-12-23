@@ -7,6 +7,7 @@ import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { currentOrigin } from "@/server/auth/origin";
 import { readSetupCookie } from "@/server/auth/setup-cookie";
 import { getViewer } from "@/server/auth/viewer";
+import { isDriveReady } from "@/server/services/google-connections";
 import { listSemesters } from "@/server/services/semesters";
 import { checkDatabase } from "@/server/services/settings";
 import { getSetupState, isSetupBrowser } from "@/server/services/setup";
@@ -69,6 +70,7 @@ export default async function SetupPage() {
   }
 
   const hasSemester = viewer ? (await listSemesters(viewer)).length > 0 : false;
+  const driveReady = await isDriveReady();
   const googleReady = setup.google === "ready";
   const isOwner = setup.hasSuperAdmin || (googleReady && (await isSetupBrowser(await readSetupCookie())));
 
@@ -116,7 +118,13 @@ export default async function SetupPage() {
         {isOwner && !setup.hasSuperAdmin && <GoogleSignInButton />}
       </Step>
 
-      <Step number={4} title="Google Drive" status="later" />
+      <Step number={4} title="Google Drive" status={driveReady ? "done" : "later"}>
+        {viewer?.isSuperAdmin && (
+          <Link href="/admin/settings/drive" className={linkClass}>
+            Connect and test Google Drive
+          </Link>
+        )}
+      </Step>
       <Step number={5} title="Company email" status="later" />
       <Step number={6} title="App details and first semester" status={hasSemester ? "done" : "later"}>
         {viewer?.isSuperAdmin && (
