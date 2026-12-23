@@ -25,7 +25,11 @@ function exchangeCode(form: URLSearchParams, authorization: string | undefined):
     : [];
   const id = form.get("client_id") ?? basic[0];
   const secret = form.get("client_secret") ?? basic[1];
+  // Like the real Google, this check comes before the Client ID is looked at.
+  const returnAddress = new URL(form.get("redirect_uri") ?? "http://missing.invalid");
+  if (returnAddress.hostname.endsWith(".invalid")) return [400, { error: "invalid_request" }];
   if (id !== client.clientId || secret !== client.clientSecret) return [401, { error: "invalid_client" }];
+  if (returnAddress.pathname !== "/api/auth/callback/google") return [400, { error: "redirect_uri_mismatch" }];
   try {
     const person = JSON.parse(Buffer.from(form.get("code") ?? "", "base64url").toString()) as object;
     return [200, { access_token: "fake", token_type: "Bearer", expires_in: 3599, id_token: idToken(person) }];

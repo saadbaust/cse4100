@@ -7,6 +7,8 @@ import { decryptSecret, encryptSecret, UnreadableSecretError } from "@/server/cr
 
 const PURPOSE = "google-client-secret";
 
+export const LOGIN_CALLBACK = "/api/auth/callback/google";
+
 export const googleValuesSchema = z.object({
   clientId: z
     .string()
@@ -49,7 +51,10 @@ export async function writeGoogleCredentials(db: Transaction, { clientId, client
  * Secret first, so the kind of refusal tells us whether they are right.
  * Returns a message for the person, or null when the values work.
  */
-export async function testGoogleValues({ clientId, clientSecret }: GoogleValues): Promise<string | null> {
+export async function testGoogleValues(
+  { clientId, clientSecret }: GoogleValues,
+  origin: string,
+): Promise<string | null> {
   let answer: unknown;
   try {
     const response = await fetch("https://oauth2.googleapis.com/token", {
@@ -59,7 +64,8 @@ export async function testGoogleValues({ clientId, clientSecret }: GoogleValues)
         code: "setup-test",
         client_id: clientId,
         client_secret: clientSecret,
-        redirect_uri: "https://setup-test.invalid",
+        // Google rejects an invented address before it checks anything else.
+        redirect_uri: `${origin}${LOGIN_CALLBACK}`,
       }),
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
@@ -69,9 +75,13 @@ export async function testGoogleValues({ clientId, clientSecret }: GoogleValues)
     return "Google did not answer. Your values were not saved. Wait a minute and try again.";
   }
   const error = z.object({ error: z.string() }).safeParse(answer).data?.error;
-  if (error === "invalid_grant" || error === "redirect_uri_mismatch") return null;
+  if (error === "invalid_grant") return null;
+  if (error === "redirect_uri_mismatch") {
+    return `Google does not know this app's address. Add ${origin}${LOGIN_CALLBACK} under “Authorized redirect URIs”, save, wait a few minutes and try again.`;
+  }
   if (error === "invalid_client" || error === "unauthorized_client") {
     return "Google does not accept this Client ID and Client Secret. Copy both again from the same Google client.";
   }
+  console.error("Unexpected answer from Google while testing the login values:", error ?? "no error code");
   return "Google gave an unexpected answer. Check that the client type is “Web application”, then try again.";
 }

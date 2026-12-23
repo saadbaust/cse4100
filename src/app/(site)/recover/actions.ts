@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { clientAddress } from "@/server/auth/origin";
+import { clientAddress, currentOrigin } from "@/server/auth/origin";
 import { googleValuesSchema } from "@/server/services/google-login";
 import { takeAttempt } from "@/server/services/rate-limits";
 import { recoverGoogleLogin } from "@/server/services/setup";
@@ -19,6 +19,6 @@ export async function recover(_state: RecoveryState, form: FormData): Promise<Re
   const values = recoverySchema.safeParse(Object.fromEntries(form));
   if (!values.success) return { error: values.error.issues[0]?.message };
   const { recoveryCode, ...google } = values.data;
-  const result = await recoverGoogleLogin(recoveryCode, google);
+  const result = await recoverGoogleLogin(recoveryCode, google, await currentOrigin());
   return result.ok ? { newCode: result.recoveryCode } : { error: result.message };
 }

@@ -19,6 +19,7 @@ const google = {
   clientId: "123456789-invented.apps.googleusercontent.com",
   clientSecret: "invented-invented-invented",
 };
+const origin = "https://app.example.test";
 const person = (name: string) => ({ googleId: `id-${name}`, email: `${name}@example.test`, name });
 
 let database: Awaited<ReturnType<typeof useTestDatabase>>;
@@ -29,6 +30,9 @@ beforeAll(async () => {
   originalUrl = database.url;
   // Google accepts only the invented secret above.
   vi.stubGlobal("fetch", async (_url: string, init: { body: URLSearchParams }) => {
+    if (init.body.get("redirect_uri") !== `${origin}/api/auth/callback/google`) {
+      return Response.json({ error: "redirect_uri_mismatch" }, { status: 400 });
+    }
     const good = init.body.get("client_secret")?.startsWith("invented-");
     return Response.json({ error: good ? "invalid_grant" : "invalid_client" }, { status: good ? 400 : 401 });
   });
@@ -42,7 +46,7 @@ beforeEach(async () => {
 });
 
 async function begin() {
-  const result = await saveSetupCredentials(google, { setupToken: undefined, viewer: null });
+  const result = await saveSetupCredentials(google, { origin, setupToken: undefined, viewer: null });
   if (!result.ok) throw new Error(result.message);
   return result.setupToken!;
 }
@@ -50,15 +54,23 @@ async function begin() {
 describe("setup", () => {
   it("does not save values that Google refuses", async () => {
     const wrong = { ...google, clientSecret: "wrong-wrong-wrong-wrong" };
-    const result = await saveSetupCredentials(wrong, { setupToken: undefined, viewer: null });
+    const result = await saveSetupCredentials(wrong, { origin, setupToken: undefined, viewer: null });
     expect(result.ok).toBe(false);
     expect((await getGoogleCredentials()).state).toBe("missing");
+  });
+
+  it("says when the address is missing in Google", async () => {
+    const editor = { origin: "https://new.example.test", setupToken: undefined, viewer: null };
+    expect(await saveSetupCredentials(google, editor)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("https://new.example.test/api/auth/callback/google"),
+    });
   });
 
   it("lets only the browser that entered the Google values continue", async () => {
     const token = await begin();
     const other = { ...google, clientId: "999999999-other.apps.googleusercontent.com" };
-    expect((await saveSetupCredentials(other, { setupToken: "guess", viewer: null })).ok).toBe(false);
+    expect((await saveSetupCredentials(other, { origin, setupToken: "guess", viewer: null })).ok).toBe(false);
     expect(await recordSignIn(person("stranger"), undefined)).toEqual({ ok: false, reason: "setup-unfinished" });
     expect(await recordSignIn(person("stranger"), "guess")).toEqual({ ok: false, reason: "setup-unfinished" });
     expect((await recordSignIn(person("owner"), token)).ok).toBe(true);
@@ -87,7 +99,7 @@ describe("setup", () => {
     expect(await finishSetup(owner.userId)).toBe(true);
     expect((await getSetupState()).completed).toBe(true);
     expect(await createSetupRecoveryCode(owner.userId)).toBeNull();
-    expect((await saveSetupCredentials(google, { setupToken: token, viewer: null })).ok).toBe(false);
+    expect((await saveSetupCredentials(google, { origin, setupToken: token, viewer: null })).ok).toBe(false);
   });
 });
 
@@ -138,12 +150,12 @@ describe("recovery after a database password change", () => {
     // The open connection stays, so only the encryption key changes here.
     process.env.DATABASE_URL = originalUrl.replace("postgres:postgres@", "postgres:changed@");
     expect((await getGoogleCredentials()).state).toBe("unreadable");
-    expect((await recoverGoogleLogin("00000-00000-00000-00000-00000", google)).ok).toBe(false);
+    expect((await recoverGoogleLogin("00000-00000-00000-00000-00000", google, origin)).ok).toBe(false);
 
-    const result = await recoverGoogleLogin(code, google);
+    const result = await recoverGoogleLogin(code, google, origin);
     expect(result.ok && result.recoveryCode).toMatch(/-/);
     expect((await getGoogleCredentials()).state).toBe("ready");
-    expect((await recoverGoogleLogin(code, google)).ok).toBe(false);
+    expect((await recoverGoogleLogin(code, google, origin)).ok).toBe(false);
   });
 });
 

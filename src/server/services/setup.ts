@@ -76,13 +76,13 @@ export async function isSetupBrowser(token: string | undefined): Promise<boolean
   return !!settings && setupTokenMatches(settings, token);
 }
 
-type Editor = { setupToken: string | undefined; viewer: { userId: string; isSuperAdmin: boolean } | null };
+type Editor = { origin: string; setupToken: string | undefined; viewer: { userId: string; isSuperAdmin: boolean } | null };
 type SaveResult = { ok: true; setupToken: string | null } | { ok: false; message: string };
 
 const NOT_ALLOWED = "Setup was started on another device. Reload this page to continue.";
 
 export async function saveSetupCredentials(values: GoogleValues, editor: Editor): Promise<SaveResult> {
-  const problem = await testGoogleValues(values);
+  const problem = await testGoogleValues(values, editor.origin);
   if (problem) return { ok: false, message: problem };
 
   return getDb().transaction(async (tx): Promise<SaveResult> => {
@@ -144,13 +144,13 @@ export async function finishSetup(userId: string): Promise<boolean> {
 type RecoveryResult = { ok: true; recoveryCode: string } | { ok: false; message: string };
 
 /** Saves new Google values after a database password change. The used code is replaced. */
-export async function recoverGoogleLogin(code: string, values: GoogleValues): Promise<RecoveryResult> {
+export async function recoverGoogleLogin(code: string, values: GoogleValues, origin: string): Promise<RecoveryResult> {
   const wrongCode = { ok: false, message: "This recovery code is not correct. Check every group of characters." } as const;
   const matches = (saved: string | null | undefined) => !!saved && sameText(saved, hashRecoveryCode(code));
 
   const [current] = await getDb().select().from(appSettings);
   if (!matches(current?.recoveryCodeHash)) return wrongCode;
-  const problem = await testGoogleValues(values);
+  const problem = await testGoogleValues(values, origin);
   if (problem) return { ok: false, message: problem };
 
   return getDb().transaction(async (tx): Promise<RecoveryResult> => {
