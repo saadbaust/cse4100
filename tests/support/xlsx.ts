@@ -33,3 +33,15 @@ export function makeXlsx(rows: (string | number)[][]) {
     "xl/worksheets/sheet1.xml": xml(`<worksheet xmlns="${SHEET}"><sheetData>${data}</sheetData></worksheet>`),
   });
 }
+
+/** Invented students in the layout of the university's export: title rows, then 17 columns. */
+export function makeUniversityList(count: number) {
+  const titles = ["SL", "Roll", "Regi", "Gender", "Name", "Contact", "Dept.", "Batch", "Level-Term", "Section", "Syllabus"];
+  const more = ["Earned Cr.", "Credit Requirements", "Quota", "Stipend", "Scholarship", "Status"];
+  const students = Array.from({ length: count }, (_, i) => {
+    const id = `99${String(i + 1).padStart(14, "0")}`;
+    const about = [i + 1, id, id, "None", `INVENTED STUDENT ${i + 1}`, "00000000000", "XYZ", "00th", "Level-0, Term-0"];
+    return [...about, i < count / 2 ? "A" : "B", 2000, "100.00", "160.00", "General", "", "", "Active"];
+  });
+  return makeXlsx([["Invented University"], ["Report: Student List"], ["Download Time: never"], [...titles, ...more], ...students]);
+}

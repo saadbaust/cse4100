@@ -12,7 +12,7 @@ export default async function UploadPage({ params }: PageProps<"/admin/s/[semest
   return (
     <>
       <PageHeading title="Upload students">
-        Choose an Excel (.xlsx) or CSV file. Nothing is saved until you press Save at the end.
+        Choose an Excel (.xlsx) or CSV file, such as the university&apos;s student list. Only the student ID, name and section are saved. Other columns, such as phone numbers, are ignored. Nothing is saved until you press Save at the end.
       </PageHeading>
       <StudentUpload semesterId={semester.id} />
     </>
