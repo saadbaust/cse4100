@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GoogleSignInButton } from "@/components/account-buttons";
-import { Card, Label, Message, PageHeading } from "@/components/ui";
+import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { currentOrigin } from "@/server/auth/origin";
 import { readSetupCookie } from "@/server/auth/setup-cookie";
 import { getViewer } from "@/server/auth/viewer";
+import { listSemesters } from "@/server/services/semesters";
 import { checkDatabase } from "@/server/services/settings";
 import { getSetupState, isSetupBrowser } from "@/server/services/setup";
 import { FinishSteps, GoogleValuesForm, ResumeForm } from "./forms";
@@ -66,6 +68,7 @@ export default async function SetupPage() {
     );
   }
 
+  const hasSemester = viewer ? (await listSemesters(viewer)).length > 0 : false;
   const googleReady = setup.google === "ready";
   const isOwner = setup.hasSuperAdmin || (googleReady && (await isSetupBrowser(await readSetupCookie())));
 
@@ -115,7 +118,21 @@ export default async function SetupPage() {
 
       <Step number={4} title="Google Drive" status="later" />
       <Step number={5} title="Company email" status="later" />
-      <Step number={6} title="App details and first semester" status="later" />
+      <Step number={6} title="App details and first semester" status={hasSemester ? "done" : "later"}>
+        {viewer?.isSuperAdmin && (
+          <>
+            <p className="text-muted">You can do this now or after setup. Come back to this page to finish.</p>
+            <div className="flex flex-wrap gap-x-6">
+              <Link href="/admin/settings" className={linkClass}>
+                App details and pictures
+              </Link>
+              <Link href="/admin/semesters/new" className={linkClass}>
+                Create a semester
+              </Link>
+            </div>
+          </>
+        )}
+      </Step>
 
       {setup.hasSuperAdmin && (
         <li>

@@ -4,6 +4,10 @@ export const client = {
   clientSecret: "invented-invented-invented",
 };
 export const RECOVERY_CODE = "ABCDE-12345-FGHJK-67890-MNPQR";
+export const semesters = {
+  assigned: { id: "11111111-1111-4111-8111-111111111111", name: "Invented Winter", code: "SAMPLE 1234" },
+  other: { id: "22222222-2222-4222-8222-222222222222", name: "Invented Summer", code: "OTHER 5678" },
+};
 export const people = {
   owner: { sub: "google-owner", email: "owner@example.test", email_verified: true, name: "Invented Owner" },
   teacher: { sub: "google-teacher", email: "teacher@example.test", email_verified: true, name: "Invented Teacher" },

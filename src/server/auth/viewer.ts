@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { databaseState } from "@/lib/environment";
 import { findViewer, type Viewer } from "@/server/services/accounts";
+import { findSemester } from "@/server/services/semesters";
 import { sessionOptions } from "./options";
 
 /** The signed-in person with their current rights, read from the database on every request. */
@@ -37,4 +38,10 @@ export async function requireStaff(): Promise<Viewer> {
 export async function requireSuperAdmin(): Promise<Viewer> {
   const viewer = await requireUser();
   return viewer.isSuperAdmin ? viewer : notFound();
+}
+
+/** The semester in the address, only if this person may see it. */
+export async function requireSemester(id: string) {
+  const viewer = await requireStaff();
+  return { viewer, semester: (await findSemester(viewer, id)) ?? notFound() };
 }

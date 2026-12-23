@@ -54,3 +54,11 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 36 | The app runs in Vercel's Singapore region. | The database is there, and it is close to Bangladesh. |
 | 37 | Other `vercel.app` addresses of the project redirect to the main one. | Google login works only on registered addresses. |
 | 38 | The Google test sends the app's real login address. | Google rejects an invented address before it looks at the Client ID. It also lets the wizard say when the address is missing in Google. |
+| 39 | Only super admins change semester settings and dates. Assigned teachers can read them. Teachers manage the student list. | The roles table gives opening and closing a semester to super admins only. |
+| 40 | An upload adds new students and updates known ones. It never removes anyone. Rows with the same ID but different names are refused. | A short or wrong file must not delete students. |
+| 41 | An archived semester can't be opened again. The app asks for confirmation first. | Archived records should stay as they were. |
+| 42 | The home page shows the semester whose registration is open, or else the newest one that is not archived. | The next semester can be prepared while the last one is still open. |
+| 43 | Teachers type their own name, designation and phone number on "My contact details". The email shown is their Google email. | Each teacher decides what is public. |
+| 44 | Logos and banners are redrawn as WebP before they are saved. The logo fits in 512 x 256 and the banner is at most 1600 pixels wide. SVG files are refused. | Small files, no hidden photo details, and no scripts inside pictures. |
+| 45 | Old `.xls` files are refused, with a message that explains how to save as `.xlsx`. | It avoids a large extra library for an outdated format. |
+| 46 | Wizard step 6 links to the same pages as Settings instead of repeating the forms. | One place to maintain. |

@@ -6,6 +6,7 @@ import { createRecoveryCode, hashRecoveryCode } from "@/server/crypto/recovery-c
 import { getDb, type Transaction } from "@/server/db";
 import { appSettings, staff } from "@/server/db/schema";
 import { logActivity } from "./activity";
+import { UserError } from "./errors";
 import {
   type GoogleValues,
   getGoogleCredentials,
@@ -160,5 +161,16 @@ export async function recoverGoogleLogin(code: string, values: GoogleValues, ori
     await tx.update(appSettings).set({ recoveryCodeHash: hashRecoveryCode(recoveryCode) });
     await logActivity(tx, "Used the recovery code", null);
     return { ok: true, recoveryCode };
+  });
+}
+
+/** Used in Settings, after setup. Google has to accept the new values before the old ones are replaced. */
+export async function replaceGoogleValues(values: GoogleValues, origin: string, userId: string) {
+  const problem = await testGoogleValues(values, origin);
+  if (problem) throw new UserError(problem);
+  await getDb().transaction(async (tx) => {
+    await lockSettings(tx);
+    await writeGoogleCredentials(tx, values);
+    await logActivity(tx, "Saved the Google login values", userId);
   });
 }

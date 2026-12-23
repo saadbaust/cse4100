@@ -41,6 +41,19 @@ export function EmptyState({ title, children }: { title: string; children: React
   );
 }
 
+/** Wide tables scroll inside their own box, also with the keyboard. "relative" keeps hidden text inside it too. */
+export function TableBox({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="region" aria-label={label} tabIndex={0} className="relative overflow-x-auto rounded-xl border border-line bg-white">
+      <table className="w-full text-left [&_td]:border-t [&_td]:border-line [&_td]:px-4 [&_td]:py-2 [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium [&_th]:whitespace-nowrap">
+        {children}
+      </table>
+    </div>
+  );
+}
+
+export const linkClass = "inline-flex min-h-11 items-center font-medium text-green underline underline-offset-2 hover:text-green-dark";
+
 export const buttonClass =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-green px-5 font-medium text-white hover:bg-green-dark";
 
