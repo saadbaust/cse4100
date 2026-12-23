@@ -61,4 +61,5 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 43 | Teachers type their own name, designation and phone number on "My contact details". The email shown is their Google email. | Each teacher decides what is public. |
 | 44 | Logos and banners are redrawn as WebP before they are saved. The logo fits in 512 x 256 and the banner is at most 1600 pixels wide. SVG files are refused. | Small files, no hidden photo details, and no scripts inside pictures. |
 | 45 | Old `.xls` files are refused, with a message that explains how to save as `.xlsx`. | It avoids a large extra library for an outdated format. |
+| 47 | From the university's student list, the app saves only **Roll** (as the student ID), Name and Section. Phone, registration number, credits, quota and the rest are ignored. | The app does not need them, so it should not hold them. |
 | 46 | Wizard step 6 links to the same pages as Settings instead of repeating the forms. | One place to maintain. |

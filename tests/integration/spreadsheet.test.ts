@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { guessColumns, sortRows } from "@/lib/student-list";
 import { readSpreadsheet } from "@/server/services/spreadsheet";
-import { makeXlsx } from "../support/xlsx";
+import { makeUniversityList, makeXlsx } from "../support/xlsx";
 
 const read = (name: string, bytes: Uint8Array | string) => readSpreadsheet(name, Buffer.from(bytes));
 
@@ -8,6 +9,18 @@ describe("readSpreadsheet", () => {
   it("reads Excel files, keeping long numbers and empty rows", async () => {
     const result = await read("list.xlsx", makeXlsx([["ID", "Name"], [], [210201001, "রহিম"]]));
     expect(result).toEqual({ ok: true, table: [["ID", "Name"], ["", ""], ["210201001", "রহিম"]] });
+  });
+
+  it("takes only the ID, name and section from the university's wide list", async () => {
+    const result = await read("list.xlsx", makeUniversityList(74));
+    if (!result.ok) throw new Error(result.message);
+    const columns = guessColumns(result.table);
+    expect(columns).toEqual({ headerRow: 3, studentId: 1, name: 4, section: 9 });
+    const { students, problems } = sortRows(result.table, columns);
+    expect(problems).toEqual([]);
+    expect(students).toHaveLength(74);
+    // All 16 digits must survive. As a number, Excel would round the last one.
+    expect(students[0]).toEqual({ studentId: "9900000000000001", name: "INVENTED STUDENT 1", section: "A" });
   });
 
   it("reads CSV files with quotes, commas, line breaks and a byte mark", async () => {
