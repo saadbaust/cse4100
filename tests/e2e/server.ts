@@ -89,15 +89,15 @@ async function approveTeams(databaseUrl: string) {
   await db.end();
 }
 
-if (["ready", "manage", "register", "emails", "setup", "recover"].includes(situation!)) {
+if (["ready", "manage", "register", "forms", "setup", "recover"].includes(situation!)) {
   const database = await createTestDatabase();
   drop = database.drop;
   await runMigrations(database.url, "drizzle");
   env.DATABASE_URL = database.url;
-  if (["ready", "manage", "register", "emails"].includes(situation!)) await finishedSetup(database.url);
-  if (["ready", "register", "emails"].includes(situation!)) await addSemesters(database.url);
-  if (situation === "register" || situation === "emails") await openRegistration(database.url);
-  if (situation === "emails") await approveTeams(database.url);
+  if (["ready", "manage", "register", "forms"].includes(situation!)) await finishedSetup(database.url);
+  if (["ready", "register", "forms"].includes(situation!)) await addSemesters(database.url);
+  if (situation === "register" || situation === "forms") await openRegistration(database.url);
+  if (situation === "forms") await approveTeams(database.url);
   // The values were saved while the database had another password.
   if (situation === "recover") await finishedSetup(database.url, database.url.replace(/:[^:@]+@/, ":old-password@"));
 } else if (situation === "broken" || situation === "preview") {

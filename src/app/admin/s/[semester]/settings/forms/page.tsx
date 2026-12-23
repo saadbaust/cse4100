@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Details } from "@/components/details";
 import { ActionForm, Field, FileField } from "@/components/form";
 import { Card, Label, linkClass, PageHeading } from "@/components/ui";
 import { WordList } from "@/components/word-list";
 import { formatDateTime } from "@/lib/dates";
 import { FORM_KINDS, FORMS } from "@/lib/forms";
 import { requireSemester } from "@/server/auth/viewer";
-import { listFormFiles } from "@/server/services/forms";
-import { saveFile, saveMargin } from "./actions";
+import { getSigners, listFormFiles } from "@/server/services/forms";
+import { saveFile, saveMargin, saveTeacher } from "./actions";
 
 export const metadata: Metadata = { title: "Printed forms" };
 
 export default async function PrintedFormsPage({ params }: PageProps<"/admin/s/[semester]/settings/forms">) {
   const { viewer, semester } = await requireSemester((await params).semester);
-  const files = await listFormFiles(semester.id);
+  const [files, { teacher, head }] = await Promise.all([listFormFiles(semester.id), getSigners(semester)]);
   const canEdit = viewer.isSuperAdmin && !semester.archivedAt;
   const margin = semester.padTopMargin;
 
@@ -25,6 +26,33 @@ export default async function PrintedFormsPage({ params }: PageProps<"/admin/s/[
       <PageHeading title="Printed forms">
         The app fills in your own files. You download the finished forms on the page of each approved team.
       </PageHeading>
+
+      <Card className="space-y-4">
+        <h2 className="text-lg font-semibold">Who signs the letter</h2>
+        <Details
+          rows={[
+            ["Course teacher", [teacher.name, teacher.title].filter(Boolean).join(", ") || "Not entered yet"],
+            ["Head", [head.name, head.title].filter(Boolean).join(", ") || "Not entered yet"],
+          ]}
+        />
+        {canEdit && (
+          <>
+            <ActionForm action={saveTeacher.bind(null, semester.id)} submit="Save course teacher" quiet>
+              <Field
+                label="Course teacher of this semester"
+                name="name"
+                defaultValue={semester.letterTeacher ?? ""}
+                hint="Leave both fields empty to use the first teacher assigned to this semester."
+                maxLength={120}
+              />
+              <Field label="Designation" name="title" defaultValue={semester.letterTeacherTitle ?? ""} maxLength={120} />
+            </ActionForm>
+            <Link href="/admin/settings#head" className={linkClass}>
+              Change the Head
+            </Link>
+          </>
+        )}
+      </Card>
 
       {FORM_KINDS.map((kind) => {
         const { title, hint, words } = FORMS[kind];

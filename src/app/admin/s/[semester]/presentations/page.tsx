@@ -9,7 +9,7 @@ export default async function PresentationsPage({ params }: PageProps<"/admin/s/
   return (
     <>
       <PageHeading title="Presentations">Set the date, time and room for each team.</PageHeading>
-      <EmptyState title="No presentations yet">Approved teams can be scheduled here.</EmptyState>
+      <EmptyState title="Not built yet">Approved teams will be scheduled here later.</EmptyState>
     </>
   );
 }

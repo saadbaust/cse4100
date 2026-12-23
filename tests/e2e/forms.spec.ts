@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { makeWord, readWord } from "../support/docx";
-import { readMail } from "../support/fake-gmail";
 import { people, semesters } from "../support/invented";
 import { noProblems } from "./no-problems";
-import { connectDrive, signIn } from "./sign-in";
+import { signIn } from "./sign-in";
 
 test.describe.configure({ mode: "serial" });
 
@@ -13,7 +12,6 @@ let leader: Page;
 const baseURL = "http://localhost:3108";
 const semester = `/admin/s/${semesters.assigned.id}`;
 const newPage = async (browser: Browser) => (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
-const sent = async () => ((await (await fetch("http://127.0.0.1:4108/gmail/sent")).json()) as string[]).map(readMail);
 const word = (name: string, text: string[]) => ({
   name, mimeType: "application/octet-stream", buffer: makeWord(text.map((row) => [row])),
 });
@@ -33,71 +31,42 @@ const openTeam = async (own: string) => {
   await expect(owner.getByRole("heading", { name: "Progress" })).toBeVisible();
 };
 
-test("without an email account, the text can still be copied and marked as sent", async () => {
+test("one press records that the company was emailed, and it can be taken back", async () => {
   await openTeam("990102");
-  await owner.getByRole("link", { name: "Prepare the email" }).click();
-  await expect(owner.getByText("No email account is connected")).toBeVisible();
-  await expect(owner.getByRole("button", { name: "Send email" })).toHaveCount(0);
-  await expect(owner.getByRole("button", { name: "Copy email" })).toBeVisible();
+  await expect(owner.getByText("Write to the company from your own email")).toBeVisible();
+  await owner.getByRole("button", { name: "Email sent to company" }).dblclick();
+  await expect(owner.getByText("Company emailed")).toBeVisible();
+  await owner.getByRole("button", { name: "Not emailed yet" }).click();
+  await expect(owner.getByRole("button", { name: "Email sent to company" })).toBeVisible();
   await noProblems(owner);
-});
-
-test("the email account is connected and tested", async () => {
-  await connectDrive(owner, 4108, "email-not-ticked");
-  await expect(owner.getByText("was not ticked")).toBeVisible();
-  await connectDrive(owner, 4108, "email-code");
-  await expect(owner.getByText("The email account is connected.")).toBeVisible();
-  await expect(owner.getByText("mail@example.test")).toBeVisible();
-  await owner.getByRole("button", { name: "Send me a test email" }).click();
-  await expect(owner.getByText("The email was sent to owner@example.test")).toBeVisible();
-  expect(await sent()).toMatchObject([{ to: "owner@example.test" }]);
-  await noProblems(owner);
-});
-
-test("a super admin changes an email text, and wrong words are refused", async () => {
-  await owner.goto(`${semester}/settings/emails`);
-  await owner.getByText("First email to a company").click();
-  const subject = owner.getByLabel("Subject").first();
-  await subject.fill("Students for {{compny}}");
-  await owner.getByRole("button", { name: "Save text" }).first().click();
-  await expect(owner.getByText("The app does not know {{compny}}")).toBeVisible();
-  await subject.fill("Students for {{company}}");
-  await owner.getByRole("button", { name: "Save text" }).first().click();
-  await expect(owner.getByText("The app does not know")).toHaveCount(0);
-  await owner.reload();
-  await owner.getByText("First email to a company").click();
-  await expect(subject).toHaveValue("Students for {{company}}");
-  await noProblems(owner);
-});
-
-test("one email introduces two teams, after a preview that can be changed", async () => {
   await openTeam("990101");
-  await owner.getByRole("link", { name: "Write to the company" }).click();
-  await owner.getByRole("checkbox", { name: /Group 02/ }).check();
-  await owner.getByRole("button", { name: "Update the text" }).click();
-  const text = owner.getByLabel("Text", { exact: true });
-  await expect(text).toHaveValue(/Group 02, 10 Jan 2031 to 30 Jan 2031/);
-  await text.fill(`Hello from me.\n${await text.inputValue()}`);
-  await noProblems(owner);
-  await owner.getByRole("button", { name: "Send email" }).dblclick();
-  await expect(owner.getByText("The company was emailed")).toBeVisible();
-  const list = await sent();
-  expect(list).toHaveLength(2);
-  expect(list[1]).toMatchObject({ to: "hr@example.test", subject: "Students for Saved Invented Company", body: expect.stringMatching(/^Hello from me\./) });
-
-  await owner.goto(`${semester}/teams`);
-  await expect(owner.getByRole("cell", { name: "Emailed", exact: true })).toHaveCount(2);
+  await owner.getByRole("button", { name: "Email sent to company" }).click();
+  await expect(owner.getByText("Company emailed")).toBeVisible();
   await leader.goto("/team");
   await expect(leader.getByText("The company was asked.")).toBeVisible();
+});
+
+test("the Head and the course teacher are entered in the settings", async () => {
+  await owner.goto("/admin/settings");
+  await owner.getByLabel("Name of the Head").fill("Dr. Invented Head");
+  await owner.getByLabel("Designation of the Head").fill("Professor and Head");
+  await owner.getByRole("button", { name: "Save Head" }).click();
+  await expect(owner.getByText("Saved.")).toBeVisible();
+  await noProblems(owner);
+  await owner.goto(`${semester}/settings/forms`);
+  await expect(owner.getByText("Dr. Invented Head, Professor and Head")).toBeVisible();
+  await owner.getByLabel("Course teacher of this semester").fill("Invented Signer");
+  await owner.getByLabel("Designation", { exact: true }).fill("Lecturer");
+  await owner.getByRole("button", { name: "Save course teacher" }).click();
+  await expect(owner.getByText("Invented Signer, Lecturer")).toBeVisible();
 });
 
 test("a large text field can't be changed before the page works, so no typed text is lost", async ({ browser }) => {
   const context = await browser.newContext({ baseURL, storageState: await owner.context().storageState(), javaScriptEnabled: false });
   const slow = await context.newPage();
-  await slow.goto(`${semester}/settings/emails`);
+  await slow.goto(`${semester}/teams/${(await openTeam("990101"), owner.url().split("/").pop())}`);
   await expect(slow.locator("textarea").first()).toHaveAttribute("readonly", "");
   await context.close();
-  await owner.goto(`${semester}/settings/emails`);
   await expect(owner.locator("textarea").first()).not.toHaveAttribute("readonly");
 });
 
@@ -111,7 +80,7 @@ test("forms are uploaded once and filled in for each team", async () => {
   await files.nth(0).setInputFiles(word("letter.docx", ["No words"]));
   await save(0);
   await expect(owner.getByText("The file must contain {{students}}")).toBeVisible();
-  await files.nth(0).setInputFiles(word("letter.docx", ["To {{company}}", "I recommend {{students}}."]));
+  await files.nth(0).setInputFiles(word("letter.docx", ["To {{company}}", "I recommend {{students}}.", "{{teacher}}, {{teacher_title}}", "{{head}}, {{head_title}}"]));
   await save(0);
   await expect(owner.getByRole("link", { name: "letter.docx" })).toBeVisible();
   await files.nth(1).setInputFiles(word("marks.docx", ["Name: {{student}}"]));
@@ -132,7 +101,7 @@ test("forms are uploaded once and filled in for each team", async () => {
   };
   expect(await download("Application letter")).toEqual({
     name: "Group 01 - Application letter.docx",
-    text: ["To Saved Invented Company", "I recommend Invented Member 1 (ID 990101), Invented Member 11 (ID 990111)."],
+    text: ["To Saved Invented Company", "I recommend Invented Member 1 (ID 990101), Invented Member 11 (ID 990111).", "Invented Signer, Lecturer", "Dr. Invented Head, Professor and Head"],
   });
   expect(await download("Mark sheets, one for each student")).toEqual({
     name: "Group 01 - Mark sheet.docx",
@@ -141,11 +110,10 @@ test("forms are uploaded once and filled in for each team", async () => {
   expect(await download("Rubrics page")).toEqual({ name: "rubrics.docx", text: ["Rubrics for everyone"] });
 });
 
-test("the steps follow, and the leader is told when the documents are ready", async () => {
+test("the steps follow, and the leader sees when the documents are ready", async () => {
   await owner.getByRole("button", { name: "The company confirmed" }).click();
   await owner.getByRole("button", { name: "Documents are ready" }).click();
   await expect(owner.getByRole("button", { name: "The team collected them" })).toBeVisible();
-  await expect.poll(async () => (await sent()).at(-1)).toMatchObject({ to: "leader1@example.test", subject: "Your documents are ready" });
   await leader.goto("/team");
   await expect(leader.getByText("Collect your documents.")).toBeVisible();
   await noProblems(leader);
@@ -174,8 +142,6 @@ test("a teacher can print, but only in assigned semesters, and leaders can't at 
   expect((await fetch(`${baseURL}/api/forms/${semesters.assigned.id}/letter`)).status).toBe(404);
   await teacher.goto(`${semester}/settings/forms`);
   await expect(teacher.getByRole("button", { name: "Save file" })).toHaveCount(0);
-  await teacher.goto(`${semester}/settings/emails`);
-  await expect(teacher.getByRole("button", { name: "Save text" })).toHaveCount(0);
-  await teacher.goto("/admin/settings/email");
+  await teacher.goto("/admin/settings");
   await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

@@ -1,11 +1,13 @@
 import "server-only";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { findWords } from "@/lib/templates";
 import { UserError } from "@/server/services/errors";
 
 const MAIN = "word/document.xml";
 const MAX_UNPACKED = 20_000_000;
 const NOT_WORD = "This is not a Word file that can be used. Save it in Word as “Word Document (.docx)”.";
+
+const WORD = /\{\{\s*([^{}]*?)\s*\}\}/g;
+const findWords = (text: string) => [...new Set([...text.matchAll(WORD)].map(([, word]) => word!.toLowerCase()))];
 
 type Parts = Record<string, Uint8Array>;
 
@@ -67,7 +69,7 @@ function fillXml(xml: string, values: Values) {
   const changes: Piece[] = [];
   for (const group of paragraphs(xml)) {
     const whole = group.map(({ text }) => text).join("");
-    const matches = [...whole.matchAll(/\{\{\s*([^{}]*?)\s*\}\}/g)];
+    const matches = [...whole.matchAll(WORD)];
     if (matches.length === 0) continue;
     let start = 0;
     for (const piece of group) {

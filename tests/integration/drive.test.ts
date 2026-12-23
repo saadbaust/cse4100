@@ -6,7 +6,7 @@ import { encryptSecret } from "@/server/crypto/vault";
 import { findViewer, type Viewer } from "@/server/services/accounts";
 import { ensureSemesterFolders } from "@/server/services/drive-folders";
 import { cancelUpload, finishUpload, findFile, startUpload, uploadSchema } from "@/server/services/files";
-import { getConnection, saveConnection } from "@/server/services/google-connections";
+import { getDriveConnection, saveDriveConnection } from "@/server/services/google-connections";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
 import { client } from "../support/invented";
@@ -34,7 +34,7 @@ beforeEach(async () => {
   drive.items.clear();
   drive.sessions.clear();
   Object.assign(drive, { revoked: false, failures: [], requests: [], email: "drive@example.test" });
-  await saveConnection("drive", "drive-code", ORIGIN, owner.userId);
+  await saveDriveConnection("drive-code", ORIGIN, owner.userId);
 });
 
 const names = () => [...drive.items.values()].map(({ name }) => name).sort();
@@ -52,16 +52,16 @@ describe("connection", () => {
     const [row] = await getDb().select().from(googleConnections);
     expect(row!.email).toBe("drive@example.test");
     expect(row!.encryptedToken).not.toContain("drive-refresh");
-    expect(await getConnection("drive")).toMatchObject({ state: "ready" });
+    expect(await getDriveConnection()).toMatchObject({ state: "ready" });
   });
 
   it("notices when the permission was taken away, and works again after connecting", async () => {
     drive.revoked = true;
     await expect(ensureSemesterFolders(semester)).rejects.toThrow("not connected");
-    expect(await getConnection("drive")).toMatchObject({ state: "broken" });
-    await saveConnection("drive", "drive-code", ORIGIN, owner.userId);
+    expect(await getDriveConnection()).toMatchObject({ state: "broken" });
+    await saveDriveConnection("drive-code", ORIGIN, owner.userId);
     await ensureSemesterFolders(semester);
-    expect(await getConnection("drive")).toMatchObject({ state: "ready" });
+    expect(await getDriveConnection()).toMatchObject({ state: "ready" });
   });
 });
 
@@ -93,7 +93,7 @@ describe("folders", () => {
     const first = await ensureSemesterFolders(semester);
     drive.email = "other@example.test";
     drive.items.clear();
-    await saveConnection("drive", "drive-code", ORIGIN, owner.userId);
+    await saveDriveConnection("drive-code", ORIGIN, owner.userId);
     expect((await ensureSemesterFolders(semester)).root).not.toBe(first.root);
   });
 });

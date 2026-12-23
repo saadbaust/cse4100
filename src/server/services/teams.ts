@@ -46,8 +46,8 @@ function filterRule(filter: TeamFilter) {
   if (filter === "all") return undefined;
   if (filter === "requests") return openRequest;
   if (filter !== "no-reply") return eq(teams.status, filter);
-  const { lastEmailAt, confirmedAt, declinedAt } = teamPlacements;
-  return and(eq(teams.status, "approved"), lte(lastEmailAt, replyDueBefore()), isNull(confirmedAt), isNull(declinedAt));
+  const { emailedAt, confirmedAt, declinedAt } = teamPlacements;
+  return and(eq(teams.status, "approved"), lte(emailedAt, replyDueBefore()), isNull(confirmedAt), isNull(declinedAt));
 }
 
 export async function listTeams(semesterId: string, filter: TeamFilter = "all", search = "") {
@@ -67,7 +67,6 @@ export async function listTeams(semesterId: string, filter: TeamFilter = "all", 
       companyVerified: sql<boolean>`${teamPlacements.verifiedAt} IS NOT NULL`,
       steps: {
         emailedAt: teamPlacements.emailedAt,
-        lastEmailAt: teamPlacements.lastEmailAt,
         confirmedAt: teamPlacements.confirmedAt,
         declinedAt: teamPlacements.declinedAt,
         documentsReadyAt: teamPlacements.documentsReadyAt,

@@ -44,6 +44,9 @@ export const appSettings = pgTable(
     id: boolean("id").primaryKey().default(true),
     appTitle: text("app_title"),
     departmentName: text("department_name"),
+    /** Signs the letters of all semesters. */
+    headName: text("head_name"),
+    headTitle: text("head_title"),
     logoId: uuid("logo_id").references(() => assets.id),
     bannerId: uuid("banner_id").references(() => assets.id),
     /** Random. Login cookies are signed with a key made from this and the database password. */
@@ -116,6 +119,9 @@ export const semesters = pgTable(
     documentsDueAt: time("documents_due_at"),
     /** Free space at the top of printed forms, for the letterhead. Empty means: as in the Word file. */
     padTopMargin: integer("pad_top_margin_mm"),
+    /** Who signs the letter. Empty means: the assigned course teacher. */
+    letterTeacher: text("letter_teacher"),
+    letterTeacherTitle: text("letter_teacher_title"),
     archivedAt: time("archived_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -302,8 +308,6 @@ export const teamPlacements = pgTable(
     verifiedAt: time("verified_at"),
     /** The steps with this company. A new company starts from the beginning. */
     emailedAt: time("emailed_at"),
-    /** The first email or the newest reminder. */
-    lastEmailAt: time("last_email_at"),
     confirmedAt: time("confirmed_at"),
     declinedAt: time("declined_at"),
     documentsReadyAt: time("documents_ready_at"),
@@ -315,9 +319,7 @@ export const teamPlacements = pgTable(
     check("team_placements_dates_in_order", sql`${table.endsOn} >= ${table.startsOn}`),
     check(
       "team_placements_steps_in_order",
-      sql`(${table.emailedAt} IS NULL OR ${table.verifiedAt} IS NOT NULL)
-        AND (${table.emailedAt} IS NULL) = (${table.lastEmailAt} IS NULL)
-        AND (coalesce(${table.confirmedAt}, ${table.declinedAt}) IS NULL OR ${table.emailedAt} IS NOT NULL)
+      sql`(coalesce(${table.confirmedAt}, ${table.declinedAt}) IS NULL OR ${table.emailedAt} IS NOT NULL)
         AND (${table.documentsReadyAt} IS NULL OR ${table.confirmedAt} IS NOT NULL)
         AND (${table.collectedAt} IS NULL OR ${table.documentsReadyAt} IS NOT NULL)`,
     ),
@@ -376,7 +378,7 @@ export const activityLog = pgTable(
   (table) => [index("activity_log_at").on(table.at), index("activity_log_team").on(table.teamId)],
 );
 
-/** The Google account that keeps the files and the one that sends the emails. */
+/** The Google account that keeps the files. */
 export const googleConnections = pgTable("google_connections", {
   purpose: text("purpose", { enum: ["drive", "email"] }).primaryKey(),
   /** Google's own ID for the account, because an email address can change. */
@@ -428,21 +430,6 @@ export const files = pgTable(
   ],
 );
 
-/** Texts that a super admin has changed. Without a row, the app uses its neutral text. */
-export const emailTemplates = pgTable(
-  "email_templates",
-  {
-    semesterId: uuid("semester_id")
-      .notNull()
-      .references(() => semesters.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["company", "reminder", "approved", "rejected", "documents"] }).notNull(),
-    subject: text("subject").notNull(),
-    body: text("body").notNull(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [primaryKey({ columns: [table.semesterId, table.kind] })],
-);
-
 /** The Word files that the app fills in, and the rubrics page, which stays as it is. */
 export const formFiles = pgTable(
   "form_files",
@@ -458,48 +445,3 @@ export const formFiles = pgTable(
   },
   (table) => [primaryKey({ columns: [table.semesterId, table.kind] })],
 );
-
-/** Every email the app sent, tried to send, or that a teacher sent by hand. */
-export const emails = pgTable(
-  "emails",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    semesterId: uuid("semester_id")
-      .notNull()
-      .references(() => semesters.id),
-    kind: text("kind", { enum: ["company", "reminder", "approved", "rejected", "documents", "paused"] }).notNull(),
-    recipients: text("recipients").array().notNull(),
-    subject: text("subject").notNull(),
-    body: text("body").notNull(),
-    /** "unclear" means that Google did not answer. The app never sends such an email again by itself. */
-    state: text("state", { enum: ["sending", "sent", "by-hand", "failed", "unclear"] }).notNull(),
-    problem: text("problem"),
-    userId: uuid("user_id").references(() => users.id),
-    createdAt: createdAt(),
-  },
-  (table) => [index("emails_semester").on(table.semesterId)],
-);
-
-/** One email can introduce several teams. */
-export const emailTeams = pgTable(
-  "email_teams",
-  {
-    emailId: uuid("email_id")
-      .notNull()
-      .references(() => emails.id, { onDelete: "cascade" }),
-    teamId: uuid("team_id")
-      .notNull()
-      .references(() => teams.id, { onDelete: "cascade" }),
-    /** Which company it was about. */
-    placementId: uuid("placement_id").references(() => teamPlacements.id, { onDelete: "set null" }),
-  },
-  (table) => [primaryKey({ columns: [table.emailId, table.teamId] }), index("email_teams_team").on(table.teamId)],
-);
-
-/** What an email is for, such as "the first email to this company". The primary key stops a second one. */
-export const emailClaims = pgTable("email_claims", {
-  claim: text("claim").primaryKey(),
-  emailId: uuid("email_id")
-    .notNull()
-    .references(() => emails.id, { onDelete: "cascade" }),
-});

@@ -9,7 +9,7 @@ export default async function CompaniesPage({ params }: PageProps<"/admin/s/[sem
   return (
     <>
       <PageHeading title="Companies">Companies are shared by all semesters.</PageHeading>
-      <EmptyState title="No companies yet">Companies are added when teams register.</EmptyState>
+      <EmptyState title="Not built yet">Verified companies are already saved, and leaders can choose them. This page will list them later.</EmptyState>
     </>
   );
 }

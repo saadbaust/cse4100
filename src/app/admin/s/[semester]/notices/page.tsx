@@ -9,7 +9,7 @@ export default async function NoticesPage({ params }: PageProps<"/admin/s/[semes
   return (
     <>
       <PageHeading title="Notices">Share news and sample files with team leaders.</PageHeading>
-      <EmptyState title="No notices yet">Your notices will be listed here.</EmptyState>
+      <EmptyState title="Not built yet">You will write notices for team leaders here later.</EmptyState>
     </>
   );
 }

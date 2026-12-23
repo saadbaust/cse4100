@@ -66,15 +66,11 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
       </Card>
 
       <Card className="space-y-2">
-        <h2 className="text-lg font-semibold">Emails and printed forms</h2>
-        <div className="flex flex-wrap gap-x-6">
-          <Link href={`/admin/s/${semester.id}/settings/emails`} className={linkClass}>
-            Email texts
-          </Link>
-          <Link href={`/admin/s/${semester.id}/settings/forms`} className={linkClass}>
-            Printed forms
-          </Link>
-        </div>
+        <h2 className="text-lg font-semibold">Printed forms</h2>
+        <p className="text-muted">The letter, the mark sheet and the rubrics page, and who signs the letter.</p>
+        <Link href={`/admin/s/${semester.id}/settings/forms`} className={linkClass}>
+          Printed forms and signatures
+        </Link>
       </Card>
 
       <Card className="space-y-4">

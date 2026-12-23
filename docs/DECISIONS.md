@@ -92,10 +92,16 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 74 | On the mark sheet, only the student's name is filled in. Other words are available if the owner wants more later. | Owner's choice. |
 | 75 | The app makes Word files, not PDF. | Word files print directly and can still be corrected. A PDF would need a large extra program that the free hosting can't run. |
 | 76 | The space for the letterhead is one number for each semester. It is used for the letter and the mark sheets. | Asked for in the spec as an adjustable top margin. |
-| 77 | Email uses its own Google connection. It may be another account than Drive. The app asks only for the right to send. | It can't read any email. |
-| 78 | When Google does not answer, an email is marked "Not clear" and is never repeated by itself. A teacher looks in the Sent folder and answers. | A company must not get the same email twice. |
+| 77 | Replaced by 84. Email uses its own Google connection. It may be another account than Drive. The app asks only for the right to send. | It can't read any email. |
+| 78 | Replaced by 84. When Google does not answer, an email is marked "Not clear" and is never repeated by itself. A teacher looks in the Sent folder and answers. | A company must not get the same email twice. |
 | 79 | The steps belong to the team's company. A new company starts again from "Approved". | The new company has to be asked too. |
-| 80 | Steps can't be skipped, and the last one can be taken back. "Mark as sent" is there for a company that was contacted in another way. | The status is always true. |
-| 81 | A reminder is offered 5 days after the last email, so also 5 days after a reminder. | The spec names the first one only. |
-| 82 | Leaders get an email when they are approved or rejected, and when the documents are ready. A failed email never stops the decision. The page shows it. | These are listed in section 10 of the spec, and their steps exist now. |
-| 83 | Only super admins change email texts and forms. Teachers use them. | Roles table in the spec. |
+| 80 | Steps can't be skipped, and the last one can be taken back. | The status is always true. |
+| 81 | Replaced by 84. A reminder is offered 5 days after the last email, so also 5 days after a reminder. | The spec names the first one only. |
+| 82 | Replaced by 84. Leaders get an email when they are approved or rejected, and when the documents are ready. A failed email never stops the decision. The page shows it. | These are listed in section 10 of the spec, and their steps exist now. |
+| 83 | Only super admins change the forms and who signs them. Teachers use them. | Roles table in the spec. |
+| 84 | The app does not send emails. A teacher writes to the company from their own email and presses **Email sent to company**. It needs no preview, no confirmation and no verified company. This replaces the email parts of the spec, also the automatic emails to leaders. | Owner's choice on 23 Dec 2026. |
+| 85 | "Company verified" stays as a separate tick. It adds the company to the list that leaders can choose from. | A company from a fake request must not appear in that list. |
+| 86 | A team without a reply 5 days after the email is still highlighted. The mark goes away when the company confirms or declines. | It works without sending emails. |
+| 87 | The letter is signed by the course teacher of the semester and the Head. The course teacher is entered for each semester. Without an entry, it is the first teacher assigned to it. The Head is entered once in App settings. | Owner's choice. |
+| 88 | A letter is not made while a name or designation is missing. | An unsigned letter must not be printed by accident. |
+| 89 | Work stops after Phase 7. The remaining phases are listed in `TODO.md`. | Owner's choice on 23 Dec 2026. |

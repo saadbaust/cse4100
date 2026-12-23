@@ -9,6 +9,7 @@ import { requireEditable } from "./semesters";
 import { lockTeam } from "./teams";
 
 const steps = {
+  emailed: { column: "emailedAt", action: "Emailed a company" },
   confirmed: { column: "confirmedAt", action: "Company confirmed" },
   "documents-ready": { column: "documentsReadyAt", action: "Documents ready" },
   collected: { column: "collectedAt", action: "Documents collected" },

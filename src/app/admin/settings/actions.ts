@@ -2,9 +2,11 @@
 
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
+import { signerSchema } from "@/lib/forms";
 import { currentOrigin } from "@/server/auth/origin";
 import { requireSuperAdmin } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
+import { saveHead } from "@/server/services/forms";
 import { googleValuesSchema } from "@/server/services/google-login";
 import { saveImage } from "@/server/services/images";
 import { appDetailsSchema, updateAppDetails } from "@/server/services/settings";
@@ -18,6 +20,11 @@ const imageSchema = z.object({
 export async function saveDetails(_state: FormState, form: FormData): Promise<FormState> {
   const viewer = await requireSuperAdmin();
   return saveForm(appDetailsSchema, Object.fromEntries(form), (values) => updateAppDetails(values, viewer.userId));
+}
+
+export async function saveHeadInfo(_state: FormState, form: FormData): Promise<FormState> {
+  const viewer = await requireSuperAdmin();
+  return saveForm(signerSchema, Object.fromEntries(form), (head) => saveHead(head, viewer.userId));
 }
 
 export async function savePicture(kind: "logo" | "banner", _state: FormState, form: FormData): Promise<FormState> {
