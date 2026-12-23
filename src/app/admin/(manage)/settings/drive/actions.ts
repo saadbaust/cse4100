@@ -10,7 +10,7 @@ import { currentOrigin } from "@/server/auth/origin";
 import { requireAdmin } from "@/server/auth/viewer";
 import { createEmptyFile, deleteFile, newDriveId } from "@/server/google/drive";
 import { saveForm, withMessage } from "@/server/save-form";
-import { ensureSemesterFolders } from "@/server/services/drive-folders";
+import { ensurePendingFolder } from "@/server/services/drive-folders";
 import { UserError } from "@/server/services/errors";
 import { cancelUpload, deleteTestFile, finishUpload, startUpload, uploadSchema } from "@/server/services/files";
 import { connectAddress, getDriveAccess, readAbout } from "@/server/services/google-connections";
@@ -50,11 +50,11 @@ export async function startTestUpload(input: unknown): Promise<{ fileId: string;
   return withMessage(async () => {
     const semester = (await listSemesters(viewer)).find((row) => !row.archivedAt);
     if (!semester) throw new UserError("Create a semester first. The test file goes into its folder.");
-    const { pending } = await ensureSemesterFolders(semester);
+    const folderId = await ensurePendingFolder(semester);
     return startUpload(upload.data, {
       kind: "test",
       semesterId: semester.id,
-      folderId: pending,
+      folderId,
       userId: viewer.userId,
       origin: await currentOrigin(),
     });

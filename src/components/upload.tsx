@@ -46,9 +46,14 @@ export async function uploadFile(
 
 export function UploadProgress({ percent }: { percent: number }) {
   return (
-    <div>
-      <progress value={percent} max={100} aria-label="Upload progress" className="h-3 w-full accent-green" />
-      <p className="text-xs text-muted">{percent < 100 ? `${percent}% sent` : "Checking the file…"}</p>
+    <div className="space-y-1.5">
+      <p className="flex justify-between text-xs font-medium">
+        <span>{percent < 100 ? "Uploading…" : "Checking the file…"}</span>
+        <span className="text-muted tabular-nums">{percent}%</span>
+      </p>
+      <div role="progressbar" aria-label="Upload progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate">
+        <div className={`h-full rounded-full bg-green transition-[width] duration-300 ${percent < 100 ? "" : "motion-safe:animate-pulse"}`} style={{ width: `${percent}%` }} />
+      </div>
     </div>
   );
 }

@@ -47,7 +47,7 @@ export async function saveFormFile(semesterId: string, kind: FormKind, file: { n
 /** For the letters of one semester. Null means: the first course teacher assigned to it. */
 export async function saveLetterTeacher(semesterId: string, personId: string | null, userId: string) {
   await getDb().transaction(async (tx) => {
-    await requireEditable(tx, semesterId);
+    await requireEditable(tx, semesterId, "update");
     if (personId) {
       const [person] = await tx.select({ id: staff.userId }).from(staff).where(eq(staff.userId, personId));
       if (!person) throw new UserError("This person is not in the list any more. Reload the page.");

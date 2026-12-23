@@ -47,8 +47,13 @@ export async function trashFolder(key: string) {
   await db.delete(driveFolders).where(or(eq(driveFolders.key, key), like(driveFolders.key, `${key}:%`)));
 }
 
-export async function ensureSemesterFolders(semester: Pick<Semester, "id" | "name" | "courseCode">) {
-  const key = `semester:${semester.id}`;
-  const root = await ensureFolder(key, `${semester.courseCode} - ${semester.name}`, null);
-  return { root, pending: await ensureFolder(`${key}:pending`, "_Pending", root) };
+type SemesterNames = Pick<Semester, "id" | "name" | "courseCode">;
+const keyOf = ({ id }: SemesterNames) => `semester:${id}`;
+
+export const ensureSemesterRoot = (semester: SemesterNames) =>
+  ensureFolder(keyOf(semester), `${semester.courseCode} - ${semester.name}`, null);
+
+/** Where photos wait until a team is approved. */
+export async function ensurePendingFolder(semester: SemesterNames) {
+  return ensureFolder(`${keyOf(semester)}:pending`, "_Pending", await ensureSemesterRoot(semester));
 }

@@ -31,14 +31,20 @@ it("checks that the person may see the semester on every page inside a semester"
   for (const { file, text } of pages) expect(text, file).toContain("await requireSemester(");
 });
 
-it("starts every admin and leader action with a permission check", () => {
+/** These work before anyone can sign in. They check a setup cookie, the Client Secret or the recovery code, and count tries. */
+const PUBLIC_ACTIONS = ["(site)/recover/actions.ts recover", "(site)/setup/actions.ts resumeOnThisDevice", "(site)/setup/actions.ts saveGoogleValues"];
+
+it("starts every action with a permission check", () => {
   const actions = sources
-    .filter(({ file }) => /^app\/(admin|\(site\)\/register)\/.*actions\.ts$/.test(file))
-    .flatMap(({ file, text }) => text.split("export async function ").slice(1).map((body) => ({ file, body })));
-  expect(actions.length).toBeGreaterThan(12);
-  for (const { file, body } of actions) {
-    const [name, firstLine] = [body.split("(")[0], body.slice(body.indexOf("{\n") + 2).split("\n")[0]];
-    expect(firstLine, `${file} ${name}`).toMatch(file.startsWith("app/admin/") ? /await require(Staff|Admin|SuperAdmin|Semester)\(/ : /await requireUser\(/);
+    .filter(({ text }) => text.startsWith('"use server";'))
+    .flatMap(({ file, text }) => text.split("export async function ").slice(1).map((body) => ({ file: file.replace("app/", ""), body })))
+    .map(({ file, body }) => ({ file, name: `${file} ${body.split("(")[0]}`, firstLine: body.slice(body.indexOf("{\n") + 2).split("\n")[0]! }));
+  expect(actions.length).toBeGreaterThan(40);
+  const open = actions.filter(({ firstLine }) => !/await require(User|Staff|Admin|SuperAdmin|Semester)\(/.test(firstLine));
+  expect(open.map(({ name }) => name).sort()).toEqual(PUBLIC_ACTIONS);
+  for (const { file, name, firstLine } of actions) {
+    if (file.startsWith("admin/(manage)/")) expect(firstLine, name).toContain("await requireAdmin(");
+    else if (file.startsWith("admin/")) expect(firstLine, name).toMatch(/await require(Staff|Semester)\(/);
   }
 });
 

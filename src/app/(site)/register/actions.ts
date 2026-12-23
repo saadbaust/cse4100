@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { registrationSchema } from "@/lib/registration";
@@ -8,6 +9,7 @@ import { requireUser } from "@/server/auth/viewer";
 import { saveForm, withMessage } from "@/server/save-form";
 import { cancelUpload, finishUpload } from "@/server/services/files";
 import { enterCourseCode, registerTeam, startIdCardUpload } from "@/server/services/registration";
+import { tidyUp } from "@/server/services/tidy";
 
 const codeSchema = z.object({ code: z.string().max(100, "This code is too long.") });
 
@@ -18,6 +20,7 @@ export async function enterCode(_state: FormState, form: FormData): Promise<Form
 
 export async function startIdCard(input: unknown): Promise<{ fileId: string; uploadUrl: string } | { error: string }> {
   const viewer = await requireUser();
+  after(() => tidyUp().catch(() => console.error("Tidying up did not finish.")));
   return withMessage(async () => startIdCardUpload(input, viewer, await currentOrigin()));
 }
 

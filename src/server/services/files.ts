@@ -83,7 +83,7 @@ export async function cancelUpload(id: string, userId: string) {
   if (file) await discard(file);
 }
 
-/** For files that already count as unused in the database. When Drive fails, the daily job tries again. */
+/** For files that already count as unused in the database. When Drive fails, tidyUp tries again a day later. */
 export async function discardLater(rows: StoredFile[]) {
   const results = await Promise.allSettled(rows.map(discard));
   const failed = results.filter(({ status }) => status === "rejected").length;
@@ -100,7 +100,7 @@ export async function discardUnusedFiles(kind: StoredFile["kind"], semesterId: s
   );
   // From now on the file counts as unfinished, so a form sent at this moment can't use it.
   const rows = await getDb().update(files).set({ checkedAt: null }).where(unused).returning();
-  await Promise.all(rows.map(discard));
+  await discardLater(rows);
 }
 
 export async function listTestFiles() {

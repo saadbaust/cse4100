@@ -1,5 +1,5 @@
 import { count, eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/server/db";
 import {
   activityLog, companies, courseAccess, files, rateLimits, semesters, studentLocks, students,
@@ -8,8 +8,9 @@ import {
 import { findFile } from "@/server/services/files";
 import { enterCourseCode, getRegistration, registerTeam, searchStudents, startIdCardUpload } from "@/server/services/registration";
 import { resumeRegistration, semesterSchema, updateSemester } from "@/server/services/semesters";
+import { tidyUp } from "@/server/services/tidy";
 import { removeStudent } from "@/server/services/students";
-import { listTeams } from "@/server/services/teams";
+import { listTeams, moveStudent } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
 import { form, leader, people, person, photo, prepareSemester, quickPhoto, semester } from "../support/registration";
@@ -168,6 +169,15 @@ describe("registration", () => {
     expect(await total(teams)).toBe(4);
   });
 
+  it("does not count groups made by a teacher as registrations", async () => {
+    await getDb().update(semesters).set({ registrationsPerHour: 2 });
+    const owner = await person("owner", "super");
+    for (const i of [10, 11, 12]) await moveStudent(semester.id, people[i]!.id, "new", owner);
+    const viewer = await leader("a");
+    await registerTeam(form(await quickPhoto(viewer), 0), viewer, "x");
+    expect(await getRegistration(viewer.userId)).toMatchObject({ step: "pending" });
+  });
+
   it("keeps a student who is named in a team", async () => {
     const viewer = await leader("a");
     await registerTeam(form(await quickPhoto(viewer), 0, [1]), viewer, "x");
@@ -176,6 +186,25 @@ describe("registration", () => {
 });
 
 describe("ID card photo", () => {
+  it("can be replaced also when Drive does not delete the old one at once", async () => {
+    const viewer = await leader("a");
+    const first = await photo(viewer);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const old = (await getDb().select().from(files))[0]!;
+    drive.keep.add(old.driveId);
+    const second = await photo(viewer);
+    await expect(registerTeam(form(first), viewer, "x")).rejects.toThrow("choose the photo again");
+    await registerTeam(form(second), viewer, "x");
+    drive.keep.clear();
+    // The photo that is left over belongs to nobody. It goes away a day later.
+    await tidyUp();
+    expect(drive.items.has(old.driveId)).toBe(true);
+    await getDb().update(files).set({ createdAt: sql`now() - interval '25 hours'` });
+    await tidyUp();
+    expect(drive.items.has(old.driveId)).toBe(false);
+    expect((await getDb().select().from(files)).map(({ id }) => id)).toEqual([second]);
+  });
+
   it("must be a picture, needs the course code and replaces an unused one", async () => {
     const input = { name: "a.pdf", type: "application/pdf", size: 5 };
     const viewer = await leader("a");

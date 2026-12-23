@@ -199,7 +199,7 @@ export const courseAccess = pgTable(
   (table) => [primaryKey({ columns: [table.semesterId, table.userId] })],
 );
 
-/** Companies that a teacher has verified. Leaders can pick them, so unchecked companies must not get in here. */
+/** Companies that a teacher has verified. */
 export const companies = pgTable(
   "companies",
   {
@@ -290,7 +290,7 @@ export const teamPlacements = pgTable(
     teamId: uuid("team_id")
       .notNull()
       .references(() => teams.id, { onDelete: "cascade" }),
-    /** Empty until the company is checked, unless the leader picked a saved one. */
+    /** Empty until the company is checked. */
     companyId: uuid("company_id").references(() => companies.id),
     companyName: text("company_name").notNull(),
     website: text("website"),

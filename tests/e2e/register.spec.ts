@@ -110,7 +110,15 @@ test("mistakes are explained and nothing that was typed is lost", async () => {
   await expect(leader.getByLabel("Company name")).toHaveValue("Invented Company");
   await leader.getByLabel("End date").fill("2031-01-23");
 
-  await leader.getByLabel("Photo of your own student ID card").setInputFiles({ ...photo, buffer: Buffer.from("MZ a program") });
+  const card = leader.getByLabel("Photo of your own student ID card");
+  await card.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("text") });
+  await expect(leader.getByText("Please choose a JPG or PNG file.")).toBeVisible();
+  await card.setInputFiles({ ...photo, buffer: Buffer.alloc(10_000_001) });
+  await expect(leader.getByText("The file must be smaller than 10 MB.")).toBeVisible();
+  await card.setInputFiles({ ...photo, buffer: Buffer.from("MZ a program") });
+  await expect(leader.getByText("The file must be")).toHaveCount(0);
+  await expect(leader.getByText(photo.name)).toBeVisible();
+  await noProblems(leader);
   await send(leader);
   await expect(leader.getByText("This is not a real JPG file.")).toBeVisible();
   await leader.getByLabel("Photo of your own student ID card").setInputFiles(photo);

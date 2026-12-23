@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileField, FormError } from "@/components/form";
+import { FileField } from "@/components/file-field";
+import { FormError } from "@/components/form";
 import { buttonClass, Message, quietButtonClass } from "@/components/ui";
 import { BROKEN, uploadFile, type UploadActions, UploadProgress } from "@/components/upload";
 import { FILE_TYPES } from "@/lib/files";

@@ -168,6 +168,30 @@ test("a teacher can print, but only in assigned semesters, and leaders can't at 
   await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
+test("a copied request of a teacher does nothing for a leader or a stranger", async ({ browser, baseURL }) => {
+  await openTeam("990102");
+  const sent = owner.waitForRequest((request) => request.method() === "POST" && !!request.headers()["next-action"]);
+  await owner.getByLabel("New note").fill("Copied invented note");
+  await owner.getByRole("button", { name: "Add note" }).click();
+  const request = await sent;
+  await expect(owner.getByText("Copied invented note")).toHaveCount(1);
+  const headers = Object.entries(await request.allHeaders());
+  const plain = Object.fromEntries(headers.filter(([name]) => !name.startsWith(":") && !["cookie", "content-length"].includes(name)));
+  const stranger = await browser.newContext({ baseURL });
+  for (const context of [leader.context(), stranger]) {
+    const answer = await context.request.post(request.url(), { headers: plain, data: request.postDataBuffer()!, maxRedirects: 0 });
+    expect(await answer.text()).not.toContain("Saved.");
+    for (const path of ["/admin", "/admin/people", "/admin/semesters", "/admin/settings", "/admin/settings/drive", "/admin/backup", new URL(request.url()).pathname]) {
+      const page = await (await context.request.get(path)).text();
+      for (const secret of ["Copied invented note", "owner@example.test", "990102", "Google Drive is"]) expect(page, path).not.toContain(secret);
+    }
+  }
+  // The same copy works for the teacher, so the test above really tried it.
+  await owner.context().request.post(request.url(), { headers: plain, data: request.postDataBuffer()!, maxRedirects: 0 });
+  await owner.reload();
+  await expect(owner.getByText("Copied invented note")).toHaveCount(2);
+});
+
 test("a teacher edits a whole group and deletes it, and the student table shows the groups", async () => {
   await owner.goto(`${semester}/students?sort=group`);
   const row = (id: string) => owner.getByRole("row").filter({ hasText: id });

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { FileField, FormError, SelectField } from "@/components/form";
+import { FileField } from "@/components/file-field";
+import { FormError, SelectField } from "@/components/form";
 import { Sheet } from "@/components/sheet";
 import { buttonClass, Card, linkClass, Message, TableBox } from "@/components/ui";
 import { type Columns, guessColumns, type RawTable, type RowProblem, sortRows } from "@/lib/student-list";

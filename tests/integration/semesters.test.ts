@@ -30,6 +30,7 @@ import {
   saveStudentList,
   updateStudent,
 } from "@/server/services/students";
+import { saveLetterTeacher } from "@/server/services/forms";
 import { useTestDatabase } from "../support/database";
 
 let database: Awaited<ReturnType<typeof useTestDatabase>>;
@@ -106,6 +107,15 @@ describe("semesters", () => {
     await expect(saveStudentList(id, [student("1003")], owner.userId)).rejects.toThrow(refused);
     await expect(addImportantDate(id, { label: "Day", at: new Date() }, owner.userId)).rejects.toThrow(refused);
     expect(await listWithTeams(id, { search: "1001" })).toHaveLength(1);
+  });
+
+  it("saves changes that arrive at the same moment one after the other", async () => {
+    const id = await createSemester(values("S1"), owner.userId);
+    const results = await Promise.allSettled([
+      ...Array.from({ length: 5 }, (_, i) => updateSemester(id, values(`S1 ${i}`), owner.userId)),
+      ...Array.from({ length: 5 }, () => saveLetterTeacher(id, owner.userId, owner.userId)),
+    ]);
+    expect(results.filter(({ status }) => status === "rejected")).toEqual([]);
   });
 
   it("opens and closes registration by date, with a manual switch", () => {
