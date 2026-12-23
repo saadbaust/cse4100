@@ -48,7 +48,7 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 | Table | Holds | Important rules |
 |---|---|---|
 | `companies` | Name, website, address of companies from approved teams | Shared by all semesters |
-| `teams` | Group number, leader, phone, "can take more members", decision, submission email, time and IP, approval checklist | Group number is unique in a semester; one active registration per account and semester |
+| `teams` | Group number, leader, phone, "can take more members", decision, submission email, time and IP, reason of a rejection | Group number is unique in a semester; one active registration per account and semester |
 | `team_members` | Students named in a registration | Pending teams may overlap |
 | `student_locks` | Students in **approved** teams | **Unique by semester and student.** This stops two approvals from taking the same student |
 | `team_placements` | Copy of the company details, contact person, type of work, dates, declined or active | Old companies stay as history; one active per team |

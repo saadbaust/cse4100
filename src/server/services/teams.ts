@@ -1,0 +1,408 @@
+import "server-only";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { line, phone } from "@/lib/contact";
+import { cleanName, FILE_TYPES, type FileType } from "@/lib/files";
+import { getDb, type Transaction } from "@/server/db";
+import {
+  activityLog,
+  changeRequests,
+  companies,
+  files,
+  semesters,
+  staff,
+  studentLocks,
+  students,
+  teamMembers,
+  teamNotes,
+  teamPlacements,
+  teams,
+  users,
+} from "@/server/db/schema";
+import { driveAccountId, DriveError, placeFile } from "@/server/google/drive";
+import { logActivity } from "./activity";
+import { ensureFolder, ensureSemesterFolders } from "./drive-folders";
+import { isDuplicate, UserError } from "./errors";
+import { discardLater, type StoredFile } from "./files";
+import { checkMembers, listMembers } from "./registration";
+import { requireEditable } from "./semesters";
+import { pattern } from "./students";
+
+export type Team = typeof teams.$inferSelect;
+type Actor = { userId: string };
+
+export const groupName = (number: number) => `Group ${String(number).padStart(2, "0")}`;
+
+// ---------- Reading. The page has checked that the viewer may see this semester. ----------
+
+export const TEAM_FILTERS = ["all", "pending", "approved", "rejected", "requests"] as const;
+export type TeamFilter = (typeof TEAM_FILTERS)[number];
+
+const activePlacement = and(eq(teamPlacements.teamId, teams.id), teamPlacements.isActive);
+const openRequest = sql<boolean>`EXISTS (SELECT 1 FROM ${changeRequests} WHERE ${changeRequests.teamId} = ${teams.id} AND ${changeRequests.status} = 'open')`;
+
+export async function listTeams(semesterId: string, filter: TeamFilter = "all", search = "") {
+  const text = search.trim().slice(0, 100);
+  const like = pattern(text);
+  const group = /^(?:group\s*)?0*(\d{1,6})$/i.exec(text)?.[1];
+  const memberMatches = sql`EXISTS (SELECT 1 FROM ${teamMembers} m JOIN ${students} s ON s.id = m.student_id WHERE m.team_id = ${teams.id} AND (s.student_id ILIKE ${like} OR s.name ILIKE ${like}))`;
+  return getDb()
+    .select({
+      id: teams.id,
+      status: teams.status,
+      groupNumber: teams.groupNumber,
+      submittedAt: teams.submittedAt,
+      leader: { studentId: students.studentId, name: students.name },
+      members: sql<number>`(SELECT count(*)::int FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${teams.id})`,
+      companyName: teamPlacements.companyName,
+      companyVerified: sql<boolean>`${teamPlacements.verifiedAt} IS NOT NULL`,
+      hasRequest: openRequest,
+      hasConflict: sql<boolean>`${teams.status} = 'pending' AND EXISTS (
+        SELECT 1 FROM ${teamMembers} mine
+        JOIN ${teamMembers} theirs ON theirs.student_id = mine.student_id AND theirs.team_id <> mine.team_id
+        JOIN ${teams} other ON other.id = theirs.team_id AND other.status <> 'rejected'
+        WHERE mine.team_id = ${teams.id})`,
+    })
+    .from(teams)
+    .innerJoin(students, eq(students.id, teams.leaderStudentId))
+    .innerJoin(teamPlacements, activePlacement)
+    .where(
+      and(
+        eq(teams.semesterId, semesterId),
+        filter === "requests" ? openRequest : filter === "all" ? undefined : eq(teams.status, filter),
+        text
+          ? or(memberMatches, ilike(teamPlacements.companyName, like), group ? eq(teams.groupNumber, Number(group)) : undefined)
+          : undefined,
+      ),
+    )
+    // Teams that wait for a decision come first.
+    .orderBy(sql`array_position(ARRAY['pending', 'approved', 'rejected'], ${teams.status}::text)`, asc(teams.groupNumber), asc(teams.submittedAt));
+}
+
+export async function countAssigned(semesterId: string) {
+  const { rows } = await getDb().execute<{ assigned: number; pending: number; without: number }>(sql`
+    SELECT count(*) FILTER (WHERE state = 2)::int AS assigned,
+           count(*) FILTER (WHERE state = 1)::int AS pending,
+           count(*) FILTER (WHERE state = 0)::int AS without
+    FROM (
+      SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM ${studentLocks} l WHERE l.student_id = s.id) THEN 2
+        WHEN EXISTS (SELECT 1 FROM ${teamMembers} m JOIN ${teams} t ON t.id = m.team_id WHERE m.student_id = s.id AND t.status = 'pending') THEN 1
+        ELSE 0 END AS state
+      FROM ${students} s WHERE s.semester_id = ${semesterId}
+    ) AS counted`);
+  return rows[0]!;
+}
+
+export async function findTeam(semesterId: string, id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const [row] = await getDb()
+    .select({
+      team: teams,
+      placement: teamPlacements,
+      login: { email: users.email, name: users.name, blockedAt: users.blockedAt },
+      idCard: files.id,
+    })
+    .from(teams)
+    .innerJoin(teamPlacements, activePlacement)
+    .innerJoin(users, eq(users.id, teams.leaderUserId))
+    .leftJoin(files, and(eq(files.teamId, teams.id), eq(files.kind, "id-card")))
+    .where(and(eq(teams.id, id), eq(teams.semesterId, semesterId)));
+  if (!row) return null;
+  const { companyId, companyName } = row.placement;
+  const [members, conflicts, notes, history, known] = await Promise.all([
+    listMembers(id),
+    listConflicts(semesterId, id),
+    getDb()
+      .select({ id: teamNotes.id, text: teamNotes.text, at: teamNotes.createdAt, by: users.name })
+      .from(teamNotes)
+      .innerJoin(users, eq(users.id, teamNotes.userId))
+      .where(eq(teamNotes.teamId, id))
+      .orderBy(desc(teamNotes.createdAt)),
+    getDb()
+      .select({ id: activityLog.id, action: activityLog.action, detail: activityLog.detail, at: activityLog.at, by: users.name })
+      .from(activityLog)
+      .leftJoin(users, eq(users.id, activityLog.userId))
+      .where(eq(activityLog.teamId, id))
+      .orderBy(desc(activityLog.at)),
+    getDb()
+      .select({ address: companies.address })
+      .from(companies)
+      .where(companyId ? eq(companies.id, companyId) : sql`lower(${companies.name}) = lower(${companyName})`),
+  ]);
+  const leader = members.find((member) => member.id === row.team.leaderStudentId)!;
+  return { ...row, members, leader, conflicts, notes, history, knownCompany: known[0] ?? null };
+}
+
+/** Other waiting or approved teams that name the same students. */
+async function listConflicts(semesterId: string, teamId: string) {
+  const mine = getDb().select({ id: teamMembers.studentId }).from(teamMembers).where(eq(teamMembers.teamId, teamId));
+  const rows = await getDb()
+    .select({
+      id: teams.id,
+      status: teams.status,
+      groupNumber: teams.groupNumber,
+      phone: teams.phone,
+      submittedAt: teams.submittedAt,
+      companyName: teamPlacements.companyName,
+      leader: sql<string>`(SELECT s.student_id || ' ' || s.name FROM ${students} s WHERE s.id = ${teams.leaderStudentId})`,
+      student: sql<string>`${students.studentId} || ' ' || ${students.name}`,
+    })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .innerJoin(teamPlacements, activePlacement)
+    .innerJoin(students, eq(students.id, teamMembers.studentId))
+    .where(and(eq(teams.semesterId, semesterId), ne(teams.id, teamId), ne(teams.status, "rejected"), inArray(teamMembers.studentId, mine)))
+    .orderBy(asc(teams.submittedAt), asc(students.studentId));
+  return [...new Set(rows.map(({ id }) => id))].map((id) => {
+    const same = rows.filter((row) => row.id === id);
+    return { ...same[0]!, students: same.map(({ student }) => student) };
+  });
+}
+
+// ---------- Decisions ----------
+
+const GONE = "This team does not exist in this semester.";
+
+/** Locks the team, so that two decisions about it wait for each other. */
+export async function lockTeam(tx: Transaction, semesterId: string, id: string): Promise<Team> {
+  const [team] = await tx
+    .select()
+    .from(teams)
+    .where(and(eq(teams.id, id), eq(teams.semesterId, semesterId)))
+    .for("update");
+  if (!team) throw new UserError(GONE);
+  return team;
+}
+
+export const approvalSchema = z.object({
+  idCard: z.literal("on", "Tick that the ID card matches."),
+  noObjection: z.literal("on", "Tick that the class group has no objection."),
+  companyVerified: z.literal("on").optional(),
+  /** When the form was sent that the admin is looking at. */
+  submittedAt: z.string(),
+});
+
+/** Approves completely or not at all. Drive comes afterwards, so a problem there never loses an approval. */
+export async function approveTeam(semesterId: string, id: string, values: z.output<typeof approvalSchema>, { userId }: Actor) {
+  await getDb()
+    .transaction(async (tx) => {
+      // Approvals in a semester happen one after the other. The unique rules are the second protection.
+      await requireEditable(tx, semesterId, "update");
+      const team = await lockTeam(tx, semesterId, id);
+      if (team.status === "approved") throw new UserError("This team is already approved.");
+      if (team.status !== "pending" || team.submittedAt.toISOString() !== values.submittedAt) {
+        throw new UserError("This registration has changed in the meantime. Reload the page and look at it again.");
+      }
+      const members = await tx.select({ studentId: teamMembers.studentId }).from(teamMembers).where(eq(teamMembers.teamId, id));
+      await checkMembers(tx, semesterId, members.map(({ studentId }) => studentId));
+      await tx.insert(studentLocks).values(members.map(({ studentId }) => ({ semesterId, studentId, teamId: id })));
+
+      let groupNumber = team.groupNumber;
+      if (groupNumber === null) {
+        const [last] = await tx
+          .select({ number: sql<number>`coalesce(max(${teams.groupNumber}), 0)` })
+          .from(teams)
+          .where(eq(teams.semesterId, semesterId));
+        groupNumber = last!.number + 1;
+      }
+      await tx.update(teams).set({ status: "approved", groupNumber, decidedAt: new Date(), filedAt: null }).where(eq(teams.id, id));
+      await logActivity(tx, "Approved a team", userId, { semesterId, teamId: id, detail: groupName(groupNumber) });
+      if (values.companyVerified) await markVerified(tx, semesterId, id, userId);
+    })
+    .catch((error: unknown) => {
+      if (isDuplicate(error)) throw new UserError("Another approval was faster. Reload the page and look at the conflict.");
+      throw error;
+    });
+  await tryToFile(id);
+}
+
+/** A verified company joins the list that all semesters share. */
+export async function markVerified(tx: Transaction, semesterId: string, teamId: string, userId: string) {
+  const [placement] = await tx
+    .select()
+    .from(teamPlacements)
+    .where(and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive));
+  if (!placement || placement.verifiedAt) return;
+  const { companyName: name, website, address } = placement;
+  let companyId = placement.companyId;
+  if (!companyId) {
+    await tx.insert(companies).values({ name, website, address }).onConflictDoNothing();
+    const [company] = await tx.select({ id: companies.id }).from(companies).where(sql`lower(${companies.name}) = lower(${name})`);
+    companyId = company!.id;
+  }
+  await tx.update(teamPlacements).set({ companyId, verifiedAt: new Date() }).where(eq(teamPlacements.id, placement.id));
+  await logActivity(tx, "Verified a company", userId, { semesterId, teamId, detail: name });
+}
+
+export async function verifyCompany(semesterId: string, id: string, { userId }: Actor) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId);
+    await lockTeam(tx, semesterId, id);
+    await markVerified(tx, semesterId, id, userId);
+  });
+}
+
+export const reasonSchema = line("Write a reason. The leader will read it.", 500, "The reason is too long.");
+export const rejectionSchema = z.object({ ids: z.array(z.uuid()).min(1, "Choose at least one team.").max(200), reason: reasonSchema });
+
+/** Returns the ID card photos, which must be deleted from Drive after the transaction. */
+async function rejectInside(tx: Transaction, semesterId: string, ids: string[], reason: string, userId: string): Promise<StoredFile[]> {
+  const rejected = await tx
+    .update(teams)
+    .set({ status: "rejected", rejectionReason: reason, decidedAt: new Date() })
+    .where(and(eq(teams.semesterId, semesterId), inArray(teams.id, ids), eq(teams.status, "pending")))
+    .returning({ id: teams.id });
+  if (rejected.length === 0) return [];
+  const rejectedIds = rejected.map(({ id }) => id);
+  await tx.delete(changeRequests).where(and(inArray(changeRequests.teamId, rejectedIds), eq(changeRequests.status, "open")));
+  for (const teamId of rejectedIds) await logActivity(tx, "Rejected a team", userId, { semesterId, teamId });
+  return tx
+    .update(files)
+    .set({ teamId: null, checkedAt: null })
+    .where(and(inArray(files.teamId, rejectedIds), eq(files.kind, "id-card")))
+    .returning();
+}
+
+export async function rejectTeams(semesterId: string, { ids, reason }: z.output<typeof rejectionSchema>, { userId }: Actor) {
+  const photos = await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId, "update");
+    const waiting = await tx
+      .select({ id: teams.id })
+      .from(teams)
+      .where(and(eq(teams.semesterId, semesterId), inArray(teams.id, ids), eq(teams.status, "pending")));
+    if (waiting.length === 0) throw new UserError("This team is not waiting for approval any more. Reload the page.");
+    return rejectInside(tx, semesterId, ids, reason, userId);
+  });
+  await discardLater(photos);
+}
+
+/** Frees the students. The team keeps its group number and its folder. */
+export async function undoApproval(semesterId: string, id: string, { userId }: Actor) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId, "update");
+    const team = await lockTeam(tx, semesterId, id);
+    if (team.status !== "approved") throw new UserError("This team is not approved.");
+    await tx.delete(studentLocks).where(eq(studentLocks.teamId, id));
+    await tx.update(teams).set({ status: "pending", decidedAt: null }).where(eq(teams.id, id));
+    await logActivity(tx, "Undid an approval", userId, { semesterId, teamId: id, detail: groupName(team.groupNumber!) });
+  });
+}
+
+export async function setBlocked(semesterId: string, id: string, blocked: boolean, { userId }: Actor) {
+  const photos = await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId, "update");
+    const team = await lockTeam(tx, semesterId, id);
+    const [admin] = await tx.select({ id: staff.userId }).from(staff).where(eq(staff.userId, team.leaderUserId));
+    if (admin) throw new UserError("This account belongs to a teacher, so it can't be blocked.");
+    const [changed] = await tx
+      .update(users)
+      .set({ blockedAt: blocked ? new Date() : null })
+      .where(and(eq(users.id, team.leaderUserId), blocked ? isNull(users.blockedAt) : isNotNull(users.blockedAt)))
+      .returning({ email: users.email });
+    if (!changed) return [];
+    const action = blocked ? "Blocked a Google account" : "Unblocked a Google account";
+    await logActivity(tx, action, userId, { semesterId, teamId: id, detail: changed.email });
+    return blocked ? rejectInside(tx, semesterId, [id], "This Google account was blocked.", userId) : [];
+  });
+  await discardLater(photos);
+}
+
+export const leaderSchema = z.object({
+  leaderId: z.uuid("Choose the team leader."),
+  phone: phone("the leader's"),
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter the complete Google account email.").max(254)),
+});
+
+/** From then on only the new Google account can open the team page. */
+export async function changeLeader(semesterId: string, id: string, values: z.output<typeof leaderSchema>, { userId }: Actor) {
+  await getDb()
+    .transaction(async (tx) => {
+      await requireEditable(tx, semesterId);
+      await lockTeam(tx, semesterId, id);
+      const [member] = await tx
+        .select({ studentId: students.studentId, name: students.name })
+        .from(teamMembers)
+        .innerJoin(students, eq(students.id, teamMembers.studentId))
+        .where(and(eq(teamMembers.teamId, id), eq(teamMembers.studentId, values.leaderId)));
+      if (!member) throw new UserError("The leader must be a member of the team.");
+      await tx.insert(users).values({ email: values.email, name: member.name }).onConflictDoNothing();
+      const [account] = await tx.select().from(users).where(eq(users.email, values.email));
+      if (account!.blockedAt) throw new UserError("This Google account is blocked.");
+      await tx
+        .update(teams)
+        .set({ leaderStudentId: values.leaderId, leaderUserId: account!.id, phone: values.phone })
+        .where(eq(teams.id, id));
+      await logActivity(tx, "Changed the team leader", userId, { semesterId, teamId: id, detail: `${member.studentId}, ${values.email}` });
+    })
+    .catch((error: unknown) => {
+      if (isDuplicate(error)) throw new UserError("This Google account already leads another team in this semester.");
+      throw error;
+    });
+}
+
+export const noteSchema = z.object({ text: z.string().trim().min(1, "Write the note first.").max(2000, "The note is too long.") });
+
+export async function addNote(semesterId: string, id: string, text: string, { userId }: Actor) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId);
+    await lockTeam(tx, semesterId, id);
+    await tx.insert(teamNotes).values({ teamId: id, userId, text });
+  });
+}
+
+// ---------- Google Drive ----------
+
+/** Makes or renames the team's folders and moves the ID card into them. It can be repeated safely. */
+export async function fileTeam(semesterId: string, id: string) {
+  const [row] = await getDb()
+    .select({
+      groupNumber: teams.groupNumber,
+      semester: semesters,
+      companyName: teamPlacements.companyName,
+      studentId: students.studentId,
+      studentName: students.name,
+      idCard: files,
+    })
+    .from(teams)
+    .innerJoin(semesters, eq(semesters.id, teams.semesterId))
+    .innerJoin(teamPlacements, activePlacement)
+    .innerJoin(students, eq(students.id, teams.leaderStudentId))
+    .leftJoin(files, and(eq(files.teamId, teams.id), eq(files.kind, "id-card")))
+    .where(and(eq(teams.id, id), eq(teams.semesterId, semesterId), eq(teams.status, "approved")));
+  if (!row) throw new UserError(GONE);
+
+  const key = `team:${id}`;
+  const name = `${groupName(row.groupNumber!)} - ${row.companyName}`;
+  const { root } = await ensureSemesterFolders(row.semester);
+  const folder = await ensureFolder(key, name, root);
+  const [idCardFolder] = await Promise.all([
+    ensureFolder(`${key}:id-card`, "ID Card", folder),
+    ensureFolder(`${key}:documents`, "Documents", folder),
+    ensureFolder(`${key}:photos`, "Photos", folder),
+    ensureFolder(`${key}:report`, "Report", folder),
+    placeFile(folder, cleanName(name)),
+  ]);
+  const { idCard } = row;
+  // A photo in an account that was connected before has to stay there.
+  if (idCard && idCard.folderId !== idCardFolder && idCard.accountId === (await driveAccountId())) {
+    const type = FILE_TYPES[idCard.mimeType as FileType].toLowerCase();
+    const fileName = cleanName(`${row.studentId}_${row.studentName}_IDCard`, 110) + `.${type}`;
+    await placeFile(idCard.driveId, fileName, idCardFolder).catch((error: unknown) => {
+      // Someone deleted the photo in Drive. The folders are still useful.
+      if (!(error instanceof DriveError && error.reason === "missing")) throw error;
+    });
+    await getDb().update(files).set({ folderId: idCardFolder, name: fileName }).where(eq(files.id, idCard.id));
+  }
+  await getDb().update(teams).set({ filedAt: new Date() }).where(eq(teams.id, id));
+}
+
+/** The decision is already saved. The team page shows when the folder is still missing. */
+export async function tryToFile(id: string) {
+  const [team] = await getDb().select({ semesterId: teams.semesterId }).from(teams).where(eq(teams.id, id));
+  try {
+    await fileTeam(team!.semesterId, id);
+  } catch (error) {
+    console.error("A team folder was not made yet:", error instanceof Error ? error.name : "unknown error");
+  }
+}

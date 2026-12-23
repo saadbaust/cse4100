@@ -2,7 +2,7 @@
 
 import { type ComponentProps, type ReactNode, startTransition, useActionState, useId, useRef } from "react";
 import { useFormStatus } from "react-dom";
-import { buttonClass, Message, quietButtonClass } from "@/components/ui";
+import { buttonClass, Card, Message, quietButtonClass } from "@/components/ui";
 import type { FormState } from "@/lib/form-state";
 
 const inputClass = "mt-1 block min-h-11 w-full rounded-lg border border-muted bg-white px-3";
@@ -61,6 +61,23 @@ export function FileField({ maxMegabytes, ...field }: FieldProps & { maxMegabyte
   );
 }
 
+export function TextArea({ label, hint, ...area }: ComponentProps<"textarea"> & { label: string; hint?: ReactNode }) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="block font-medium">
+        {label}
+      </label>
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      <textarea rows={3} {...area} id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={`${inputClass} py-2`} />
+    </div>
+  );
+}
+
 type SelectProps = ComponentProps<"select"> & { label: string; options: { value: string | number; label: string }[] };
 
 export function SelectField({ label, options, ...select }: SelectProps) {
@@ -100,10 +117,12 @@ type ActionFormProps = {
   /** Empties the fields after saving, for forms that add things to a list. */
   clearAfterSaving?: boolean;
   quiet?: boolean;
+  /** Lets fields outside the form belong to it. */
+  id?: string;
 };
 
 /** Keeps what the person typed when something has to be corrected. React would empty the fields. */
-export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, quiet }: ActionFormProps) {
+export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, quiet, id }: ActionFormProps) {
   const element = useRef<HTMLFormElement>(null);
   const [state, send, pending] = useActionState<FormState, FormData>(async (previous, form) => {
     const result = await action(previous, form);
@@ -113,6 +132,7 @@ export function ActionForm({ action, submit, busy = "Saving…", children, confi
   return (
     <form
       ref={element}
+      id={id}
       method="post"
       className="space-y-4"
       onSubmit={(event) => {
@@ -129,5 +149,17 @@ export function ActionForm({ action, submit, busy = "Saving…", children, confi
         {pending ? busy : submit}
       </button>
     </form>
+  );
+}
+
+/** A titled group of fields. */
+export function FormPart({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <fieldset className="min-w-0 space-y-4">
+        <legend className="mb-3 text-lg font-semibold">{title}</legend>
+        {children}
+      </fieldset>
+    </Card>
   );
 }

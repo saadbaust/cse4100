@@ -1,0 +1,17 @@
+"use server";
+
+import type { FormState } from "@/lib/form-state";
+import { memberChangeSchema, placementSchema } from "@/lib/registration";
+import { requireUser } from "@/server/auth/viewer";
+import { saveForm } from "@/server/save-form";
+import { askForCompany, askForMembers } from "@/server/services/change-requests";
+
+export async function sendMembers(input: unknown): Promise<FormState> {
+  const viewer = await requireUser();
+  return saveForm(memberChangeSchema, input, (change) => askForMembers(change, viewer.userId));
+}
+
+export async function sendCompany(input: unknown): Promise<FormState> {
+  const viewer = await requireUser();
+  return saveForm(placementSchema, input, (placement) => askForCompany(placement, viewer.userId));
+}

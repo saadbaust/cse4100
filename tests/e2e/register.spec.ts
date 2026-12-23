@@ -21,6 +21,7 @@ test.beforeAll(async ({ browser }) => {
     buffer: await sharp({ create: { width: 60, height: 40, channels: 3, background: "#0a7a3b" } }).jpeg().toBuffer(),
   };
   await passUploads(leader, 4107);
+  owner.on("dialog", (dialog) => dialog.accept());
   await signIn(owner, people.owner);
   await expect(owner).toHaveURL("/admin");
 });
@@ -49,6 +50,13 @@ async function fillIn(page: Page, own: string) {
 }
 const send = (page: Page) => page.getByRole("button", { name: "Send registration" }).click();
 
+/** Accessible, and nothing is wider than a small phone. */
+async function noProblems(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(violations).toEqual([]);
+}
+
 test("a stranger sees no student, and the sixth wrong code is blocked", async ({ browser }) => {
   const stranger = await newPage(browser);
   expect((await stranger.request.get("/api/students/search?q=9901")).status()).toBe(401);
@@ -73,9 +81,7 @@ test("the leader enters the code in another spelling and gets an accessible form
   await leader.getByRole("combobox", { name: "Other members" }).fill("9901");
   const found = leader.getByRole("listbox", { name: "Other members" }).getByRole("option");
   await expect(found).toHaveCount(10);
-  expect(await leader.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  const { violations } = await new AxeBuilder({ page: leader }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(violations).toEqual([]);
+  await noProblems(leader);
   await leader.keyboard.press("Escape");
   await expect(found).toHaveCount(0);
   await leader.getByRole("combobox", { name: "Other members" }).fill("");
@@ -139,13 +145,16 @@ test("the team is sent, and only the teachers can open the ID card", async () =>
   await expect(leader.getByText("10 Jan 2031 to 23 Jan 2031")).toBeVisible();
   await leader.goto("/register");
   await expect(leader.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
-  const { violations } = await new AxeBuilder({ page: leader }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(violations).toEqual([]);
+  await noProblems(leader);
 
   await owner.goto(teams);
-  await expect(owner.getByRole("cell", { name: "990103 Invented Member 3" })).toBeVisible();
-  expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  const card = (await owner.getByRole("link", { name: "Open the ID card of 990103" }).getAttribute("href"))!;
+  await noProblems(owner);
+  await owner.getByRole("link", { name: "990103 Invented Member 3" }).click();
+  const image = owner.getByRole("img", { name: /ID card sent by the leader/ });
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(60);
+  await noProblems(owner);
+  const card = (await image.getAttribute("src"))!;
   expect((await (await owner.request.get(card)).body()).equals(photo.buffer)).toBe(true);
   expect((await leader.request.get(card)).status()).toBe(404);
 });
@@ -161,7 +170,7 @@ test("a saved company can be picked, and too many teams pause registration", asy
     await expect(page.getByText("Saved Road 5")).toBeVisible();
     await expect(page.getByLabel("Company name")).toHaveCount(0);
     await send(page);
-    if (name === "second") await expect(page.getByText("Waiting for approval")).toBeVisible();
+    if (name === "second") await expect(page.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
     else await expect(page.getByText("registration is paused")).toBeVisible();
     if (name === "second") continue;
 
@@ -173,4 +182,91 @@ test("a saved company can be picked, and too many teams pause registration", asy
     await send(page);
     await expect(page.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
   }
+});
+
+const openTeam = async (own: string) => {
+  await owner.goto(teams);
+  await owner.getByRole("link", { name: new RegExp(`^${own}`) }).click();
+  await expect(owner.getByRole("heading", { name: "ID card of the leader" })).toBeVisible();
+};
+
+test("a rejected leader reads the reason, corrects the filled form and sends it again", async () => {
+  await openTeam("990103");
+  await owner.getByLabel("Reason").fill("The company address is wrong.");
+  await owner.getByRole("button", { name: "Reject this team" }).click();
+  await expect(owner.getByText("Rejected on")).toBeVisible();
+  await expect(owner.getByText("There is no photo.")).toBeVisible();
+
+  await leader.goto("/register");
+  await expect(leader.getByText("The company address is wrong.")).toBeVisible();
+  await expect(leader.getByText("990103 Invented Member 3")).toBeVisible();
+  await expect(leader.getByLabel("Company name")).toHaveValue("Invented Company");
+  await expect(leader.getByLabel("Start date")).toHaveValue("2031-01-10");
+  await leader.getByLabel("Company address").fill("Correct Road 7");
+  await leader.getByLabel("Photo of your own student ID card").setInputFiles(photo);
+  await noProblems(leader);
+  await send(leader);
+  await expect(leader.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
+});
+
+test("a team is approved only with the needed ticks, and the leader sees the group", async () => {
+  await openTeam("990103");
+  await expect(owner.getByText("Correct Road 7")).toBeVisible();
+  await expect(owner.getByText("No team has used this company before.")).toBeVisible();
+  await owner.getByRole("button", { name: "Approve this team" }).click();
+  await expect(owner.getByText("Tick that the ID card matches.")).toBeVisible();
+  await owner.getByLabel("The ID card matches").check();
+  await owner.getByLabel("The class group has no objection").check();
+  await owner.getByLabel("The company is verified").check();
+  await owner.getByRole("button", { name: "Approve this team" }).click();
+  await expect(owner.getByRole("heading", { level: 1, name: "Group 01" })).toBeVisible();
+  await expect(owner.getByText("is not ready yet")).toHaveCount(0);
+  await expect(owner.getByText("Verified on")).toBeVisible();
+  await noProblems(owner);
+
+  await leader.goto("/continue");
+  await expect(leader.getByRole("heading", { level: 1, name: "Group 01" })).toBeVisible();
+  await noProblems(leader);
+  const admin = await leader.goto(new URL(owner.url()).pathname);
+  expect(await admin!.text()).not.toContain("Correct Road 7");
+  await expect(leader.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("the leader asks for another member, and a teacher agrees", async () => {
+  await leader.goto("/team/requests");
+  await leader.getByText("Add or remove members").click();
+  await leader.getByRole("button", { name: "Send request" }).first().click();
+  await expect(leader.getByText("Choose who to add or remove.")).toBeVisible();
+  await choose(leader, "Add members", "990110");
+  await leader.getByRole("button", { name: "Send request" }).first().click();
+  await expect(leader.getByText("Waiting for an answer")).toBeVisible();
+  await leader.getByText("Go to another company").click();
+  await noProblems(leader);
+
+  await owner.goto(`${teams}?show=requests`);
+  await owner.getByRole("link", { name: /^990103/ }).click();
+  await expect(owner.getByText("990110 Invented Member 10")).toBeVisible();
+  await noProblems(owner);
+  await owner.getByRole("button", { name: "Approve the change" }).click();
+  await expect(owner.getByRole("heading", { name: "The leader asks for a change" })).toHaveCount(0);
+  await leader.goto("/team");
+  await expect(leader.getByText("990110 Invented Member 10")).toBeVisible();
+});
+
+test("several teams are rejected at once, and an approval can be undone", async () => {
+  await owner.goto(teams);
+  await owner.getByLabel("Choose the team of 990104").check();
+  await owner.getByLabel("Choose the team of 990105").check();
+  await owner.getByLabel("Reason").fill("Only a test.");
+  await owner.getByRole("button", { name: "Reject the ticked teams" }).click();
+  await expect(owner.getByRole("cell", { name: "Rejected", exact: true })).toHaveCount(2);
+
+  await openTeam("990103");
+  await owner.getByLabel("New note").fill("Called the company.");
+  await owner.getByRole("button", { name: "Add note" }).click();
+  await expect(owner.getByText("Called the company.")).toBeVisible();
+  await owner.getByRole("button", { name: "Undo the approval" }).click();
+  await expect(owner.getByRole("heading", { name: "Approve", exact: true })).toBeVisible();
+  await leader.goto("/team");
+  await expect(leader.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
 });

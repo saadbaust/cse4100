@@ -24,9 +24,9 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 8 | Photos and documents can arrive in either order. | A certificate may be ready before the photos. |
 | 9 | A group number is never given to a different team after an undo. If the same team is approved again, it gets its old number back. | Printed forms and folders may already carry the number. |
 | 10 | The limit of 30 registrations per hour is a setting, with 30 as the default. | Several sections may register at once. |
-| 11 | There is no maximum team size. | The spec gives none. |
+| 11 | There is no maximum team size. Replaced by 60. | The spec gives none. |
 | 12 | `docs/SPEC.md` may name the department. The code may not, except in the footer. | The spec must be saved in the repo. |
-| 13 | Only invented students are used on the live site until Phase 13. | Test data must not mix with real records. |
+| 13 | Only invented students are used on the live site until Phase 13. Replaced by 63. | Test data must not mix with real records. |
 
 ## Chosen during planning
 
@@ -69,12 +69,21 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 51 | A file whose content does not match its type is refused, also a JPG that is named PNG. | A wrong type often means a broken or renamed file. |
 | 52 | If Google takes the permission back, registration closes by itself until Drive is connected again. | Leaders could not send the ID card photo. |
 | 53 | Drive has its own page under App settings, with a connection test and an upload test. | Problems can be found without a student. |
-| 54 | Leaders can pick only companies of approved teams. They type the contact person themselves. | A company from a fake request must not appear in the list, and students should not see other people's contact details. |
+| 54 | Leaders can pick only companies that a teacher has verified. They type the contact person themselves. | A company from a fake request must not appear in the list, and students should not see other people's contact details. |
 | 55 | A registration keeps its own copy of the company details. There is no separate table for contact persons. | Old records stay as they were, and one table less has to agree with the others. |
 | 56 | When the hourly limit is reached, the next team is refused and registration pauses until a super admin resumes it. The form stays filled in. The alert appears on every page of that semester. | Fake requests stop at once, and real leaders can send the same form later. |
 | 57 | After the code is changed, every leader who has not registered has to enter the new one. | A code is mostly changed because strangers know it. |
 | 58 | The ID card must be a JPG or PNG picture. It is uploaded when the form is sent. Choosing another photo deletes the unused one. | Nothing private is stored before the leader decides to send it. |
-| 59 | A leader can't change a registration after sending it. A teacher can reject it for correction from Phase 6. | The teacher always checks exactly what was sent. |
+| 59 | A leader can't change a registration after sending it. A teacher can reject it for correction. | The teacher always checks exactly what was sent. |
 | 60 | A registration can name at most 20 other members. | It stops a fake request from naming a whole class. |
 | 61 | A student who is named in a team can't be removed from the student list. | The registration would lose a member. |
 | 62 | The company website is optional. | Small companies may not have one. |
+| 63 | The owner uploaded the real student list to the live site on 23 Dec 2026. From now on, the live database holds real data. | Owner's choice. Migrations and tests must never put it at risk, and real data still never enters the repository. |
+| 64 | Approval needs two ticks: the ID card matches, and the class has no objection. "Company verified" can be ticked then or later. | The spec needs a verified company only before the email. |
+| 65 | An approval is refused if the leader corrected the form after the admin opened the page. | The admin must approve what they have seen. |
+| 66 | An approval stays valid when Google Drive fails. The team page then shows a button that makes the folder. | A problem at Google must not lose a decision. |
+| 67 | A rejected leader can correct the form also after registration has closed or paused. | The decision may come after the closing date. |
+| 68 | Blocking a Google account rejects its waiting registration. Accounts of teachers can't be blocked. | A blocked person can't correct a form, and nobody should lock out a colleague. |
+| 69 | A leader can have one open request about members and one about the company. A newer one replaces the older one. | The admin always sees the latest wish. |
+| 70 | When a team changes its company, its Drive folder is renamed and the old company stays in the records. | The folder should show where the team really is. |
+| 71 | The reason of a rejection and private notes are not copied into the activity log. | They may contain personal details. |
