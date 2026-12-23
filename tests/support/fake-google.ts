@@ -5,9 +5,10 @@ import http from "node:http";
 import https from "node:https";
 import type { AddressInfo } from "node:net";
 import { answerDrive, driveToken } from "./fake-drive.ts";
+import { answerGmail, emailToken } from "./fake-gmail.ts";
 import { client } from "./invented.ts";
 
-const HOSTS = new Set(["accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com"]);
+const HOSTS = new Set(["accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com", "gmail.googleapis.com"]);
 const ISSUER = "https://accounts.google.com";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -27,12 +28,12 @@ function exchangeCode(form: URLSearchParams, authorization: string | undefined):
   const id = form.get("client_id") ?? basic[0];
   const secret = form.get("client_secret") ?? basic[1];
   const credentialsAreRight = id === client.clientId && secret === client.clientSecret;
-  if (form.get("grant_type") === "refresh_token") return (credentialsAreRight && driveToken(form)) || [401, { error: "invalid_client" }];
+  if (form.get("grant_type") === "refresh_token") return (credentialsAreRight && (emailToken(form) ?? driveToken(form))) || [401, { error: "invalid_client" }];
   // Like the real Google, this check comes before the Client ID is looked at.
   const returnAddress = new URL(form.get("redirect_uri") ?? "http://missing.invalid");
   if (returnAddress.hostname.endsWith(".invalid")) return [400, { error: "invalid_request" }];
   if (!credentialsAreRight) return [401, { error: "invalid_client" }];
-  if (returnAddress.pathname === "/api/google/callback") return driveToken(form) ?? [400, { error: "invalid_grant" }];
+  if (returnAddress.pathname === "/api/google/callback") return emailToken(form) ?? driveToken(form) ?? [400, { error: "invalid_grant" }];
   if (returnAddress.pathname !== "/api/auth/callback/google") return [400, { error: "redirect_uri_mismatch" }];
   try {
     const person = JSON.parse(Buffer.from(form.get("code") ?? "", "base64url").toString()) as object;
@@ -63,6 +64,7 @@ const server = http.createServer(async (request, response) => {
   for await (const part of request) parts.push(part as Buffer);
   const body = Buffer.concat(parts);
   if (/^\/(upload\/)?drive\//.test(request.url ?? "")) return answerDrive(request, response, body);
+  if (request.url?.startsWith("/gmail/")) return answerGmail(request, response, body);
   return reply(...exchangeCode(new URLSearchParams(body.toString()), request.headers.authorization));
 });
 await new Promise<void>((ready) => server.listen(Number(process.env.FAKE_GOOGLE_PORT ?? 0), "127.0.0.1", ready));

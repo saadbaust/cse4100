@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { line, phone } from "@/lib/contact";
 import { cleanName, FILE_TYPES, type FileType } from "@/lib/files";
+import { replyDueBefore } from "@/lib/progress";
 import { getDb, type Transaction } from "@/server/db";
 import {
   activityLog,
@@ -35,11 +36,19 @@ export const groupName = (number: number) => `Group ${String(number).padStart(2,
 
 // ---------- Reading. The page has checked that the viewer may see this semester. ----------
 
-export const TEAM_FILTERS = ["all", "pending", "approved", "rejected", "requests"] as const;
+export const TEAM_FILTERS = ["all", "pending", "approved", "rejected", "requests", "no-reply"] as const;
 export type TeamFilter = (typeof TEAM_FILTERS)[number];
 
 const activePlacement = and(eq(teamPlacements.teamId, teams.id), teamPlacements.isActive);
 const openRequest = sql<boolean>`EXISTS (SELECT 1 FROM ${changeRequests} WHERE ${changeRequests.teamId} = ${teams.id} AND ${changeRequests.status} = 'open')`;
+
+function filterRule(filter: TeamFilter) {
+  if (filter === "all") return undefined;
+  if (filter === "requests") return openRequest;
+  if (filter !== "no-reply") return eq(teams.status, filter);
+  const { lastEmailAt, confirmedAt, declinedAt } = teamPlacements;
+  return and(eq(teams.status, "approved"), lte(lastEmailAt, replyDueBefore()), isNull(confirmedAt), isNull(declinedAt));
+}
 
 export async function listTeams(semesterId: string, filter: TeamFilter = "all", search = "") {
   const text = search.trim().slice(0, 100);
@@ -56,6 +65,14 @@ export async function listTeams(semesterId: string, filter: TeamFilter = "all", 
       members: sql<number>`(SELECT count(*)::int FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${teams.id})`,
       companyName: teamPlacements.companyName,
       companyVerified: sql<boolean>`${teamPlacements.verifiedAt} IS NOT NULL`,
+      steps: {
+        emailedAt: teamPlacements.emailedAt,
+        lastEmailAt: teamPlacements.lastEmailAt,
+        confirmedAt: teamPlacements.confirmedAt,
+        declinedAt: teamPlacements.declinedAt,
+        documentsReadyAt: teamPlacements.documentsReadyAt,
+        collectedAt: teamPlacements.collectedAt,
+      },
       hasRequest: openRequest,
       hasConflict: sql<boolean>`${teams.status} = 'pending' AND EXISTS (
         SELECT 1 FROM ${teamMembers} mine
@@ -69,7 +86,7 @@ export async function listTeams(semesterId: string, filter: TeamFilter = "all", 
     .where(
       and(
         eq(teams.semesterId, semesterId),
-        filter === "requests" ? openRequest : filter === "all" ? undefined : eq(teams.status, filter),
+        filterRule(filter),
         text
           ? or(memberMatches, ilike(teamPlacements.companyName, like), group ? eq(teams.groupNumber, Number(group)) : undefined)
           : undefined,
@@ -278,11 +295,16 @@ export async function rejectTeams(semesterId: string, { ids, reason }: z.output<
 }
 
 /** Frees the students. The team keeps its group number and its folder. */
-export async function undoApproval(semesterId: string, id: string, { userId }: Actor) {
+export async function undoApproval(semesterId: string, id: string, knowsAboutEmail: boolean, { userId }: Actor) {
   await getDb().transaction(async (tx) => {
     await requireEditable(tx, semesterId, "update");
     const team = await lockTeam(tx, semesterId, id);
     if (team.status !== "approved") throw new UserError("This team is not approved.");
+    const [emailed] = await tx
+      .select({ id: teamPlacements.id })
+      .from(teamPlacements)
+      .where(and(eq(teamPlacements.teamId, id), teamPlacements.isActive, isNotNull(teamPlacements.emailedAt)));
+    if (emailed && !knowsAboutEmail) throw new UserError("The company was emailed in the meantime. Reload the page and read the warning.");
     await tx.delete(studentLocks).where(eq(studentLocks.teamId, id));
     await tx.update(teams).set({ status: "pending", decidedAt: null }).where(eq(teams.id, id));
     await logActivity(tx, "Undid an approval", userId, { semesterId, teamId: id, detail: groupName(team.groupNumber!) });

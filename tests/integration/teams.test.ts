@@ -159,15 +159,15 @@ describe("rejection and undo", () => {
   it("frees the students after an undo, and the team keeps its number", async () => {
     const [a, b] = [await register("a", 0, [5]), await register("b", 1, [5])];
     await approve(a);
-    await undoApproval(semester.id, a.id, admin);
+    await undoApproval(semester.id, a.id, false, admin);
     expect(await locks()).toBe(0);
     await approve(b);
     expect((await read(b.id)).groupNumber).toBe(2);
-    await undoApproval(semester.id, b.id, admin);
+    await undoApproval(semester.id, b.id, false, admin);
     await approve(a);
     expect(await read(a.id)).toMatchObject({ status: "approved", groupNumber: 1 });
-    await undoApproval(semester.id, a.id, admin);
-    await expect(undoApproval(semester.id, a.id, admin)).rejects.toThrow("not approved");
+    await undoApproval(semester.id, a.id, false, admin);
+    await expect(undoApproval(semester.id, a.id, false, admin)).rejects.toThrow("not approved");
   });
 
   it("blocks a Google account at once and rejects its waiting team, but never blocks a teacher", async () => {
@@ -274,7 +274,7 @@ describe("access", () => {
     await askForMembers({ add: [people[2]!.id], remove: [] }, team.viewer.userId);
     const [request] = await listRequests(team.id);
     await expect(approveRequest(wrong, team.id, request!.id, false, admin.userId)).rejects.toThrow("does not exist");
-    await expect(undoApproval(wrong, team.id, admin)).rejects.toThrow("does not exist");
+    await expect(undoApproval(wrong, team.id, false, admin)).rejects.toThrow("does not exist");
     await expect(fileTeam(wrong, team.id)).rejects.toThrow("does not exist");
   });
 
@@ -284,7 +284,7 @@ describe("access", () => {
     await archiveSemester(semester.id, admin.userId);
     await expect(approve(b)).rejects.toThrow("archived");
     await expect(reject([b.id])).rejects.toThrow("archived");
-    await expect(undoApproval(semester.id, a.id, admin)).rejects.toThrow("archived");
+    await expect(undoApproval(semester.id, a.id, false, admin)).rejects.toThrow("archived");
     await expect(askForMembers({ add: [people[2]!.id], remove: [] }, a.viewer.userId)).rejects.toThrow("after your team is approved");
   });
 

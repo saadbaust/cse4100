@@ -1,11 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { formatSize } from "@/lib/files";
 import type { FormState } from "@/lib/form-state";
-import { createConnectState } from "@/server/auth/connect-cookie";
+import { openGoogle } from "@/server/auth/connect";
 import { currentOrigin } from "@/server/auth/origin";
 import { requireSuperAdmin } from "@/server/auth/viewer";
 import { createEmptyFile, deleteFile, newDriveId } from "@/server/google/drive";
@@ -13,24 +12,18 @@ import { saveForm, withMessage } from "@/server/save-form";
 import { ensureSemesterFolders } from "@/server/services/drive-folders";
 import { UserError } from "@/server/services/errors";
 import { cancelUpload, deleteTestFile, finishUpload, startUpload, uploadSchema } from "@/server/services/files";
-import { connectAddress, getDriveAccess, readAbout } from "@/server/services/google-connections";
-import { CONNECT_CALLBACK, getGoogleCredentials, testGoogleValues } from "@/server/services/google-login";
+import { getAccess, readAbout } from "@/server/services/google-connections";
 import { listSemesters } from "@/server/services/semesters";
 
 export async function connect(): Promise<FormState> {
   await requireSuperAdmin();
-  const [origin, google] = await Promise.all([currentOrigin(), getGoogleCredentials()]);
-  if (google.state !== "ready") return { error: "Save the Google login values first." };
-  // Google would show its own error page. This explains the problem here instead.
-  const problem = await testGoogleValues(google, origin, CONNECT_CALLBACK);
-  if (problem) return { error: problem };
-  redirect(await connectAddress(origin, await createConnectState()));
+  return openGoogle("drive");
 }
 
 export async function testConnection(): Promise<FormState> {
   await requireSuperAdmin();
   const result = await withMessage(async (): Promise<FormState> => {
-    const { storageQuota } = await readAbout((await getDriveAccess()).token);
+    const { storageQuota } = await readAbout((await getAccess("drive")).token);
     const id = await newDriveId();
     await createEmptyFile(id, "Connection test (can be deleted)");
     await deleteFile(id);

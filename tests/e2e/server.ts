@@ -69,14 +69,35 @@ async function openRegistration(databaseUrl: string) {
   await db.end();
 }
 
-if (["ready", "manage", "register", "setup", "recover"].includes(situation!)) {
+/** Two approved teams that go to the same verified company. */
+async function approveTeams(databaseUrl: string) {
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  for (const n of [1, 2]) {
+    await db.query(
+      `WITH leader AS (INSERT INTO users (email, name) VALUES ($2, 'Invented Leader') RETURNING id),
+        me AS (SELECT id FROM students WHERE semester_id = $1 AND student_id = $3),
+        team AS (INSERT INTO teams (semester_id, leader_user_id, leader_student_id, phone, can_take_more, status, group_number, decided_at, filed_at, submitted_email)
+          SELECT $1, leader.id, me.id, '01000000000', false, 'approved', $4, now(), now(), $2 FROM leader, me RETURNING id),
+        members AS (INSERT INTO team_members (team_id, student_id) SELECT team.id, s.id FROM team, students s WHERE s.semester_id = $1 AND s.student_id IN ($3, $5) RETURNING student_id, team_id),
+        locks AS (INSERT INTO student_locks (semester_id, student_id, team_id) SELECT $1, student_id, team_id FROM members)
+       INSERT INTO team_placements (team_id, company_id, company_name, address, contact_name, contact_designation, contact_email, contact_phone, type_of_work, starts_on, ends_on, verified_at)
+       SELECT team.id, c.id, c.name, c.address, 'Invented Contact', 'HR', 'hr@example.test', '01000000000', 'Web', '2031-01-10', '2031-01-30', now() FROM team, companies c`,
+      [semesters.assigned.id, `leader${n}@example.test`, `99010${n}`, n, `99011${n}`],
+    );
+  }
+  await db.end();
+}
+
+if (["ready", "manage", "register", "emails", "setup", "recover"].includes(situation!)) {
   const database = await createTestDatabase();
   drop = database.drop;
   await runMigrations(database.url, "drizzle");
   env.DATABASE_URL = database.url;
-  if (["ready", "manage", "register"].includes(situation!)) await finishedSetup(database.url);
-  if (situation === "ready" || situation === "register") await addSemesters(database.url);
-  if (situation === "register") await openRegistration(database.url);
+  if (["ready", "manage", "register", "emails"].includes(situation!)) await finishedSetup(database.url);
+  if (["ready", "register", "emails"].includes(situation!)) await addSemesters(database.url);
+  if (situation === "register" || situation === "emails") await openRegistration(database.url);
+  if (situation === "emails") await approveTeams(database.url);
   // The values were saved while the database had another password.
   if (situation === "recover") await finishedSetup(database.url, database.url.replace(/:[^:@]+@/, ":old-password@"));
 } else if (situation === "broken" || situation === "preview") {

@@ -65,6 +65,18 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
         )}
       </Card>
 
+      <Card className="space-y-2">
+        <h2 className="text-lg font-semibold">Emails and printed forms</h2>
+        <div className="flex flex-wrap gap-x-6">
+          <Link href={`/admin/s/${semester.id}/settings/emails`} className={linkClass}>
+            Email texts
+          </Link>
+          <Link href={`/admin/s/${semester.id}/settings/forms`} className={linkClass}>
+            Printed forms
+          </Link>
+        </div>
+      </Card>
+
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">Other important dates</h2>
         <p className="text-muted">Shown on the home page with the dates above.</p>

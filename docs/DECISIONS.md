@@ -87,3 +87,15 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 69 | A leader can have one open request about members and one about the company. A newer one replaces the older one. | The admin always sees the latest wish. |
 | 70 | When a team changes its company, its Drive folder is renamed and the old company stays in the records. | The folder should show where the team really is. |
 | 71 | The reason of a rejection and private notes are not copied into the activity log. | They may contain personal details. |
+| 72 | The printed forms are the owner's own Word files. A super admin uploads them for each semester, with words such as `{{students}}` where the app writes. | Owner's choice on 23 Dec 2026. The layout stays exactly as the department wants it, and nothing about it is in the code. |
+| 73 | There are three downloads for each approved team: one letter for the team, mark sheets with one page for each student, and the rubrics page, which is the same for everyone. This replaces "one form per student" in the spec. | Owner's choice. The letter and the mark sheets go on the pad, the rubrics on normal paper. |
+| 74 | On the mark sheet, only the student's name is filled in. Other words are available if the owner wants more later. | Owner's choice. |
+| 75 | The app makes Word files, not PDF. | Word files print directly and can still be corrected. A PDF would need a large extra program that the free hosting can't run. |
+| 76 | The space for the letterhead is one number for each semester. It is used for the letter and the mark sheets. | Asked for in the spec as an adjustable top margin. |
+| 77 | Email uses its own Google connection. It may be another account than Drive. The app asks only for the right to send. | It can't read any email. |
+| 78 | When Google does not answer, an email is marked "Not clear" and is never repeated by itself. A teacher looks in the Sent folder and answers. | A company must not get the same email twice. |
+| 79 | The steps belong to the team's company. A new company starts again from "Approved". | The new company has to be asked too. |
+| 80 | Steps can't be skipped, and the last one can be taken back. "Mark as sent" is there for a company that was contacted in another way. | The status is always true. |
+| 81 | A reminder is offered 5 days after the last email, so also 5 days after a reminder. | The spec names the first one only. |
+| 82 | Leaders get an email when they are approved or rejected, and when the documents are ready. A failed email never stops the decision. The page shows it. | These are listed in section 10 of the spec, and their steps exist now. |
+| 83 | Only super admins change email texts and forms. Teachers use them. | Roles table in the spec. |

@@ -28,7 +28,7 @@ export async function passUploads(page: Page, fakeGooglePort: number) {
   });
 }
 
-/** Plays Google's permission page for Drive. */
+/** Plays Google's permission page for Drive, or for the email account. */
 export async function connectDrive(page: Page, fakeGooglePort: number, code = "drive-code") {
   await page.context().unroute("https://accounts.google.com/**");
   await page.context().route("https://accounts.google.com/**", async (route) => {
@@ -40,6 +40,6 @@ export async function connectDrive(page: Page, fakeGooglePort: number, code = "d
     await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
   });
   await passUploads(page, fakeGooglePort);
-  await page.goto("/admin/settings/drive");
+  await page.goto(code.startsWith("email-") ? "/admin/settings/email" : "/admin/settings/drive");
   await page.getByRole("button", { name: /^Connect/ }).click();
 }

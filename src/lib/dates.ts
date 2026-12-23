@@ -12,7 +12,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** 10 Jan 2027 */
 export function formatDate(date: Date) {
   const { day, month, year } = parts(date, { day: "numeric", month: "numeric", year: "numeric" });
-  return `${day} ${MONTHS[Number(month) - 1]} ${year}`;
+  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
 }
 
 /** 10 Jan 2027, 5:00 pm */

@@ -41,7 +41,8 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 | `important_dates` | Dates shown on the home page | |
 | `students` | Student ID, name, section | Unique by semester and student ID |
 | `course_access` | Which account entered the correct code | One row per account and semester |
-| `templates` | Email, form and rubric content | One per semester and type; copied to a new semester |
+| `email_templates` | Changed email texts | One per semester and kind; copied to a new semester |
+| `form_files` | Word files for the letter, the mark sheet and the rubrics | One per semester and kind; copied to a new semester |
 
 ### Teams and companies
 
@@ -51,8 +52,7 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 | `teams` | Group number, leader, phone, "can take more members", decision, submission email, time and IP, reason of a rejection | Group number is unique in a semester; one active registration per account and semester |
 | `team_members` | Students named in a registration | Pending teams may overlap |
 | `student_locks` | Students in **approved** teams | **Unique by semester and student.** This stops two approvals from taking the same student |
-| `team_placements` | Copy of the company details, contact person, type of work, dates, declined or active | Old companies stay as history; one active per team |
-| `team_steps` | Emailed, confirmed, documents ready, collected, photos, documents, rubric received, complete | One row per team and step |
+| `team_placements` | Copy of the company details, contact person, type of work, dates, and the steps with this company: emailed, confirmed, documents ready, collected, declined | Old companies stay as history; one active per team; the steps must be in order |
 | `team_notes` | Private admin notes | Never sent to the leader |
 | `change_requests` | Requested member or company changes | Applied only when approved |
 | `presentations` | Date, time and room | One per team |
@@ -62,7 +62,8 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 | Table | Holds | Important rules |
 |---|---|---|
 | `files` | Drive file ID, type, size, team, student, state (uploading, submitted, accepted, returned, replaced), comment, late or not | ID cards are visible only to that semester's admins |
-| `emails` | Recipient, subject, text, state, error | A unique key means a double click sends one email |
+| `emails` | Receivers, subject, text, state, problem | Every try is kept |
+| `email_claims` | What an email is for | Unique, so a double click sends one email |
 | `email_teams` | Teams covered by an email | Allows one combined email |
 | `notices` | Title, text, sample files | |
 
@@ -111,7 +112,9 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin/s/[semester]/companies` | Companies and their history, shared by all semesters |
 | `/admin/s/[semester]/presentations` | Schedule |
 | `/admin/s/[semester]/notices` | Notices |
-| `/admin/s/[semester]/settings` | Dates, course code, templates, files, ID card deletion |
+| `/admin/s/[semester]/settings` | Dates, course code, files, ID card deletion |
+| `/admin/s/[semester]/settings/emails` | Email texts |
+| `/admin/s/[semester]/settings/forms` | Printed forms and the space for the letterhead |
 | `/admin/settings` | App details, people, semesters, Google accounts (super admin) |
 | `/admin/activity` | Activity log |
 
@@ -119,8 +122,6 @@ These addresses contain no team ID. The server finds the team from the login.
 
 | Address | Page |
 |---|---|
-| `/print/[team]/forms` | One form per student |
-| `/print/[team]/rubric` | Company rubric |
 | `/print/s/[semester]/list` | Teams and companies |
 
 ### API
@@ -130,6 +131,7 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/api/auth/*` | Google login |
 | `/api/google/callback` | Connect Drive and email |
 | `/api/students/search` | Searchable dropdown |
+| `/api/forms/[semester]/[kind]` | Finished Word files to print |
 | `/api/files/[file]` | View a file after a permission check |
 | `/api/assets/[asset]` | Logo and banner |
 | `/api/jobs/daily` | Daily job, at most once a day |
@@ -163,7 +165,7 @@ tests/
 
 **Uploads.** The server checks permission and limits, then asks Google for a one-time upload address. The browser sends the file straight to Drive. The server then checks the real type, size and folder, and deletes anything invalid. The daily job removes unfinished uploads.
 
-**Sending once.** Each email is saved with a unique key before sending. A second click finds the same key and does nothing. If Gmail doesn't answer clearly, the email is marked "check Sent folder" instead of being sent again.
+**Sending once.** Before an email is sent, its purpose is saved as a unique claim, such as "first email to this company". A second click finds the claim and does nothing. If Gmail doesn't answer clearly, a teacher has to look in the Sent folder, and the app does not send it again.
 
 **Permissions.** Every server function starts by loading the person's current role from the database. Someone else's team, file or semester returns "not found", so the app doesn't reveal that it exists.
 

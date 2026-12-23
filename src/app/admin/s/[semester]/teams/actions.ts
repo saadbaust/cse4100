@@ -1,10 +1,16 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
+import { type Step, STEPS } from "@/lib/progress";
+import { companyEmailSchema } from "@/lib/templates";
+import { currentOrigin } from "@/server/auth/origin";
 import { requireSemester } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
 import { approveRequest, refuseRequest } from "@/server/services/change-requests";
+import { markAsSent, notifyLeaders, sendCompanyEmail, settleEmail } from "@/server/services/emails";
+import { setStep } from "@/server/services/steps";
 import {
   addNote,
   approvalSchema,
@@ -26,19 +32,58 @@ const idsAnd = <Schema extends z.ZodRawShape>(shape: Schema) => z.object({ teamI
 
 export async function approve(semesterId: string, teamId: string, _state: FormState, form: FormData): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
-  return saveForm(approvalSchema, Object.fromEntries(form), (values) => approveTeam(semester.id, id.parse(teamId), values, viewer));
+  const origin = await currentOrigin();
+  return saveForm(approvalSchema, Object.fromEntries(form), async (values) => {
+    await approveTeam(semester.id, id.parse(teamId), values, viewer);
+    after(() => notifyLeaders("approved", semester.id, [teamId], origin));
+  });
 }
 
 /** For one team or for several at once. */
 export async function reject(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
   const input = { ids: form.getAll("team"), reason: form.get("reason") };
-  return saveForm(rejectionSchema, input, (values) => rejectTeams(semester.id, values, viewer));
+  const origin = await currentOrigin();
+  return saveForm(rejectionSchema, input, async (values) => {
+    await rejectTeams(semester.id, values, viewer);
+    after(() => notifyLeaders("rejected", semester.id, values.ids, origin));
+  });
 }
 
-export async function undo(semesterId: string, teamId: string): Promise<FormState> {
+/** The page says whether it has warned that the company already got an email. */
+export async function undo(semesterId: string, teamId: string, warned: boolean): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
-  return saveForm(id, teamId, (team) => undoApproval(semester.id, team, viewer));
+  return saveForm(idsAnd({ warned: z.boolean() }), { teamId, warned }, (values) =>
+    undoApproval(semester.id, values.teamId, values.warned, viewer),
+  );
+}
+
+export async function markStep(semesterId: string, teamId: string, step: Step, done: boolean): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  const origin = await currentOrigin();
+  return saveForm(idsAnd({ step: z.enum(STEPS), done: z.boolean() }), { teamId, step, done }, async (values) => {
+    await setStep(semester.id, values.teamId, values.step, values.done, viewer.userId);
+    if (values.step === "documents-ready" && values.done) after(() => notifyLeaders("documents", semester.id, [values.teamId], origin));
+  });
+}
+
+const readEmail = (form: FormData) => ({ ...Object.fromEntries(form), teamIds: form.getAll("teamIds") });
+
+export async function sendEmail(semesterId: string, form: FormData): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(companyEmailSchema, readEmail(form), (email) => sendCompanyEmail(semester.id, email, viewer.userId));
+}
+
+export async function sentByHand(semesterId: string, form: FormData): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(companyEmailSchema, readEmail(form), (email) => markAsSent(semester.id, email, viewer.userId));
+}
+
+export async function settle(semesterId: string, emailId: string, wasSent: boolean): Promise<FormState> {
+  const { semester } = await requireSemester(semesterId);
+  return saveForm(z.object({ emailId: id, wasSent: z.boolean() }), { emailId, wasSent }, (values) =>
+    settleEmail(semester.id, values.emailId, values.wasSent),
+  );
 }
 
 export async function verify(semesterId: string, teamId: string): Promise<FormState> {
