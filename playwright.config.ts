@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const situations = { missing: 3100, ready: 3101, broken: 3102, preview: 3103 };
+const situations = { missing: 3100, ready: 3101, broken: 3102, preview: 3103, setup: 3104, recover: 3105 };
 
 export default defineConfig({
   testDir: "tests/e2e",

@@ -1,11 +1,47 @@
-import { Card, Label, Message } from "@/components/ui";
+import Link from "next/link";
+import { GoogleSignInButton } from "@/components/account-buttons";
+import { buttonClass, Card, Label, Message } from "@/components/ui";
+import { getViewer } from "@/server/auth/viewer";
 import { getAppIdentity } from "@/server/services/settings";
+import { getSetupState } from "@/server/services/setup";
 
 const steps = [
   { title: "Sign in and register", text: "The team leader signs in with Google and enters the team and company." },
   { title: "Wait for approval", text: "A course teacher checks the team and contacts the company." },
   { title: "Attend and upload", text: "The leader collects the forms, then uploads photos and documents." },
 ];
+
+async function SignInArea() {
+  const [setup, viewer] = await Promise.all([getSetupState(), getViewer()]);
+  if (viewer) {
+    return (
+      <Link href="/continue" className={`${buttonClass} w-full max-w-xs`}>
+        Continue
+      </Link>
+    );
+  }
+  if (!setup.hasSuperAdmin) {
+    return (
+      <Message tone="info">
+        This site is being set up. Sign-in is not available yet.{" "}
+        <Link href="/setup" className="font-medium underline underline-offset-2">
+          Open setup
+        </Link>
+      </Message>
+    );
+  }
+  if (setup.google !== "ready") {
+    return (
+      <Message tone="warning">
+        Sign-in needs a repair by the super admin.{" "}
+        <Link href="/recover" className="font-medium underline underline-offset-2">
+          Repair Google login
+        </Link>
+      </Message>
+    );
+  }
+  return <GoogleSignInButton />;
+}
 
 export default async function HomePage() {
   const { title } = await getAppIdentity();
@@ -17,7 +53,7 @@ export default async function HomePage() {
         <div className="space-y-4 p-5 text-center sm:p-6">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <Label tone="neutral">Registration is closed</Label>
-          <Message tone="info">This site is being set up. Sign-in is not available yet.</Message>
+          <SignInArea />
         </div>
       </Card>
 

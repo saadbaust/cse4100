@@ -20,7 +20,7 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 
 | Table | Holds | Important rules |
 |---|---|---|
-| `app_settings` | App title, department name, logo, banner, session secret, setup progress, setup lock, recovery code hash | One row only |
+| `app_settings` | App title, department name, logo, banner, session secret, setup lock, recovery code hash | One row only |
 | `google_credentials` | Client ID and encrypted Client Secret | One row only |
 | `google_connections` | Drive and company email accounts, encrypted refresh token, last error | One row per purpose |
 | `assets` | Logo and banner images | Resized before saving |
@@ -83,6 +83,8 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 |---|---|
 | `/` | Home and login |
 | `/setup` | Setup wizard, closed after setup |
+| `/continue` | Sends each person to their own part after sign-in |
+| `/sign-in-problem` | Explains why sign-in failed |
 | `/recover` | Recovery page, works only when the Google values can't be read |
 
 Without a database, every address shows the "connect Neon" page.
@@ -154,7 +156,7 @@ src/
     google/          Drive and Gmail
     services/        rules for semesters, students, teams, files, email, jobs
 tests/
-  unit/  integration/  e2e/  fakes/
+  unit/  integration/  e2e/  support/
 ```
 
 ## 5. How the risky parts work
@@ -167,4 +169,4 @@ tests/
 
 **Permissions.** Every server function starts by loading the person's current role from the database. Someone else's team, file or semester returns "not found", so the app doesn't reveal that it exists.
 
-**First sign-in during setup.** The first person to sign in becomes super admin, so the owner should finish steps 1 to 3 in one sitting, right after deploying.
+**First sign-in during setup.** The browser that saves the Google values gets a private cookie, and only a sign-in from that browser can become super admin. On another device, entering the same Client Secret continues the setup. Until the Google values are saved, anyone can start the wizard, so the owner should do step 2 soon after deploying.

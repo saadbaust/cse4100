@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { EmptyState, PageHeading } from "@/components/ui";
+import { requireStaff } from "@/server/auth/viewer";
 
 export const metadata: Metadata = { title: "Presentations" };
 
-export default function PresentationsPage() {
+export default async function PresentationsPage() {
+  await requireStaff();
   return (
     <>
       <PageHeading title="Presentations">Set the date, time and room for each team.</PageHeading>

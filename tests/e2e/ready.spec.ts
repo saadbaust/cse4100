@@ -1,16 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { people } from "../support/invented";
+import { signIn } from "./sign-in";
 
 const semester = "/admin/s/sample";
-const pages = [
-  "/", "/setup", "/register", "/team", "/team/uploads", "/team/requests",
+const publicPages = ["/", "/sign-in-problem", "/no-such-page"];
+const leaderPages = ["/register", "/team", "/team/uploads", "/team/requests"];
+const adminPages = [
   "/admin", "/admin/settings", "/admin/activity",
   `${semester}/teams`, `${semester}/students`, `${semester}/companies`,
   `${semester}/presentations`, `${semester}/notices`, `${semester}/settings`,
-  "/no-such-page",
 ];
 
-for (const path of pages) {
+for (const path of [...publicPages, ...leaderPages, ...adminPages]) {
   test(`${path} is accessible, fits a phone and breaks no security rule`, async ({ page }) => {
     const problems: string[] = [];
     page.on("console", (message) => {
@@ -19,6 +21,10 @@ for (const path of pages) {
     page.on("pageerror", (error) => problems.push(error.message));
 
     await page.setViewportSize({ width: 360, height: 740 });
+    if (!publicPages.includes(path)) {
+      await signIn(page, people.owner);
+      await expect(page).toHaveURL("/admin");
+    }
     await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -40,12 +46,9 @@ test("the home page shows the title and never a course code", async ({ page }) =
   await expect(page.locator("body")).not.toContainText(/cse[\s-]*\d/i);
 });
 
-test("setup reports a working database", async ({ page }) => {
-  await page.goto("/setup");
-  await expect(page.getByText("The database is connected and its tables are ready.")).toBeVisible();
-});
-
 test("the admin menu works by keyboard and marks the current page", async ({ page }) => {
+  await signIn(page, people.owner);
+  await expect(page).toHaveURL("/admin");
   await page.goto(`${semester}/teams`);
   const students = page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Students" });
   await students.focus();
@@ -67,4 +70,63 @@ test("security headers are set and the nonce changes on every request", async ({
 test("the database help page is closed once a database is connected", async ({ page }) => {
   await page.goto("/not-connected");
   await expect(page).toHaveURL("/");
+});
+
+test("without signing in, private pages lead to the home page", async ({ page }) => {
+  for (const path of [...leaderPages, ...adminPages]) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL("/");
+  }
+});
+
+test("a student can't open admin pages, and signing out ends access", async ({ page }) => {
+  await signIn(page, people.student);
+  await expect(page).toHaveURL("/register");
+  for (const path of adminPages) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+  }
+  await page.goto("/register");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await page.goto("/register");
+  await expect(page).toHaveURL("/");
+});
+
+test("a teacher signs in but can't open the super admin settings", async ({ page }) => {
+  await signIn(page, people.teacher);
+  await expect(page.getByRole("heading", { level: 1, name: "Semesters" })).toBeVisible();
+  await page.goto("/admin/settings");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("an account without a confirmed email is refused", async ({ page }) => {
+  await signIn(page, people.unverified);
+  await expect(page.getByText("Google has not confirmed the email address")).toBeVisible();
+});
+
+test("setup and recovery are closed after setup", async ({ page }) => {
+  await signIn(page, people.owner);
+  await expect(page).toHaveURL("/admin");
+  for (const path of ["/setup", "/recover"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+  }
+});
+
+test("Google is the only way in, and an invented cookie is useless", async ({ page, request, context, baseURL }) => {
+  expect(Object.keys(await (await request.get("/api/auth/providers")).json())).toEqual(["google"]);
+  const fake = Buffer.from(JSON.stringify({ userId: crypto.randomUUID() })).toString("base64url");
+  await context.addCookies([{ name: "next-auth.session-token", value: `${fake}.${fake}.${fake}`, url: baseURL! }]);
+  await page.goto("/admin");
+  await expect(page).toHaveURL("/");
+});
+
+test("the login cookie can't be read by scripts, and sign-in returns only to this site", async ({ page, context }) => {
+  await signIn(page, people.student);
+  await expect(page).toHaveURL("/register");
+  const cookie = (await context.cookies()).find(({ name }) => name.includes("session-token"));
+  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+  await page.goto("/api/auth/signin?callbackUrl=https://evil.example");
+  expect(new URL(page.url()).host).not.toContain("evil");
 });

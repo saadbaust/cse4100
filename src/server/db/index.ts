@@ -27,3 +27,6 @@ const store = globalThis as typeof globalThis & { database?: ReturnType<typeof c
 export function getDb() {
   return (store.database ??= connect());
 }
+
+export type Database = ReturnType<typeof connect>;
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];

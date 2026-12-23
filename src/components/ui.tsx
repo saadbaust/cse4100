@@ -17,6 +17,7 @@ const tones = {
   info: "bg-info-light text-info",
   warning: "bg-warning-light text-warning",
   success: "bg-green-light text-green-dark",
+  error: "border border-error bg-white text-error",
   neutral: "bg-page text-muted",
 };
 type Tone = keyof typeof tones;
@@ -42,3 +43,6 @@ export function EmptyState({ title, children }: { title: string; children: React
 
 export const buttonClass =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-green px-5 font-medium text-white hover:bg-green-dark";
+
+export const quietButtonClass =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-muted bg-white px-4 font-medium hover:bg-page";
