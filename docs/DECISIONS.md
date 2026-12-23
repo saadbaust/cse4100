@@ -11,6 +11,8 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 3 | The owner does the Google Cloud Console steps, guided in Phase 2. | Only the owner can. |
 | 4 | When setup finishes, a lock is saved in the database and `/setup` stops opening. | An app can't delete its own code on Vercel. |
 | 5 | The owner tests on the live site after each phase. | The live site can't be opened from the build environment. |
+| 14 | The home page shows only the title **"Industrial Training"**. It never shows the course code. The title is typed in Settings, not written in the code. | Owner's choice. |
+| 24 | Leaders enter the course code in any common style. Capital letters, spaces and hyphens are ignored, so `CSE 4100`, `cse-4100` and `cse4100` all match. The code itself is stored in Settings and can be changed at any time. | Owner's choice. It is easy to guess, so approval, the ID card photo and the limits remain the real protection. |
 
 ## Told to the owner, no objection so far
 
@@ -29,7 +31,6 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 
 | # | Decision | Why |
 |---|---|---|
-| 14 | **Two separate course fields:** a public course name (such as "CSE 4100") and a secret course code for registration. *Waiting for the owner to confirm.* | The home page shows "CSE 4100" to everyone, so it can't also protect registration. |
 | 15 | Preview deployments never connect to the database. They show a short notice. | They can receive the production database address, and login works only on the production site. |
 | 16 | Migrations run during the production build, in one transaction holding a database lock. | Two runs can't collide, and a failed migration stops the deployment instead of breaking the live site. |
 | 17 | The encryption key comes from the user name and password inside `DATABASE_URL`, not the whole address. | A harmless change, such as an added option, should not lock out the Google values. |

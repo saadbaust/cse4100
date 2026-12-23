@@ -37,7 +37,7 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 
 | Table | Holds | Important rules |
 |---|---|---|
-| `semesters` | Name, public course name, secret course code, dates, manual switch, deadlines, limits, Drive folder, next group number | Archived means read-only |
+| `semesters` | Name, course code (never on public pages), dates, manual switch, deadlines, limits, Drive folder, next group number | Archived means read-only |
 | `important_dates` | Dates shown on the home page | |
 | `students` | Student ID, name, section | Unique by semester and student ID |
 | `course_access` | Which account entered the correct code | One row per account and semester |

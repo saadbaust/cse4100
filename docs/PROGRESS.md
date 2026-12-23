@@ -19,7 +19,6 @@
 
 ## Waiting for the owner
 
-- Confirm decision 14: a public course name and a separate secret course code.
 - Phase 3: logo, banner and student list format.
 - Phase 7: student form, rubric and company email text.
 
