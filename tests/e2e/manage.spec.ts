@@ -64,9 +64,33 @@ test("the student list is uploaded with errors, repeats and unusual columns", as
 
   await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByText("60 new students will be added.")).toBeVisible();
-  await owner.getByRole("button", { name: "Save 60 students" }).click();
+  await owner.getByRole("button", { name: "Add 60" }).click();
   await owner.getByRole("link", { name: "See the student list" }).click();
   await expect(owner.getByText("60 students in this semester.")).toBeVisible();
+});
+
+test("the same list again shows what is new and what will be updated, before anything is saved", async () => {
+  await owner.goto(`${base}/students/upload`);
+  const buffer = Buffer.from(makeXlsx([["ID", "Name", "Section"], [990001, "Invented Student 1", "A"], [990002, "Better Name", "B"], [990061, "Late Student", "A"]]));
+  await owner.getByLabel("Student list").setInputFiles({ name: "again.xlsx", mimeType: "application/octet-stream", buffer });
+  await owner.getByRole("button", { name: "Read the file" }).click();
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await expect(owner.getByText("1 student is already saved and will not be touched.")).toBeVisible();
+  const row = owner.getByRole("region", { name: "Students that will be updated" }).getByRole("row").last();
+  await expect(row).toContainText("Invented Student 2 (A)");
+  await expect(row).toContainText("Better Name (B)");
+  await owner.getByText("Show the new students").click();
+  await expect(owner.getByText("990061 Late Student")).toBeVisible();
+  await owner.getByRole("button", { name: "Add 1 and update 1" }).click();
+  await expect(owner.getByText("2 students saved.")).toBeVisible();
+  await owner.goto(`${base}/students?q=990002`);
+  await expect(owner.getByRole("cell", { name: "Better Name" })).toBeVisible();
+
+  await owner.goto(`${base}/students/upload`);
+  await owner.getByLabel("Student list").setInputFiles({ name: "again.xlsx", mimeType: "application/octet-stream", buffer });
+  await owner.getByRole("button", { name: "Read the file" }).click();
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await expect(owner.getByText("Everything in this file is already saved.")).toBeVisible();
 });
 
 const cardOf = (page: Page, title: string) => page.locator("section").filter({ has: page.getByRole("heading", { name: title }) });
@@ -121,7 +145,7 @@ test("the teacher edits students and chooses to show a phone number", async () =
   await expect(teacher.getByRole("cell", { name: "Corrected Name" })).toBeVisible();
   await teacher.getByRole("link", { name: "Edit 990999" }).click();
   await teacher.getByRole("button", { name: "Remove this student" }).click();
-  await expect(teacher.getByText("60 students in this semester.")).toBeVisible();
+  await expect(teacher.getByText("61 students in this semester.")).toBeVisible();
 
   await teacher.goto("/admin/contact");
   await teacher.getByLabel("Designation (optional)").fill("Lecturer");

@@ -14,11 +14,9 @@ type Props = {
   chosen: Student[];
   onPick: (student: Student) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
-  /** Only for teachers. Leaders always search in their own semester. */
-  semesterId?: string;
 };
 
-export function StudentSearch({ label, hint, required, chosen, onPick, inputRef, semesterId }: Props) {
+export function StudentSearch({ label, hint, required, chosen, onPick, inputRef }: Props) {
   const id = useId();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(0);
@@ -39,7 +37,7 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef,
   async function search(query: string, turn: number) {
     let answer: { students?: Result[]; error?: string };
     try {
-      answer = await (await fetch(`/api/students/search?q=${encodeURIComponent(query)}${semesterId ? `&semester=${semesterId}` : ""}`)).json();
+      answer = await (await fetch(`/api/students/search?q=${encodeURIComponent(query)}`)).json();
     } catch {
       answer = { error: "The search did not work. Check your internet connection." };
     }
@@ -170,7 +168,6 @@ export function StudentList({
   value,
   taken,
   onChange,
-  semesterId,
 }: {
   label: string;
   hint: string;
@@ -179,7 +176,6 @@ export function StudentList({
   /** Students who can't be chosen, because they are already named somewhere else. */
   taken: Student[];
   onChange: (students: Student[]) => void;
-  semesterId?: string;
 }) {
   const search = useRef<HTMLInputElement>(null);
   return (
@@ -190,7 +186,6 @@ export function StudentList({
         chosen={[...taken, ...value]}
         onPick={(student) => onChange([...value, student])}
         inputRef={search}
-        semesterId={semesterId}
       />
       {value.length > 0 && (
         <ul aria-label={listLabel} className="space-y-2">

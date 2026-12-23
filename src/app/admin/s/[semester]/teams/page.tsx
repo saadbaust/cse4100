@@ -4,12 +4,12 @@ import { ActionForm, Field, SelectField } from "@/components/form";
 import { FormDownloads } from "@/components/form-downloads";
 import { groupColour, Sheet, sheetLink } from "@/components/sheet";
 import { TeamStatus } from "@/components/team-status";
-import { Card, EmptyState, Label, Numbers, PageHeading, quietButtonClass } from "@/components/ui";
+import { Card, EmptyState, Label, Message, Numbers, PageHeading, quietButtonClass } from "@/components/ui";
 import { formatDate, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
 import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
-import { countAssigned, groupName, listTeams, TEAM_FILTERS, type TeamFilter } from "@/server/services/teams";
+import { countAssigned, groupName, listTeams, NO_COMPANY, TEAM_FILTERS, type TeamFilter } from "@/server/services/teams";
 import { reject } from "./actions";
 
 export const metadata: Metadata = { title: "Teams" };
@@ -23,8 +23,9 @@ const filterNames: Record<TeamFilter, string> = {
   "no-reply": "No reply from the company",
 };
 
-function missing({ status, companyVerified, steps }: Awaited<ReturnType<typeof listTeams>>[number]) {
+function missing({ status, companyName, companyVerified, steps }: Awaited<ReturnType<typeof listTeams>>[number]) {
   if (status !== "approved") return "–";
+  if (!companyName) return "Company";
   return [!companyVerified && "Company check", !steps.emailedAt && "Company email"].filter(Boolean).join(", ") || "–";
 }
 
@@ -33,9 +34,12 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
   const query = await searchParams;
   const search = typeof query.q === "string" ? query.q.trim() : "";
   const filter = TEAM_FILTERS.find((name) => name === query.show) ?? "all";
-  const [teams, count, forms, signers] = await Promise.all([
-    listTeams(semester.id, filter, search), countAssigned(semester.id), listFormFiles(semester.id), getSigners(semester)]);
+  const [teams, approved, count, forms, signers] = await Promise.all([
+    listTeams(semester.id, filter, search),
+    listTeams(semester.id, "approved"),
+    countAssigned(semester.id), listFormFiles(semester.id), getSigners(semester)]);
   const canEdit = !semester.archivedAt;
+  const withoutCompany = approved.filter((team) => !team.companyName).map((team) => groupName(team.groupNumber!));
   const canReject = canEdit && teams.some((team) => team.status === "pending");
 
   return (
@@ -115,9 +119,9 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                 </td>
                 <td className="text-right">{team.members}</td>
                 <td className="whitespace-nowrap">{team.phone}</td>
-                <td className="min-w-40">{team.companyName}</td>
+                <td className="min-w-40">{team.companyName || NO_COMPANY}</td>
                 <td className="whitespace-nowrap">
-                  {formatDay(team.startsOn)} to {formatDay(team.endsOn)}
+                  {team.startsOn && `${formatDay(team.startsOn)} to ${formatDay(team.endsOn)}`}
                 </td>
                 <td>
                   <span className="flex flex-wrap gap-1">
@@ -142,10 +146,13 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
         </Sheet>
       )}
 
-      {teams.some(({ status }) => status === "approved") && (
+      {approved.length > 0 && (
         <Card className="space-y-4">
           <h2 className="text-base font-semibold">Print for all approved groups</h2>
           <p className="text-muted">One file with all pages, ordered by group. A PDF can take half a minute.</p>
+          {withoutCompany.length > 0 && (
+            <Message tone="warning">Not in the letters, because the company is missing: {withoutCompany.join(", ")}.</Message>
+          )}
           <FormDownloads semesterId={semester.id} team="all" kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} canUpload={viewer.isAdmin} />
         </Card>
       )}

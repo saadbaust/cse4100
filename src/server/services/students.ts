@@ -111,7 +111,7 @@ export async function removeStudent(semesterId: string, id: string, userId: stri
   });
 }
 
-export type ListComparison = { added: number; unchanged: number; changed: { studentId: string; before: string; after: string }[] };
+export type ListComparison = { added: { studentId: string; name: string }[]; unchanged: number; changed: { studentId: string; before: string; after: string }[] };
 
 const describeStudent = (row: { name: string; section: string | null }) =>
   row.section ? `${row.name} (${row.section})` : row.name;
@@ -123,11 +123,11 @@ export async function compareStudents(semesterId: string, list: Student[]): Prom
     .from(students)
     .where(and(eq(students.semesterId, semesterId), inArray(students.studentId, list.map((row) => row.studentId))));
   const byId = new Map(saved.map((row) => [row.studentId, row]));
-  const result: ListComparison = { added: 0, unchanged: 0, changed: [] };
+  const result: ListComparison = { added: [], unchanged: 0, changed: [] };
   for (const row of list) {
     const before = byId.get(row.studentId);
     const after = { name: row.name, section: row.section ?? before?.section ?? null };
-    if (!before) result.added++;
+    if (!before) result.added.push({ studentId: row.studentId, name: describeStudent(after) });
     else if (before.name === after.name && before.section === after.section) result.unchanged++;
     else result.changed.push({ studentId: row.studentId, before: describeStudent(before), after: describeStudent(after) });
   }
@@ -148,6 +148,8 @@ export async function saveStudentList(semesterId: string, list: Student[], userI
           section: sql`coalesce(excluded.section, ${students.section})`,
           updatedAt: new Date(),
         },
+        // Students who stay the same are not touched.
+        setWhere: sql`${students.name} <> excluded.name OR ${students.section} IS DISTINCT FROM coalesce(excluded.section, ${students.section})`,
       });
     await logActivity(tx, "Uploaded the student list", userId, { semesterId, detail: `${list.length} students` });
   });

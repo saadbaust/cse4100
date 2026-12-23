@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { FileField, FormError, SelectField } from "@/components/form";
+import { Sheet } from "@/components/sheet";
 import { buttonClass, Card, linkClass, Message, TableBox } from "@/components/ui";
 import { type Columns, guessColumns, type RawTable, type RowProblem, sortRows } from "@/lib/student-list";
 import type { ListComparison } from "@/server/services/students";
@@ -106,18 +107,17 @@ export function StudentUpload({ semesterId }: { semesterId: string }) {
 
       {comparison && list && (
         <Card className="space-y-4">
-          <h2 className="text-base font-semibold">3. Save</h2>
+          <h2 className="text-base font-semibold">3. Look at the changes, then save</h2>
           <ul className="list-disc space-y-1 pl-5">
-            <li>{plural(comparison.added, "new student")} will be added.</li>
-            <li>{plural(comparison.changed.length, "saved student")} will be changed.</li>
+            <li>{plural(comparison.added.length, "new student")} will be added.</li>
+            <li>{plural(comparison.changed.length, "saved student")} will be updated.</li>
             <li>
-              {plural(comparison.unchanged, "student")} {comparison.unchanged === 1 ? "is" : "are"} already saved and
-              {comparison.unchanged === 1 ? " stays" : " stay"} the same.
+              {plural(comparison.unchanged, "student")} {comparison.unchanged === 1 ? "is" : "are"} already saved and will not be touched.
             </li>
           </ul>
-          <p className="text-muted">Students who are not in the file are never removed.</p>
+          <p className="text-muted">Nothing is saved yet. Students who are not in the file are never removed, and groups stay as they are.</p>
           {comparison.changed.length > 0 && (
-            <TableBox label="Students that will change">
+            <Sheet label="Students that will be updated">
               <thead>
                 <tr>
                   <th scope="col">Student ID</th>
@@ -129,13 +129,28 @@ export function StudentUpload({ semesterId }: { semesterId: string }) {
                 {comparison.changed.map((row) => (
                   <tr key={row.studentId}>
                     <td>{row.studentId}</td>
-                    <td>{row.before}</td>
-                    <td>{row.after}</td>
+                    <td className="bg-error-light">{row.before}</td>
+                    <td className="bg-green-light font-medium">{row.after}</td>
                   </tr>
                 ))}
               </tbody>
-            </TableBox>
+            </Sheet>
           )}
+          {comparison.added.length > 0 && (
+            <details>
+              <summary className={`${linkClass} cursor-pointer`}>Show the new students</summary>
+              <ul className="mt-2 max-h-80 overflow-y-auto">
+                {comparison.added.map((row) => (
+                  <li key={row.studentId}>
+                    <span className="font-medium">{row.studentId}</span> {row.name}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {comparison.added.length + comparison.changed.length === 0 ? (
+            <Message tone="success">Everything in this file is already saved.</Message>
+          ) : (
           <button
             type="button"
             disabled={busy}
@@ -144,17 +159,24 @@ export function StudentUpload({ semesterId }: { semesterId: string }) {
               run(async () => {
                 const result = await saveList(semesterId, list);
                 if (result.error) return result.error;
-                setSavedCount(list.length);
+                setSavedCount(comparison.added.length + comparison.changed.length);
               })
             }
           >
-            {busy ? "Saving…" : `Save ${plural(list.length, "student")}`}
+            {busy ? "Saving…" : saveText(comparison)}
           </button>
+          )}
         </Card>
       )}
       <FormError message={error} />
     </div>
   );
+}
+
+/** Such as "Add 3 and update 2". */
+function saveText({ added, changed }: ListComparison) {
+  const parts = [added.length > 0 && `add ${added.length}`, changed.length > 0 && `update ${changed.length}`].filter(Boolean).join(" and ");
+  return parts.charAt(0).toUpperCase() + parts.slice(1);
 }
 
 function ColumnChoice({ table, columns, onChange }: { table: RawTable; columns: Columns; onChange: (columns: Columns) => void }) {

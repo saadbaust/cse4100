@@ -59,11 +59,11 @@ export async function saveList(semesterId: string, list: unknown): Promise<FormS
   return saveForm(studentListSchema, list, (students) => saveStudentList(semester.id, students, viewer.userId));
 }
 
-/** An empty choice means "no group". */
+/** An empty choice means "no group", and "new" makes a group. */
 export async function move(semesterId: string, studentId: string, _state: FormState, form: FormData): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
   const input = { studentId, teamId: form.get("team") || null };
-  return saveForm(z.object({ studentId: z.uuid(), teamId: z.uuid().nullable() }), input, (values) =>
+  return saveForm(z.object({ studentId: z.uuid(), teamId: z.union([z.uuid(), z.literal("new")]).nullable() }), input, (values) =>
     moveStudent(semester.id, values.studentId, values.teamId, viewer),
   );
 }

@@ -7,7 +7,7 @@ import { requireAdmin } from "@/server/auth/viewer";
 import { listSemesters } from "@/server/services/semesters";
 import { listPeople, type Role } from "@/server/services/staff";
 import { add } from "./actions";
-import { EmailField, NameField, RoleField, roleNames, SemesterChoice } from "./person-fields";
+import { DesignationField, EmailField, NameField, RoleField, roleNames, SemesterChoice } from "./person-fields";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -38,6 +38,7 @@ export default async function PeoplePage() {
         <ActionForm action={add} submit="Give access" clearAfterSaving inline>
           <EmailField />
           <NameField />
+          <DesignationField />
           <RoleField roles={roles} />
         </ActionForm>
         <p className="text-xs text-muted">
@@ -49,19 +50,21 @@ export default async function PeoplePage() {
         <h2 className="text-base font-semibold">Add a course teacher</h2>
         <ActionForm action={add} submit="Add teacher" clearAfterSaving>
           <input type="hidden" name="role" value="teacher" />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <NameField />
+            <DesignationField />
             <EmailField />
           </div>
           <SemesterChoice semesters={semesters.filter(({ archivedAt }) => !archivedAt)} />
         </ActionForm>
-        <p className="text-xs text-muted">A course teacher sees only the assigned semesters, and can create new ones.</p>
+        <p className="text-xs text-muted">A course teacher sees only the assigned semesters. Everyone in this list can be chosen to sign the letter.</p>
       </Card>
 
       <TableBox label="All people">
         <thead>
           <tr>
             <th scope="col">Name</th>
+            <th scope="col">Designation</th>
             <th scope="col">Google email</th>
             <th scope="col">Role</th>
             <th scope="col">Course teacher of</th>
@@ -75,6 +78,7 @@ export default async function PeoplePage() {
           {people.map((person) => (
             <tr key={person.userId}>
               <td className="min-w-36 font-medium">{person.name}</td>
+              <td>{person.designation ?? "–"}</td>
               <td className="whitespace-nowrap">{person.email}</td>
               <td>
                 <Label tone={tones[person.role]}>{roleNames[person.role]}</Label>

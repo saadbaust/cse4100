@@ -78,6 +78,13 @@
       "when": 1798044996906,
       "tag": "0010_keep_log",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798048586568,
+      "tag": "0011_new_groups",
+      "breakpoints": true
     }
   ]
 }

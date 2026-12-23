@@ -10,7 +10,9 @@ export type PlacementValues = {
   companyName: string;
   website: string | null;
   address: string;
-} & Omit<PlacementInput, "company">;
+  startsOn: string | null;
+  endsOn: string | null;
+} & Omit<PlacementInput, "company" | "startsOn" | "endsOn">;
 
 /** Reads the fields below from a form. */
 export function readPlacement(form: FormData): PlacementInput {

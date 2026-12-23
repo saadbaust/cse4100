@@ -33,6 +33,8 @@ import { pattern } from "./students";
 export type Team = typeof teams.$inferSelect;
 type Actor = { userId: string };
 
+export const NO_COMPANY = "No company yet";
+
 export const groupName = (number: number) => `Group ${String(number).padStart(2, "0")}`;
 
 // ---------- Reading. The page has checked that the viewer may see this semester. ----------
@@ -141,7 +143,7 @@ export async function findTeam(semesterId: string, id: string) {
     })
     .from(teams)
     .innerJoin(teamPlacements, activePlacement)
-    .innerJoin(users, eq(users.id, teams.leaderUserId))
+    .leftJoin(users, eq(users.id, teams.leaderUserId))
     .leftJoin(files, and(eq(files.teamId, teams.id), eq(files.kind, "id-card")))
     .where(and(eq(teams.id, id), eq(teams.semesterId, semesterId)));
   if (!row) return null;
@@ -235,13 +237,7 @@ export async function approveTeam(semesterId: string, id: string, values: z.outp
       await tx.insert(studentLocks).values(members.map(({ studentId }) => ({ semesterId, studentId, teamId: id })));
 
       let groupNumber = team.groupNumber;
-      if (groupNumber === null) {
-        const [last] = await tx
-          .select({ number: sql<number>`coalesce(max(${teams.groupNumber}), 0)` })
-          .from(teams)
-          .where(eq(teams.semesterId, semesterId));
-        groupNumber = last!.number + 1;
-      }
+      if (groupNumber === null) groupNumber = await nextGroupNumber(tx, semesterId);
       await tx.update(teams).set({ status: "approved", groupNumber, decidedAt: new Date(), filedAt: null }).where(eq(teams.id, id));
       await logActivity(tx, "Approved a team", userId, { semesterId, teamId: id, detail: groupName(groupNumber) });
       if (values.companyVerified) await markVerified(tx, semesterId, id, userId);
@@ -260,6 +256,7 @@ export async function markVerified(tx: Transaction, semesterId: string, teamId: 
     .from(teamPlacements)
     .where(and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive));
   if (!placement || placement.verifiedAt) return;
+  if (!placement.companyName) throw new UserError("Enter the company of this group first.");
   const { companyName: name, website, address } = placement;
   let companyId = placement.companyId;
   if (!companyId) {
@@ -334,6 +331,7 @@ export async function setBlocked(semesterId: string, id: string, blocked: boolea
   const photos = await getDb().transaction(async (tx) => {
     await requireEditable(tx, semesterId, "update");
     const team = await lockTeam(tx, semesterId, id);
+    if (!team.leaderUserId) throw new UserError("This group has no Google account yet.");
     const [admin] = await tx.select({ id: staff.userId }).from(staff).where(eq(staff.userId, team.leaderUserId));
     if (admin) throw new UserError("This account belongs to a teacher, so it can't be blocked.");
     const [changed] = await tx
@@ -428,40 +426,62 @@ export async function listGroups(semesterId: string) {
   return rows.map(({ id, groupNumber }) => ({ id, groupNumber: groupNumber! }));
 }
 
-/** Moves a student to another approved group, or out of the group. Both happen, or nothing. */
-export async function moveStudent(semesterId: string, studentId: string, teamId: string | null, { userId }: Actor) {
-  await getDb().transaction(async (tx) => {
-    await requireEditable(tx, semesterId, "update");
-    const [student] = await tx.select().from(students).where(and(eq(students.id, studentId), eq(students.semesterId, semesterId)));
-    if (!student) throw new UserError("This student is not in the list any more. Reload the page.");
-    const [now] = await tx.select().from(studentLocks).where(eq(studentLocks.studentId, studentId));
-    if ((now?.teamId ?? null) === teamId) return;
-    if (now) {
-      const from = await lockTeam(tx, semesterId, now.teamId);
-      if (from.leaderStudentId === studentId) throw new UserError(`This student leads ${groupName(from.groupNumber!)}. Choose another leader there first.`);
-      await changeMembers(tx, from, { add: [], remove: [studentId] });
-      await logActivity(tx, "Changed a team", userId, { semesterId, teamId: from.id, detail: `${student.studentId} left ${groupName(from.groupNumber!)}` });
-    }
-    if (teamId) {
-      const to = await lockTeam(tx, semesterId, teamId);
-      if (to.status !== "approved") throw new UserError("This group is not approved any more. Reload the page.");
-      await changeMembers(tx, to, { add: [studentId], remove: [] });
-      await logActivity(tx, "Changed a team", userId, { semesterId, teamId, detail: `${student.studentId} joined ${groupName(to.groupNumber!)}` });
-    }
-  });
+async function nextGroupNumber(tx: Transaction, semesterId: string) {
+  const [last] = await tx
+    .select({ number: sql<number>`coalesce(max(${teams.groupNumber}), 0)` })
+    .from(teams)
+    .where(eq(teams.semesterId, semesterId));
+  return last!.number + 1;
 }
 
-export async function editMembers(semesterId: string, id: string, change: MemberChange, { userId }: Actor) {
-  await getDb()
+/**
+ * Moves a student to another approved group, to a new one, or out of the group. Everything happens, or nothing.
+ * The first student of a new group leads it. The company and the Google account are entered later.
+ */
+export async function moveStudent(semesterId: string, studentId: string, target: string | "new" | null, { userId }: Actor) {
+  const created = await getDb()
     .transaction(async (tx) => {
       await requireEditable(tx, semesterId, "update");
-      await changeMembers(tx, await lockTeam(tx, semesterId, id), change);
-      await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: "Members" });
+      const [student] = await tx.select().from(students).where(and(eq(students.id, studentId), eq(students.semesterId, semesterId)));
+      if (!student) throw new UserError("This student is not in the list any more. Reload the page.");
+      const [now] = await tx.select().from(studentLocks).where(eq(studentLocks.studentId, studentId));
+      if ((now?.teamId ?? null) === target) return null;
+      if (now) {
+        const from = await lockTeam(tx, semesterId, now.teamId);
+        if (from.leaderStudentId === studentId) throw new UserError(`This student leads ${groupName(from.groupNumber!)}. Choose another leader there first.`);
+        await changeMembers(tx, from, { add: [], remove: [studentId] });
+        await logActivity(tx, "Changed a team", userId, { semesterId, teamId: from.id, detail: `${student.studentId} left ${groupName(from.groupNumber!)}` });
+      }
+      if (target === "new") {
+        const [admin] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId));
+        const groupNumber = await nextGroupNumber(tx, semesterId);
+        const [team] = await tx
+          .insert(teams)
+          .values({
+            semesterId, leaderStudentId: studentId, phone: "", canTakeMore: true, status: "approved", groupNumber,
+            decidedAt: new Date(), submittedEmail: admin!.email,
+          })
+          .returning({ id: teams.id });
+        const empty = { companyName: "", address: "", contactName: "", contactDesignation: "", contactEmail: "", contactPhone: "", typeOfWork: "" };
+        await tx.insert(teamPlacements).values({ teamId: team!.id, ...empty });
+        await tx.insert(teamMembers).values({ teamId: team!.id, studentId });
+        await tx.insert(studentLocks).values({ semesterId, studentId, teamId: team!.id });
+        await logActivity(tx, "Created a group", userId, { semesterId, teamId: team!.id, detail: `${groupName(groupNumber)}, ${student.studentId}` });
+        return team!.id;
+      }
+      if (target) {
+        const to = await lockTeam(tx, semesterId, target);
+        if (to.status !== "approved") throw new UserError("This group is not approved any more. Reload the page.");
+        await changeMembers(tx, to, { add: [studentId], remove: [] });
+        await logActivity(tx, "Changed a team", userId, { semesterId, teamId: target, detail: `${student.studentId} joined ${groupName(to.groupNumber!)}` });
+      }
+      return null;
     })
     .catch((error: unknown) => {
-      if (isDuplicate(error)) throw new UserError("One of these students is already in a team. Reload the page.");
+      if (isDuplicate(error)) throw new UserError("Someone changed this student at the same moment. Reload the page.");
       throw error;
     });
+  if (created) await tryToFile(created);
 }
 
 /** Corrections keep the finished steps. Another company starts from the beginning, because it has to be asked too. */
@@ -472,10 +492,12 @@ export async function editPlacement(semesterId: string, id: string, values: Plac
     const active = and(eq(teamPlacements.teamId, id), teamPlacements.isActive);
     const [before] = await tx.select().from(teamPlacements).where(active);
     const details = await readPlacement(tx, values);
+    const isFirst = before!.companyName === "";
     const same = before!.companyName.toLowerCase() === details.companyName.toLowerCase();
-    if (same || team.status !== "approved") {
+    if (same || isFirst || team.status !== "approved") {
       const checked = same ? {} : { verifiedAt: null };
       await tx.update(teamPlacements).set({ ...details, companyId: details.companyId ?? (same ? before!.companyId : null), ...checked }).where(active);
+      if (isFirst) await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, id));
     } else await replacePlacement(tx, id, details);
     await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: "Company" });
     return !same && team.status === "approved";
@@ -542,7 +564,7 @@ export async function fileTeam(semesterId: string, id: string) {
   if (!row) throw new UserError(GONE);
 
   const key = `team:${id}`;
-  const name = `${groupName(row.groupNumber!)} - ${row.companyName}`;
+  const name = `${groupName(row.groupNumber!)} - ${row.companyName || NO_COMPANY}`;
   const { root } = await ensureSemesterFolders(row.semester);
   const folder = await ensureFolder(key, name, root);
   const [idCardFolder] = await Promise.all([

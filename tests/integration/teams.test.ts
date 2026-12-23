@@ -10,7 +10,7 @@ import { deleteSemester, setLocked } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
 import { listWithTeams } from "@/server/services/students";
 import {
-  addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editMembers, editPlacement, moveStudent, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
+  addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editPlacement, listGroups, moveStudent, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
 } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
@@ -318,16 +318,31 @@ it("finds teams by ID, name, company and group", async () => {
 });
 
 describe("changes by a teacher", () => {
-  it("adds and removes members at once, and never takes a student from another group", async () => {
-    const [a, b] = [await register("a", 0, [1]), await register("b", 2)];
+  it("makes a new group from the student list, which gets its company and account later", async () => {
+    const a = await register("a", 0, [1]);
     await approve(a);
-    await approve(b);
-    await editMembers(semester.id, a.id, { add: [people[3]!.id], remove: [people[1]!.id] }, admin);
-    expect((await listMembers(a.id)).map(({ studentId }) => studentId)).toEqual(["990001", "990004"]);
-    expect(await locks()).toBe(3);
-    await expect(editMembers(semester.id, a.id, { add: [people[2]!.id], remove: [] }, admin)).rejects.toThrow("Already in an approved team");
-    await expect(editMembers(semester.id, a.id, { add: [], remove: [people[0]!.id] }, admin)).rejects.toThrow("leader can't be removed");
-    await expect(editMembers(crypto.randomUUID(), a.id, { add: [people[5]!.id], remove: [] }, admin)).rejects.toThrow("does not exist");
+    await Promise.all([moveStudent(semester.id, people[1]!.id, "new", admin), moveStudent(semester.id, people[4]!.id, "new", admin)]);
+    const groups = await listGroups(semester.id);
+    expect(groups.map(({ groupNumber }) => groupNumber)).toEqual([1, 2, 3]);
+    expect(await listMembers(a.id)).toHaveLength(1);
+    const rows = await listWithTeams(semester.id, { show: "in-team" });
+    const mine = rows.find(({ studentId }) => studentId === "990002")!.team!;
+    expect(mine).toMatchObject({ status: "approved", isLeader: true, companyName: "" });
+    expect(await findTeam(semester.id, mine.id)).toMatchObject({ login: null, team: { filedAt: expect.any(Date) } });
+    await moveStudent(semester.id, people[5]!.id, mine.id, admin);
+
+    await expect(setStep(semester.id, mine.id, "emailed", true, admin.userId)).rejects.toThrow("Enter the company");
+    await expect(verifyCompany(semester.id, mine.id, admin)).rejects.toThrow("Enter the company");
+    await expect(setBlocked(semester.id, mine.id, true, admin)).rejects.toThrow("no Google account");
+    await editPlacement(semester.id, mine.id, newPlacement("Late Company"), admin);
+    expect(await getDb().select().from(teamPlacements).where(eq(teamPlacements.teamId, mine.id))).toMatchObject([{ companyName: "Late Company" }]);
+    const number = (await read(mine.id)).groupNumber;
+    expect([...drive.items.values()].some(({ name }) => name === `Group 0${number} - Late Company`)).toBe(true);
+    await setStep(semester.id, mine.id, "emailed", true, admin.userId);
+
+    await changeLeader(semester.id, mine.id, { leaderId: people[1]!.id, phone: "01000000000", email: "late@example.test" }, admin);
+    const signedIn = await recordSignIn({ googleId: "g-late", email: "late@example.test", name: "Late" }, undefined);
+    expect(signedIn.ok && (await findOwnTeam(signedIn.userId))?.team.id).toBe(mine.id);
   });
 
   it("keeps the steps after a correction, and starts again with another company", async () => {

@@ -6,14 +6,14 @@ import { ActionForm, Checkbox, Field, SelectField, TextArea } from "@/components
 import { FormDownloads } from "@/components/form-downloads";
 import { RequestDetails } from "@/components/request-details";
 import { TeamStatus } from "@/components/team-status";
-import { Card, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
+import { buttonClass, Card, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
 import { usesFreeEmail } from "@/lib/contact";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf, type Step, stepOptions } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
 import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
-import { findTeam, groupName } from "@/server/services/teams";
+import { findTeam, groupName, NO_COMPANY } from "@/server/services/teams";
 import { acceptRequest, approve, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
 
 export const metadata: Metadata = { title: "Team" };
@@ -45,7 +45,7 @@ function Conflicts({ conflicts, semesterId, own }: { conflicts: Team["conflicts"
             rows={[
               ["Leader", `${own.leader.studentId} ${own.leader.name}`],
               ["Phone", phoneLink(own.team.phone)],
-              ["Company", own.placement.companyName],
+              ["Company", own.placement.companyName || NO_COMPANY],
               ["Sent", formatDateTime(own.team.submittedAt)],
             ]}
           />
@@ -60,7 +60,7 @@ function Conflicts({ conflicts, semesterId, own }: { conflicts: Team["conflicts"
                 ["Same students", side.students.join(", ")],
                 ["Leader", side.leader],
                 ["Phone", phoneLink(side.phone)],
-                ["Company", side.companyName],
+                ["Company", side.companyName || NO_COMPANY],
                 ["Sent", formatDateTime(side.submittedAt)],
               ]}
             />
@@ -190,6 +190,8 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
   const others = members.filter(({ id }) => id !== leader.id);
 
   const isApproved = team.status === "approved";
+  const hasCompany = placement.companyName !== "";
+  const editPage = `/admin/s/${semester.id}/teams/${team.id}/edit`;
   // What a teacher does stands beside the details. On a phone it comes first for an approved team, and last while a decision is needed.
   const side = (
     <div className="space-y-5 lg:col-start-2 lg:row-start-1">
@@ -198,7 +200,20 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
 
       {team.status === "approved" && (
         <>
-          <CompanySteps team={found} canEdit={canEdit} {...ids} />
+          {hasCompany ? (
+            <CompanySteps team={found} canEdit={canEdit} {...ids} />
+          ) : (
+            <Card className="space-y-4">
+              <h2 className="text-base font-semibold">What is missing</h2>
+              <p>This group has no company yet. The steps and the letter start when you enter it.</p>
+              {canEdit && (
+                <Link href={editPage} className={buttonClass}>
+                  Enter the company
+                </Link>
+              )}
+              {!login && <p className="text-muted">To let the leader sign in, enter the Google account under “Change the leader or the login email”.</p>}
+            </Card>
+          )}
           <Card className="space-y-4">
             <h2 className="text-base font-semibold">Forms to print</h2>
             <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>
@@ -223,7 +238,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
                   options={members.map(({ id, studentId, name }) => ({ value: id, label: `${studentId} ${name}` }))}
                 />
                 <Field label="Leader's phone number" name="phone" type="tel" defaultValue={team.phone} required maxLength={25} />
-                <Field label="Leader's Google account email" name="email" type="email" defaultValue={login.email} required maxLength={254} />
+                <Field label="Leader's Google account email" name="email" type="email" defaultValue={login?.email ?? ""} required maxLength={254} />
               </ActionForm>
             </div>
           </details>
@@ -251,16 +266,16 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
 
       {canEdit && team.status !== "approved" && (
         <Card className="space-y-4">
-          <h2 className="text-base font-semibold">{login.blockedAt ? "Unblock the Google account" : "Fake request?"}</h2>
+          <h2 className="text-base font-semibold">{login?.blockedAt ? "Unblock the Google account" : "Fake request?"}</h2>
           <p className="text-muted">
-            {login.blockedAt
+            {login?.blockedAt
               ? "The person can sign in again."
               : "Blocking stops this Google account from signing in. A waiting registration is rejected."}
           </p>
           <ActionForm
-            action={block.bind(null, semester.id, team.id, !login.blockedAt)}
-            submit={login.blockedAt ? "Unblock this account" : "Block this account"}
-            confirm={login.blockedAt ? undefined : `Block ${login.email}?`}
+            action={block.bind(null, semester.id, team.id, !login?.blockedAt)}
+            submit={login?.blockedAt ? "Unblock this account" : "Block this account"}
+            confirm={login?.blockedAt ? undefined : `Block ${login?.email}?`}
             look="quiet"
           />
         </Card>
@@ -280,14 +295,14 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           <span className="flex flex-wrap items-center gap-3">
             <TeamStatus status={progressOf(team.status, placement)} />
             {canEdit && (
-              <Link href={`/admin/s/${semester.id}/teams/${team.id}/edit`} className={quietButtonClass}>
+              <Link href={editPage} className={quietButtonClass}>
                 Edit or delete
               </Link>
             )}
           </span>
         }
       >
-        {placement.companyName}
+        {placement.companyName || NO_COMPANY}
       </PageHeading>
 
       {team.status === "rejected" && (
@@ -296,7 +311,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           <span className="break-words">{team.rejectionReason}</span>
         </Message>
       )}
-      {login.blockedAt && <Message tone="warning">The leader&apos;s Google account is blocked. It can&apos;t sign in.</Message>}
+      {login?.blockedAt && <Message tone="warning">The leader&apos;s Google account is blocked. It can&apos;t sign in.</Message>}
       {team.status === "approved" && !team.filedAt && canEdit && (
         <Card className="space-y-3">
           <Message tone="warning">The team is approved, but its folder in Google Drive is not ready yet. Nothing was lost.</Message>
@@ -316,19 +331,19 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
                 <img src={`/api/files/${idCard}`} alt="ID card sent by the leader. Opens in full size." className="max-h-96 w-full rounded-lg border border-line bg-page object-contain" />
               </a>
             ) : (
-              <p className="text-muted">There is no photo. It was deleted when the team was rejected.</p>
+              <p className="text-muted">There is no photo.</p>
             )}
           </div>
           <div className="space-y-4">
-            <h2 className="text-base font-semibold">Chosen by the leader</h2>
+            <h2 className="text-base font-semibold">Team leader</h2>
             <div className="rounded-lg bg-green-light p-4 text-base break-words">
               <p className="font-semibold">{leader.studentId}</p>
               <p>{leader.name}</p>
             </div>
             <Details
               rows={[
-                ["Phone", phoneLink(team.phone)],
-                ["Google account", <span key="email" className="break-all">{login.email}</span>],
+                ["Phone", team.phone ? phoneLink(team.phone) : "Not entered yet"],
+                ["Google account", <span key="email" className="break-all">{login?.email ?? "Not entered yet"}</span>],
                 ["Can take more members", team.canTakeMore ? "Yes" : "No"],
               ]}
             />
@@ -355,6 +370,8 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
 
       <Card className="space-y-4">
         <h2 className="text-base font-semibold">Company</h2>
+        {hasCompany ? (
+          <>
         {!placement.verifiedAt && usesFreeEmail(placement.contactEmail) && (
           <Message tone="warning">This company uses a free email address. Check that it is real.</Message>
         )}
@@ -386,6 +403,10 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
         />
         {canEdit && team.status === "approved" && !placement.verifiedAt && (
           <ActionForm action={verify.bind(null, semester.id, team.id)} submit="The company is verified" look="quiet" />
+        )}
+          </>
+        ) : (
+          <p className="text-muted">{NO_COMPANY}.</p>
         )}
       </Card>
 

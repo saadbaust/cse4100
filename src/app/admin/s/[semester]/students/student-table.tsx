@@ -2,7 +2,7 @@ import Link from "next/link";
 import { groupColour, Sheet, sheetLink } from "@/components/sheet";
 import { Label } from "@/components/ui";
 import type { listWithTeams } from "@/server/services/students";
-import { groupName } from "@/server/services/teams";
+import { groupName, NO_COMPANY } from "@/server/services/teams";
 import { move } from "./actions";
 import { GroupSelect } from "./group-select";
 
@@ -61,7 +61,7 @@ export function StudentTable({ students, groups, semesterId, canEdit }: Props) {
               <td className="min-w-40">
                 {team && (
                   <Link href={`${base}/teams/${team.id}`} className={sheetLink}>
-                    {team.companyName}
+                    {team.companyName || NO_COMPANY}
                   </Link>
                 )}
               </td>

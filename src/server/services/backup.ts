@@ -30,7 +30,7 @@ async function readSemester(semester: Semester): Promise<Sheet[]> {
       .from(teams)
       .innerJoin(teamPlacements, eq(teamPlacements.teamId, teams.id))
       .innerJoin(leader, eq(leader.id, teams.leaderStudentId))
-      .innerJoin(users, eq(users.id, teams.leaderUserId))
+      .leftJoin(users, eq(users.id, teams.leaderUserId))
       .where(inSemester)
       .orderBy(asc(teams.groupNumber), asc(teams.submittedAt), desc(teamPlacements.isActive), asc(teamPlacements.createdAt)),
     db

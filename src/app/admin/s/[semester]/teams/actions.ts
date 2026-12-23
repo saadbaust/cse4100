@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { type Step, STEPS } from "@/lib/progress";
-import { memberChangeSchema, placementSchema } from "@/lib/registration";
+import { placementSchema } from "@/lib/registration";
 import { requireSemester } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
 import { approveRequest, refuseRequest } from "@/server/services/change-requests";
@@ -16,7 +16,6 @@ import {
   changeGroupNumber,
   changeLeader,
   deleteTeam,
-  editMembers,
   editPlacement,
   fileTeam,
   groupNumberSchema,
@@ -111,11 +110,6 @@ export async function declineRequest(
   return saveForm(idsAnd({ requestId: id, reason: reasonSchema }), { teamId, requestId, reason: form.get("reason") }, (values) =>
     refuseRequest(semester.id, values.teamId, values.requestId, values.reason, viewer.userId),
   );
-}
-
-export async function saveMembers(semesterId: string, teamId: string, input: unknown): Promise<FormState> {
-  const { viewer, semester } = await requireSemester(semesterId);
-  return saveForm(memberChangeSchema, input, (change) => editMembers(semester.id, id.parse(teamId), change, viewer));
 }
 
 export async function saveCompany(semesterId: string, teamId: string, input: unknown): Promise<FormState> {

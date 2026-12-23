@@ -44,11 +44,15 @@ export async function saveFormFile(semesterId: string, kind: FormKind, file: { n
   });
 }
 
-/** For the letters of one semester. */
-export async function saveLetterTeacher(semesterId: string, { name, title }: Signer, userId: string) {
+/** For the letters of one semester. Null means: the first course teacher assigned to it. */
+export async function saveLetterTeacher(semesterId: string, personId: string | null, userId: string) {
   await getDb().transaction(async (tx) => {
     await requireEditable(tx, semesterId);
-    await tx.update(semesters).set({ letterTeacher: name, letterTeacherTitle: title }).where(eq(semesters.id, semesterId));
+    if (personId) {
+      const [person] = await tx.select({ id: staff.userId }).from(staff).where(eq(staff.userId, personId));
+      if (!person) throw new UserError("This person is not in the list any more. Reload the page.");
+    }
+    await tx.update(semesters).set({ letterTeacherId: personId, letterTeacher: null, letterTeacherTitle: null }).where(eq(semesters.id, semesterId));
     await logActivity(tx, "Changed a printed form", userId, { semesterId, detail: "Course teacher on the letter" });
   });
 }
@@ -67,21 +71,21 @@ export async function getHead(): Promise<Signer> {
   return head ?? { name: null, title: null };
 }
 
-/** Who signs the letter. Without a typed name, it is the course teacher assigned to the semester. */
+/** Who signs the letter: the chosen teacher, or the first one assigned to the semester. */
 export async function getSigners(semester: Semester): Promise<{ teacher: Signer; head: Signer }> {
-  const [[assigned], head] = await Promise.all([
-    getDb()
-      .select({ name: sql<string>`coalesce(${staff.displayName}, ${users.name})`, title: staff.designation })
-      .from(semesterTeachers)
-      .innerJoin(staff, eq(staff.userId, semesterTeachers.userId))
-      .innerJoin(users, eq(users.id, staff.userId))
+  const person = { name: sql<string>`coalesce(${staff.displayName}, ${users.name})`, title: staff.designation };
+  const people = () => getDb().select(person).from(staff).innerJoin(users, eq(users.id, staff.userId));
+  const [[chosen], [assigned], head] = await Promise.all([
+    semester.letterTeacherId ? people().where(eq(staff.userId, semester.letterTeacherId)) : [],
+    people()
+      .innerJoin(semesterTeachers, eq(semesterTeachers.userId, staff.userId))
       .where(eq(semesterTeachers.semesterId, semester.id))
       .orderBy(asc(staff.createdAt))
       .limit(1),
     getHead(),
   ]);
   const { letterTeacher: name, letterTeacherTitle: title } = semester;
-  return { teacher: name ? { name, title } : (assigned ?? { name: null, title: null }), head };
+  return { teacher: chosen ?? (name ? { name, title } : assigned) ?? { name: null, title: null }, head };
 }
 
 /** What still has to be entered before a letter can be printed. */
@@ -113,7 +117,7 @@ export async function fillForms(semester: Semester, kind: "letter" | "marks", te
   if (teamId !== "all" && !z.uuid().safeParse(teamId).success) return null;
   const isApproved = and(eq(teams.semesterId, semester.id), eq(teams.status, "approved"), teamId === "all" ? undefined : eq(teams.id, teamId));
   const db = getDb();
-  const [rows, file, members, signers] = await Promise.all([
+  const [found, file, members, signers] = await Promise.all([
     db
       .select({ id: teams.id, groupNumber: teams.groupNumber, placement: teamPlacements })
       .from(teams)
@@ -130,7 +134,10 @@ export async function fillForms(semester: Semester, kind: "letter" | "marks", te
       .orderBy(asc(students.studentId)),
     getSigners(semester),
   ]);
-  if (rows.length === 0 || !file) return null;
+  if (found.length === 0 || !file) return null;
+  // A letter needs somebody to write to. The page says which groups are left out.
+  const rows = kind === "letter" ? found.filter(({ placement }) => placement.companyName) : found;
+  if (rows.length === 0) throw new UserError("Enter the company of this group first. It is needed for the letter.");
   const usesSigners = kind === "letter" && wordsInWordFile(file.data).some((word) => /^(teacher|head)(_title)?$/.test(word));
   const missing = usesSigners ? missingSigners(signers) : [];
   // A letter with an empty signature must not be printed by accident.

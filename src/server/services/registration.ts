@@ -105,12 +105,6 @@ export async function getRegistration(userId: string) {
   return { step: "closed" as const, label: (access ?? active[0])?.state.label ?? "Registration is closed" };
 }
 
-/** For the admins, who may see the whole list of the semester. */
-export async function searchSemester(semesterId: string, typed: string) {
-  const text = typed.trim().slice(0, 100);
-  return [...text].length < 3 ? [] : findStudents(semesterId, text);
-}
-
 /** Shows only ID and name, and only to accounts that know the course code. */
 export async function searchStudents(typed: string, userId: string) {
   const text = typed.trim().slice(0, 100);

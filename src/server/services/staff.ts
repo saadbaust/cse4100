@@ -17,8 +17,11 @@ export const roleOf = (person: { isSuperAdmin: boolean; isAdmin: boolean }): Rol
 
 const name = z.string().trim().min(2, "Enter the name.").max(120, "The name is too long.");
 
+const designation = z.string().trim().max(120, "The designation is too long.");
+
 export const personSchema = z.object({
   name,
+  designation: designation.default(""),
   role: z.enum(ROLES, "Choose a role."),
   semesterIds: z.array(z.uuid()).max(200),
 });
@@ -28,7 +31,7 @@ export const newPersonSchema = personSchema.extend({
 export const contactSchema = z
   .object({
     name,
-    designation: z.string().trim().max(120, "The designation is too long."),
+    designation,
     phone: z
       .string()
       .trim()
@@ -106,7 +109,7 @@ export async function addPerson(values: z.output<typeof newPersonSchema>, actorI
     if (user!.blockedAt) throw new UserError("This Google account is blocked. Unblock it first.");
     const added = await tx
       .insert(staff)
-      .values({ userId: user!.id, ...rights(values.role), displayName: values.name })
+      .values({ userId: user!.id, ...rights(values.role), displayName: values.name, designation: values.designation || null })
       .onConflictDoNothing()
       .returning();
     if (added.length === 0) throw new UserError("This person is already in the list.");
@@ -122,7 +125,7 @@ export async function updatePerson(userId: string, values: z.output<typeof perso
     if (values.role !== "super-admin") await requireAnotherSuperAdmin(tx, userId);
     const changed = await tx
       .update(staff)
-      .set({ ...rights(values.role), displayName: values.name })
+      .set({ ...rights(values.role), displayName: values.name, designation: values.designation || null })
       .where(eq(staff.userId, userId))
       .returning();
     if (changed.length === 0) throw new UserError("This person was already removed.");

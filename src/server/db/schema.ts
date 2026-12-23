@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   customType,
@@ -119,7 +120,9 @@ export const semesters = pgTable(
     /** Registrations before this moment do not count towards the hourly limit. */
     registrationResumedAt: time("registration_resumed_at"),
     documentsDueAt: time("documents_due_at"),
-    /** Who signs the letter. Empty means: the assigned course teacher. */
+    /** Who signs the letter. Empty means: the first course teacher assigned to the semester. */
+    letterTeacherId: uuid("letter_teacher_id").references((): AnyPgColumn => staff.userId, { onDelete: "set null" }),
+    /** Typed before people could be chosen from the list. Used only until someone is chosen. */
     letterTeacher: text("letter_teacher"),
     letterTeacherTitle: text("letter_teacher_title"),
     archivedAt: time("archived_at"),
@@ -219,10 +222,8 @@ export const teams = pgTable(
     semesterId: uuid("semester_id")
       .notNull()
       .references(() => semesters.id),
-    /** The Google account that manages the team. */
-    leaderUserId: uuid("leader_user_id")
-      .notNull()
-      .references(() => users.id),
+    /** The Google account that manages the team. Empty for a group made by a teacher, until an account is entered. */
+    leaderUserId: uuid("leader_user_id").references(() => users.id),
     leaderStudentId: uuid("leader_student_id")
       .notNull()
       .references(() => students.id),
@@ -299,8 +300,9 @@ export const teamPlacements = pgTable(
     contactEmail: text("contact_email").notNull(),
     contactPhone: text("contact_phone").notNull(),
     typeOfWork: text("type_of_work").notNull(),
-    startsOn: date("starts_on").notNull(),
-    endsOn: date("ends_on").notNull(),
+    /** Empty, like the company name, while a group made by a teacher has no company yet. */
+    startsOn: date("starts_on"),
+    endsOn: date("ends_on"),
     /** A company that declined stays as history. */
     isActive: boolean("is_active").notNull().default(true),
     /** A teacher has checked that the company is real. */

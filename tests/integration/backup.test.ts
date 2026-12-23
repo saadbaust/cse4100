@@ -7,7 +7,7 @@ import type { Viewer } from "@/server/services/accounts";
 import { backUpSemester, listLastBackups } from "@/server/services/backup";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
 import { deleteSemester, setLocked } from "@/server/services/semesters";
-import { addNote, approveTeam } from "@/server/services/teams";
+import { addNote, approveTeam, moveStudent } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
 import "../support/fake-google";
@@ -32,6 +32,7 @@ it("saves everything about a semester in an Excel file that can be read again", 
   await registerTeam(form(await quickPhoto(viewer), 0, [1]), viewer, "192.0.2.1");
   const { team } = (await findOwnTeam(viewer.userId))!;
   await approveTeam(semester.id, team.id, { idCard: "on", noObjection: "on", submittedAt: team.submittedAt.toISOString() }, admin);
+  await moveStudent(semester.id, people[7]!.id, "new", admin);
   await addNote(semester.id, team.id, "First line\nSecond line", admin);
   const name = await backUpSemester(semester.id, admin.userId);
 
@@ -44,6 +45,7 @@ it("saves everything about a semester in an Excel file that can be read again", 
   expect(list[2]!.slice(0, 5)).toEqual(["990002", "=1+1 <&> রহিম", null, "Group 01", "Member"]);
   const groups = await readSheet(file!.content, "Groups");
   expect(groups[1]).toEqual(expect.arrayContaining(["Group 01", "approved", "990001", "Invented Company", "hr@example.test", "10 Jan 2031"]));
+  expect(groups[2]!.slice(0, 3)).toEqual(["Group 02", "approved", "990008"]);
   expect((await readSheet(file!.content, "Notes"))[1]).toEqual(expect.arrayContaining(["First line\nSecond line"]));
   expect(JSON.stringify([groups, await readSheet(file!.content, "History")])).not.toMatch(/192\.0\.2\.1|drive-refresh/);
   expect((await listLastBackups()).get(semester.id)).toMatchObject({ name });
