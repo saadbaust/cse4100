@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { sameCode } from "@/lib/course-code";
 import { FILE_TYPES } from "@/lib/files";
-import type { Registration } from "@/lib/registration";
+import type { Placement, Registration } from "@/lib/registration";
 import { getDb, type Transaction } from "@/server/db";
 import { companies, courseAccess, files, semesters, studentLocks, students, teamMembers, teamPlacements, teams } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
@@ -12,7 +12,7 @@ import { isDuplicate, UserError } from "./errors";
 import { discardUnusedFiles, startUpload, uploadSchema } from "./files";
 import { isDriveReady } from "./google-connections";
 import { clearAttempts, takeAttempt } from "./rate-limits";
-import { registrationState, type Semester } from "./semesters";
+import { registrationState, requireEditable, type Semester } from "./semesters";
 import { pattern } from "./students";
 
 const CLOSED = "Registration has just closed, so this was not sent. Please talk to your course teacher.";
@@ -49,49 +49,57 @@ async function findAccess(userId: string) {
   return mine.find(({ state }) => state.open) ?? mine[0] ?? null;
 }
 
-async function requireAccess(userId: string) {
-  const access = await findAccess(userId);
-  if (!access) throw new UserError("The course code has changed. Reload this page and enter the new code.");
-  if (!access.state.open) throw new UserError(access.semester.registrationPausedAt ? PAUSED : CLOSED);
-  return access.semester;
-}
-
-/** What the leader sees on the registration page. It holds only the leader's own team. */
-export async function getRegistration(userId: string) {
-  const [team] = await getDb()
-    .select({
-      id: teams.id,
-      status: teams.status,
-      submittedAt: teams.submittedAt,
-      phone: teams.phone,
-      canTakeMore: teams.canTakeMore,
-      leaderStudentId: teams.leaderStudentId,
-      companyName: teamPlacements.companyName,
-      startsOn: teamPlacements.startsOn,
-      endsOn: teamPlacements.endsOn,
-    })
+/** The team this account leads. An archived semester does not count any more. */
+export async function findOwnTeam(userId: string) {
+  const [row] = await getDb()
+    .select({ team: teams, placement: teamPlacements, semester: semesters })
     .from(teams)
     .innerJoin(semesters, eq(semesters.id, teams.semesterId))
     .innerJoin(teamPlacements, and(eq(teamPlacements.teamId, teams.id), teamPlacements.isActive))
     .where(and(eq(teams.leaderUserId, userId), isNull(semesters.archivedAt)))
     .orderBy(desc(semesters.createdAt))
     .limit(1);
-  if (team) {
-    const members = await getDb()
-      .select({ id: students.id, studentId: students.studentId, name: students.name })
-      .from(teamMembers)
-      .innerJoin(students, eq(students.id, teamMembers.studentId))
-      .where(eq(teamMembers.teamId, team.id))
-      .orderBy(asc(students.studentId));
-    return { step: "sent" as const, team, members };
+  return row ?? null;
+}
+
+/** Leaders keep their access after registration has closed, to correct a rejected form or to ask for a change. */
+async function requireAccess(userId: string) {
+  const own = await findOwnTeam(userId);
+  if (own) return own.semester;
+  const access = await findAccess(userId);
+  if (!access) throw new UserError("The course code has changed. Reload this page and enter the new code.");
+  if (!access.state.open) throw new UserError(access.semester.registrationPausedAt ? PAUSED : CLOSED);
+  return access.semester;
+}
+
+export async function listMembers(teamId: string) {
+  return getDb()
+    .select({ id: students.id, studentId: students.studentId, name: students.name })
+    .from(teamMembers)
+    .innerJoin(students, eq(students.id, teamMembers.studentId))
+    .where(eq(teamMembers.teamId, teamId))
+    .orderBy(asc(students.studentId));
+}
+
+export async function listCompanies() {
+  return getDb()
+    .select({ id: companies.id, name: companies.name, website: companies.website, address: companies.address })
+    .from(companies)
+    .orderBy(asc(companies.name));
+}
+
+/** What the leader sees on the registration page. It holds only the leader's own team. */
+export async function getRegistration(userId: string) {
+  const own = await findOwnTeam(userId);
+  if (own) {
+    const { team, placement } = own;
+    const members = await listMembers(team.id);
+    if (team.status !== "rejected") return { step: team.status, team, placement, members };
+    return { step: "form" as const, companies: await listCompanies(), previous: { team, placement, members } };
   }
   const [access, active] = await Promise.all([findAccess(userId), listActiveSemesters()]);
   if (access?.state.open) {
-    const saved = await getDb()
-      .select({ id: companies.id, name: companies.name, website: companies.website, address: companies.address })
-      .from(companies)
-      .orderBy(asc(companies.name));
-    return { step: "form" as const, companies: saved };
+    return { step: "form" as const, companies: await listCompanies(), previous: null };
   }
   if (active.some(({ state }) => state.open)) return { step: "code" as const };
   return { step: "closed" as const, label: (access ?? active[0])?.state.label ?? "Registration is closed" };
@@ -133,11 +141,8 @@ export async function startIdCardUpload(input: unknown, viewer: Viewer, origin: 
     throw new UserError(issue?.path[0] === "type" ? ID_CARD : (issue?.message ?? ID_CARD));
   }
   const semester = await requireAccess(viewer.userId);
-  const [team] = await getDb()
-    .select({ id: teams.id })
-    .from(teams)
-    .where(and(eq(teams.semesterId, semester.id), eq(teams.leaderUserId, viewer.userId)));
-  if (team) throw new UserError(REGISTERED);
+  const own = await findOwnTeam(viewer.userId);
+  if (own && own.team.status !== "rejected") throw new UserError(REGISTERED);
   const { pending } = await ensureSemesterFolders(semester);
   await discardUnusedFiles("id-card", semester.id, viewer.userId);
   const name = `ID card - ${viewer.name}.${FILE_TYPES[upload.data.type].toLowerCase()}`;
@@ -148,7 +153,7 @@ export async function startIdCardUpload(input: unknown, viewer: Viewer, origin: 
 }
 
 /** Reads who is chosen and refuses students who are already in an approved team. */
-async function checkMembers(tx: Transaction, semesterId: string, ids: string[]) {
+export async function checkMembers(tx: Transaction, semesterId: string, ids: string[]) {
   const rows = await tx
     .select({ studentId: students.studentId, name: students.name, assigned: sql<boolean>`${studentLocks.teamId} IS NOT NULL` })
     .from(students)
@@ -159,13 +164,19 @@ async function checkMembers(tx: Transaction, semesterId: string, ids: string[]) 
   if (taken.length > 0) throw new UserError(`Already in an approved team: ${taken.join(", ")}. If this is wrong, talk to your course teacher.`);
 }
 
-async function readCompany(tx: Transaction, company: Registration["company"]) {
+async function readCompany(tx: Transaction, company: Placement["company"]) {
   if (company.kind === "new") {
     return { companyId: null, companyName: company.name, website: company.website, address: company.address };
   }
   const [saved] = await tx.select().from(companies).where(eq(companies.id, company.id));
   if (!saved) throw new UserError("This company is not in the list any more. Please add it as a new company.");
   return { companyId: saved.id, companyName: saved.name, website: saved.website, address: saved.address };
+}
+
+/** The company details as they are saved with a team. */
+export async function readPlacement(tx: Transaction, { company, ...rest }: Placement) {
+  const { contactName, contactDesignation, contactEmail, contactPhone, typeOfWork, startsOn, endsOn } = rest;
+  return { ...(await readCompany(tx, company)), contactName, contactDesignation, contactEmail, contactPhone, typeOfWork, startsOn, endsOn };
 }
 
 /**
@@ -189,7 +200,7 @@ async function pauseIfTooMany(tx: Transaction, semester: Semester) {
   return true;
 }
 
-/** Saves the registration completely or not at all. */
+/** Saves the registration completely or not at all. A rejected one is replaced by the corrected one. */
 export async function registerTeam(values: Registration, viewer: Viewer, ip: string) {
   const { userId } = viewer;
   if (!(await takeAttempt(`register:${userId}`, { limit: 20, minutes: 60 }))) {
@@ -201,31 +212,41 @@ export async function registerTeam(values: Registration, viewer: Viewer, ip: str
 
   const paused = await getDb()
     .transaction(async (tx) => {
-      const [semester] = await tx.select().from(semesters).where(eq(semesters.id, semesterId)).for("update");
-      if (semester?.registrationPausedAt) return true;
-      if (!semester || !registrationState(semester, driveReady).open) throw new UserError(CLOSED);
+      const semester = await requireEditable(tx, semesterId, "update");
+      const [before] = await tx
+        .select()
+        .from(teams)
+        .where(and(eq(teams.semesterId, semesterId), eq(teams.leaderUserId, userId)));
+      if (before && before.status !== "rejected") throw new UserError(REGISTERED);
+      if (!before && semester.registrationPausedAt) return true;
+      if (!before && !registrationState(semester, driveReady).open) throw new UserError(CLOSED);
       await checkMembers(tx, semesterId, ids);
-      const company = await readCompany(tx, values.company);
-      if (await pauseIfTooMany(tx, semester)) return true;
+      const placement = await readPlacement(tx, values);
+      if (!before && (await pauseIfTooMany(tx, semester))) return true;
 
-      const [team] = await tx
-        .insert(teams)
-        .values({
-          semesterId,
-          leaderUserId: userId,
-          leaderStudentId: values.leaderId,
-          phone: values.phone,
-          canTakeMore: values.canTakeMore,
-          submittedEmail: viewer.email,
-          submittedIp: ip,
-        })
-        .returning({ id: teams.id });
-      const teamId = team!.id;
+      const details = {
+        leaderStudentId: values.leaderId,
+        phone: values.phone,
+        canTakeMore: values.canTakeMore,
+        status: "pending" as const,
+        rejectionReason: null,
+        decidedAt: null,
+        submittedEmail: viewer.email,
+        submittedIp: ip,
+        submittedAt: new Date(),
+      };
+      let teamId: string;
+      if (before) {
+        teamId = before.id;
+        await tx.update(teams).set(details).where(eq(teams.id, teamId));
+        await tx.delete(teamMembers).where(eq(teamMembers.teamId, teamId));
+        await tx.delete(teamPlacements).where(and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive));
+      } else {
+        const [team] = await tx.insert(teams).values({ ...details, semesterId, leaderUserId: userId }).returning({ id: teams.id });
+        teamId = team!.id;
+      }
       await tx.insert(teamMembers).values(ids.map((studentId) => ({ teamId, studentId })));
-      const { contactName, contactDesignation, contactEmail, contactPhone, typeOfWork, startsOn, endsOn } = values;
-      await tx
-        .insert(teamPlacements)
-        .values({ teamId, ...company, contactName, contactDesignation, contactEmail, contactPhone, typeOfWork, startsOn, endsOn });
+      await tx.insert(teamPlacements).values({ teamId, ...placement });
 
       const photo = await tx
         .update(files)
@@ -243,7 +264,8 @@ export async function registerTeam(values: Registration, viewer: Viewer, ip: str
         .returning({ id: files.id });
       if (photo.length === 0) throw new UserError("The photo of the ID card is missing. Please choose the photo again.");
       const [leader] = await tx.select({ studentId: students.studentId }).from(students).where(eq(students.id, values.leaderId));
-      await logActivity(tx, "Registered a team", userId, { semesterId, detail: leader!.studentId });
+      const about = { semesterId, teamId, detail: leader!.studentId };
+      await logActivity(tx, before ? "Corrected a registration" : "Registered a team", userId, about);
       return false;
     })
     .catch((error: unknown) => {
@@ -251,23 +273,4 @@ export async function registerTeam(values: Registration, viewer: Viewer, ip: str
       throw error;
     });
   if (paused) throw new UserError(PAUSED);
-}
-
-/** For the semester's admins. The page must have checked that the viewer may see this semester. */
-export async function listTeams(semesterId: string) {
-  return getDb()
-    .select({
-      id: teams.id,
-      submittedAt: teams.submittedAt,
-      leader: { studentId: students.studentId, name: students.name },
-      members: sql<number>`(SELECT count(*)::int FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${teams.id})`,
-      companyName: teamPlacements.companyName,
-      idCard: files.id,
-    })
-    .from(teams)
-    .innerJoin(students, eq(students.id, teams.leaderStudentId))
-    .innerJoin(teamPlacements, and(eq(teamPlacements.teamId, teams.id), teamPlacements.isActive))
-    .leftJoin(files, and(eq(files.teamId, teams.id), eq(files.kind, "id-card")))
-    .where(eq(teams.semesterId, semesterId))
-    .orderBy(desc(teams.submittedAt));
 }

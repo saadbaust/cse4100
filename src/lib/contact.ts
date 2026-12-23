@@ -25,3 +25,8 @@ export const website = z
     context.addIssue({ code: "custom", message: "Enter a website address such as www.example.com, or leave it empty." });
     return z.NEVER;
   });
+
+const FREE_EMAIL = /@((gmail|googlemail|hotmail|outlook|live|msn|icloud|me|aol|ymail|rocketmail|gmx|zohomail|yandex|mail)\.[a-z.]+|yahoo\.[a-z.]+|proton(mail)?\.[a-z]+|pm\.me)$/i;
+
+/** Real companies mostly write from their own address. */
+export const usesFreeEmail = (email: string) => FREE_EMAIL.test(email);

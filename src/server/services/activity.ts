@@ -26,9 +26,20 @@ type Action =
   | "Connected Google Drive"
   | "Registered a team"
   | "Paused registration"
-  | "Resumed registration";
+  | "Resumed registration"
+  | "Corrected a registration"
+  | "Approved a team"
+  | "Rejected a team"
+  | "Undid an approval"
+  | "Verified a company"
+  | "Changed the team leader"
+  | "Blocked a Google account"
+  | "Unblocked a Google account"
+  | "Asked for a change"
+  | "Approved a change"
+  | "Refused a change";
 
-type About = { semesterId?: string; detail?: string };
+type About = { semesterId?: string; teamId?: string; detail?: string };
 
 export async function logActivity(db: Database | Transaction, action: Action, userId: string | null, about: About = {}) {
   await db.insert(activityLog).values({ action, userId, ...about });

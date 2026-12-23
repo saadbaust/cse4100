@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -187,15 +188,19 @@ export const courseAccess = pgTable(
   (table) => [primaryKey({ columns: [table.semesterId, table.userId] })],
 );
 
-/** Companies of approved teams. Leaders can pick them, so unchecked companies must not get in here. */
-export const companies = pgTable("companies", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  website: text("website"),
-  address: text("address").notNull(),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+/** Companies that a teacher has verified. Leaders can pick them, so unchecked companies must not get in here. */
+export const companies = pgTable(
+  "companies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    website: text("website"),
+    address: text("address").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("companies_name").on(sql`lower(${table.name})`)],
+);
 
 export const teamStatus = pgEnum("team_status", ["pending", "approved", "rejected"]);
 
@@ -216,6 +221,13 @@ export const teams = pgTable(
     phone: text("phone").notNull(),
     canTakeMore: boolean("can_take_more").notNull(),
     status: teamStatus("status").notNull().default("pending"),
+    /** Given at the first approval. It stays with the team after an undo, so no other team gets it. */
+    groupNumber: integer("group_number"),
+    decidedAt: time("decided_at"),
+    /** Shown to the leader. */
+    rejectionReason: text("rejection_reason"),
+    /** Empty while the Drive folder still has to be made or renamed. */
+    filedAt: time("filed_at"),
     submittedEmail: text("submitted_email").notNull(),
     submittedIp: text("submitted_ip"),
     submittedAt: time("submitted_at").notNull().defaultNow(),
@@ -224,6 +236,8 @@ export const teams = pgTable(
   },
   (table) => [
     unique("teams_one_per_account").on(table.semesterId, table.leaderUserId),
+    unique("teams_group_number").on(table.semesterId, table.groupNumber),
+    check("teams_approved_with_number", sql`${table.status} <> 'approved' OR ${table.groupNumber} IS NOT NULL`),
     index("teams_semester").on(table.semesterId, table.createdAt),
   ],
 );
@@ -281,12 +295,50 @@ export const teamPlacements = pgTable(
     endsOn: date("ends_on").notNull(),
     /** A company that declined stays as history. */
     isActive: boolean("is_active").notNull().default(true),
+    /** A teacher has checked that the company is real. */
+    verifiedAt: time("verified_at"),
     createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex("team_placements_one_active").on(table.teamId).where(sql`${table.isActive}`),
     check("team_placements_dates_in_order", sql`${table.endsOn} >= ${table.startsOn}`),
   ],
+);
+
+/** What a leader wants to change after the approval. Nothing changes until an admin agrees. */
+export const changeRequests = pgTable(
+  "change_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["members", "company"] }).notNull(),
+    status: text("status", { enum: ["open", "approved", "refused"] }).notNull().default("open"),
+    details: jsonb("details").notNull(),
+    /** Shown to the leader when the request is refused. */
+    answer: text("answer"),
+    createdAt: createdAt(),
+    decidedAt: time("decided_at"),
+  },
+  (table) => [uniqueIndex("change_requests_one_open").on(table.teamId, table.kind).where(sql`${table.status} = 'open'`)],
+);
+
+/** Private notes of the admins. Never send them to a leader. */
+export const teamNotes = pgTable(
+  "team_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("team_notes_team").on(table.teamId)],
 );
 
 /** Never put phone numbers, secrets or file addresses in here. */
@@ -297,11 +349,12 @@ export const activityLog = pgTable(
     at: time("at").notNull().defaultNow(),
     userId: uuid("user_id").references(() => users.id),
     semesterId: uuid("semester_id").references(() => semesters.id),
+    teamId: uuid("team_id").references(() => teams.id),
     action: text("action").notNull(),
     /** What it was about, such as a student ID or a person's name. */
     detail: text("detail"),
   },
-  (table) => [index("activity_log_at").on(table.at)],
+  (table) => [index("activity_log_at").on(table.at), index("activity_log_team").on(table.teamId)],
 );
 
 /** The Google account that keeps the files. Email gets its own row later. */

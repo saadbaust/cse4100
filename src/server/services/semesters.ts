@@ -90,10 +90,11 @@ export const findSemester = cache(async (viewer: Viewer, id: string): Promise<Se
 
 /**
  * Every change inside a semester calls this first. The lock stops the semester
- * from being archived while the change is being saved.
+ * from being archived while the change is being saved. With "update", changes that
+ * assign students wait for each other.
  */
-export async function requireEditable(tx: Transaction, semesterId: string) {
-  const [row] = await tx.select().from(semesters).where(eq(semesters.id, semesterId)).for("share");
+export async function requireEditable(tx: Transaction, semesterId: string, lock: "share" | "update" = "share") {
+  const [row] = await tx.select().from(semesters).where(eq(semesters.id, semesterId)).for(lock);
   if (!row) throw new UserError("This semester does not exist any more.");
   if (row.archivedAt) throw new UserError("This semester is archived, so it can't be changed.");
   return row;

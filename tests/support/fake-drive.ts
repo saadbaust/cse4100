@@ -78,6 +78,15 @@ function answer(request: IncomingMessage, url: URL, body: Buffer): { status: num
     drive.items.delete(item.id);
     return { status: 204 };
   }
+  if (request.method === "PATCH") {
+    const [add, remove] = ["addParents", "removeParents"].map((name) => url.searchParams.get(name)?.split(",") ?? []);
+    if (add!.some((id) => !drive.items.has(id))) return failure(404, "notFound");
+    // A file can be in one folder only.
+    if (add!.length > 0 && item.parents.some((id) => !remove!.includes(id))) return failure(403, "cannotAddParent");
+    if (add!.length > 0) item.parents = add!;
+    item.name = (JSON.parse(body.toString()) as Partial<Item>).name ?? item.name;
+    return { status: 200, body: { id: item.id } };
+  }
   if (url.searchParams.get("alt") === "media") {
     const range = /bytes=0-(\d+)/.exec(request.headers.range ?? "");
     return range ? { status: 206, body: item.content.subarray(0, Number(range[1]) + 1) } : { status: 200, body: item.content };

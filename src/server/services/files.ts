@@ -83,6 +83,13 @@ export async function cancelUpload(id: string, userId: string) {
   if (file) await discard(file);
 }
 
+/** For files that already count as unused in the database. When Drive fails, the daily job tries again. */
+export async function discardLater(rows: StoredFile[]) {
+  const results = await Promise.allSettled(rows.map(discard));
+  const failed = results.filter(({ status }) => status === "rejected").length;
+  if (failed > 0) console.error(`${failed} unused file(s) could not be deleted from Google Drive yet.`);
+}
+
 /** A leader may choose another photo before sending the form. The photos that were not used are deleted. */
 export async function discardUnusedFiles(kind: StoredFile["kind"], semesterId: string, userId: string) {
   const unused = and(

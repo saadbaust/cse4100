@@ -1,55 +1,39 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { Checkbox, Field, FileField, FormError, SelectField } from "@/components/form";
+import { type FormEvent, useRef, useState } from "react";
+import { Checkbox, Field, FileField, FormError, FormPart } from "@/components/form";
+import { type Company, PlacementFields, type PlacementValues, readPlacement } from "@/components/placement-fields";
+import { Chosen, type Student, StudentList, StudentSearch } from "@/components/student-search";
 import { buttonClass, Card, quietButtonClass } from "@/components/ui";
 import { BROKEN, uploadFile, UploadProgress } from "@/components/upload";
 import type { FormState } from "@/lib/form-state";
 import type { RegistrationInput } from "@/lib/registration";
 import { cancelIdCard, finishIdCard, register, startIdCard } from "./actions";
-import { type Student, StudentSearch } from "./student-search";
 
-type Company = { id: string; name: string; website: string | null; address: string };
+export type Previous = {
+  leader: Student | null;
+  members: Student[];
+  phone: string;
+  canTakeMore: boolean;
+  placement: PlacementValues;
+};
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card>
-      <fieldset className="min-w-0 space-y-4">
-        <legend className="mb-3 text-lg font-semibold">{title}</legend>
-        {children}
-      </fieldset>
-    </Card>
-  );
-}
+type Props = {
+  companies: Company[];
+  email: string;
+  /** What was sent before, when a teacher rejected the registration. */
+  previous: Previous | null;
+};
 
-function Chosen({ student, action, onClick }: { student: Student; action: string; onClick: () => void }) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-lg bg-green-light px-3 py-2">
-      <span className="min-w-0 break-words">
-        <span className="font-medium">{student.studentId}</span> {student.name}
-      </span>
-      <button type="button" onClick={onClick} className={`${quietButtonClass} shrink-0`}>
-        {action}
-        <span className="sr-only"> {student.studentId}</span>
-      </button>
-    </div>
-  );
-}
-
-export function RegistrationForm({ companies, email }: { companies: Company[]; email: string }) {
-  const [leader, setLeader] = useState<Student | null>(null);
-  const [members, setMembers] = useState<Student[]>([]);
-  const [companyId, setCompanyId] = useState("");
+export function RegistrationForm({ companies, email, previous }: Props) {
+  const [leader, setLeader] = useState<Student | null>(previous?.leader ?? null);
+  const [members, setMembers] = useState<Student[]>(previous?.members ?? []);
   const [percent, setPercent] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const memberSearch = useRef<HTMLInputElement>(null);
   const stop = useRef<AbortController>(null);
   /** A photo that arrived is not sent again when something else in the form has to be corrected. */
   const sentPhoto = useRef<{ file: File; fileId: string }>(null);
-
-  const chosen = leader ? [leader, ...members] : members;
-  const company = companies.find(({ id }) => id === companyId);
 
   async function send(form: FormData): Promise<FormState> {
     const file = form.get("photo");
@@ -69,16 +53,7 @@ export function RegistrationForm({ companies, email }: { companies: Company[]; e
       memberIds: members.map(({ id }) => id),
       canTakeMore: form.has("canTakeMore"),
       idCardId: sentPhoto.current.fileId,
-      company: companyId
-        ? { kind: "saved", id: companyId }
-        : { kind: "new", name: text("companyName"), website: text("website"), address: text("address") },
-      contactName: text("contactName"),
-      contactDesignation: text("contactDesignation"),
-      contactEmail: text("contactEmail"),
-      contactPhone: text("contactPhone"),
-      typeOfWork: text("typeOfWork"),
-      startsOn: text("startsOn"),
-      endsOn: text("endsOn"),
+      ...readPlacement(form),
     } satisfies RegistrationInput);
     if (result.error?.includes("photo")) sentPhoto.current = null;
     return result;
@@ -98,7 +73,7 @@ export function RegistrationForm({ companies, email }: { companies: Company[]; e
 
   return (
     <form method="post" onSubmit={submit} className="space-y-5">
-      <Part title="1. Your team">
+      <FormPart title="1. Your team">
         {leader ? (
           <div>
             <p className="mb-1 font-medium">You (team leader)</p>
@@ -109,38 +84,23 @@ export function RegistrationForm({ companies, email }: { companies: Company[]; e
             label="Your own student ID"
             hint="Type at least 3 characters of your ID or name, then choose yourself."
             required
-            chosen={chosen}
+            chosen={members}
             onPick={setLeader}
           />
         )}
-        <Field label="Your phone number" name="phone" type="tel" autoComplete="tel" required maxLength={25} />
-        <StudentSearch
+        <Field label="Your phone number" name="phone" defaultValue={previous?.phone} type="tel" autoComplete="tel" required maxLength={25} />
+        <StudentList
           label="Other members"
           hint="Add them one by one. Leave this empty if you go alone."
-          chosen={chosen}
-          onPick={(student) => setMembers([...members, student])}
-          inputRef={memberSearch}
+          listLabel="Chosen members"
+          value={members}
+          taken={leader ? [leader] : []}
+          onChange={setMembers}
         />
-        {members.length > 0 && (
-          <ul aria-label="Chosen members" className="space-y-2">
-            {members.map((member) => (
-              <li key={member.id}>
-                <Chosen
-                  student={member}
-                  action="Remove"
-                  onClick={() => {
-                    setMembers(members.filter(({ id }) => id !== member.id));
-                    memberSearch.current?.focus();
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        <Checkbox name="canTakeMore">We can take more members</Checkbox>
-      </Part>
+        <Checkbox name="canTakeMore" defaultChecked={previous?.canTakeMore}>We can take more members</Checkbox>
+      </FormPart>
 
-      <Part title="2. Your ID card">
+      <FormPart title="2. Your ID card">
         <FileField
           label="Photo of your own student ID card"
           name="photo"
@@ -148,51 +108,9 @@ export function RegistrationForm({ companies, email }: { companies: Company[]; e
           hint="Only the team leader's card. Name and ID must be easy to read. JPG or PNG, up to 10 MB. Only the course teachers can see it."
           maxMegabytes={10}
         />
-      </Part>
+      </FormPart>
 
-      <Part title="3. Company">
-        {companies.length > 0 && (
-          <SelectField
-            label="Company"
-            value={companyId}
-            onChange={(event) => setCompanyId(event.currentTarget.value)}
-            options={[{ value: "", label: "Add a new company" }, ...companies.map(({ id, name }) => ({ value: id, label: name }))]}
-          />
-        )}
-        {company ? (
-          <p className="break-words text-muted">
-            {company.address}
-            {company.website && <span className="block">{company.website}</span>}
-          </p>
-        ) : (
-          <>
-            <Field label="Company name" name="companyName" autoComplete="organization" required maxLength={150} />
-            <Field label="Website (optional)" name="website" inputMode="url" autoCapitalize="none" maxLength={200} />
-            <Field label="Company address" name="address" autoComplete="off" required maxLength={300} />
-          </>
-        )}
-        <Field label="HR or contact person" name="contactName" autoComplete="off" required maxLength={120} />
-        <Field label="Designation" name="contactDesignation" autoComplete="off" required maxLength={120} />
-        <Field
-          label="Official email"
-          hint="We write to the company at this address, so check it carefully."
-          name="contactEmail"
-          type="email"
-          autoComplete="off"
-          required
-          maxLength={200}
-        />
-        <Field label="Company phone" name="contactPhone" type="tel" autoComplete="off" required maxLength={25} />
-        <Field label="Type of work" hint="For example: web development or networking." name="typeOfWork" required maxLength={200} />
-      </Part>
-
-      <Part title="4. Dates">
-        <p className="text-muted">The attachment must cover at least 14 days. The first and the last day count.</p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Start date" name="startsOn" type="date" required />
-          <Field label="End date" name="endsOn" type="date" required />
-        </div>
-      </Part>
+      <PlacementFields companies={companies} values={previous?.placement} titles={["3. Company", "4. Dates"]} />
 
       <Card className="space-y-4">
         <p>

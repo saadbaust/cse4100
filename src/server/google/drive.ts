@@ -125,6 +125,20 @@ export async function deleteFile(id: string) {
   }
 }
 
+/** Renames a file or folder, and moves it when it is not in the wanted folder yet. */
+export async function placeFile(id: string, name: string, folderId?: string) {
+  const query = new URLSearchParams();
+  if (folderId) {
+    const details = await readDetails(id);
+    if (!details) throw new DriveError("missing");
+    if (!details.parents.includes(folderId)) {
+      query.set("addParents", folderId);
+      if (details.parents.length > 0) query.set("removeParents", details.parents.join(","));
+    }
+  }
+  await send(`${API}/${encodeURIComponent(id)}?${query}`, { method: "PATCH", ...json({ name }) });
+}
+
 type NewUpload = { id: string; name: string; folderId: string; mimeType: string; size: number; origin: string };
 
 /** Returns a one-time address. Whoever has it can send this one file and nothing else. */

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { ActionForm, Field } from "@/components/form";
-import { Card, EmptyState, Label, PageHeading } from "@/components/ui";
+import { Card, EmptyState, Label, Message, PageHeading } from "@/components/ui";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { requireUser } from "@/server/auth/viewer";
 import { getRegistration } from "@/server/services/registration";
@@ -9,9 +10,9 @@ import { RegistrationForm } from "./registration-form";
 
 export const metadata: Metadata = { title: "Register your team" };
 
-type Sent = Extract<Awaited<ReturnType<typeof getRegistration>>, { step: "sent" }>;
+type Sent = Extract<Awaited<ReturnType<typeof getRegistration>>, { step: "pending" | "approved" }>;
 
-function SentRegistration({ team, members }: Omit<Sent, "step">) {
+function SentRegistration({ team, placement, members }: Omit<Sent, "step">) {
   const leader = members.find(({ id }) => id === team.leaderStudentId);
   const others = members.filter(({ id }) => id !== team.leaderStudentId);
   return (
@@ -54,12 +55,12 @@ function SentRegistration({ team, members }: Omit<Sent, "step">) {
           </div>
           <div>
             <dt className="text-sm text-muted">Company</dt>
-            <dd className="font-medium">{team.companyName}</dd>
+            <dd className="font-medium">{placement.companyName}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted">Dates</dt>
             <dd className="font-medium">
-              {formatDay(team.startsOn)} to {formatDay(team.endsOn)}
+              {formatDay(placement.startsOn)} to {formatDay(placement.endsOn)}
             </dd>
           </div>
         </dl>
@@ -72,7 +73,37 @@ function SentRegistration({ team, members }: Omit<Sent, "step">) {
 export default async function RegisterPage() {
   const viewer = await requireUser();
   const registration = await getRegistration(viewer.userId);
-  if (registration.step === "sent") return <SentRegistration {...registration} />;
+  if (registration.step === "approved") redirect("/team");
+  if (registration.step === "pending") return <SentRegistration {...registration} />;
+
+  if (registration.step === "form" && registration.previous) {
+    const { team, placement, members } = registration.previous;
+    const leader = members.find(({ id }) => id === team.leaderStudentId) ?? null;
+    return (
+      <div className="max-w-2xl space-y-5">
+        <PageHeading title="Please correct your registration">A course teacher could not approve it yet.</PageHeading>
+        <Message tone="warning">
+          <strong className="block">What the teacher wrote:</strong>
+          <span className="break-words whitespace-pre-line">{team.rejectionReason}</span>
+        </Message>
+        <p>
+          Your earlier answers are filled in. Correct what is wrong, choose the photo of your ID card again, and send the form. The
+          earlier photo was deleted.
+        </p>
+        <RegistrationForm
+          companies={registration.companies}
+          email={viewer.email}
+          previous={{
+            leader,
+            members: members.filter(({ id }) => id !== leader?.id),
+            phone: team.phone,
+            canTakeMore: team.canTakeMore,
+            placement,
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl">
@@ -98,7 +129,7 @@ export default async function RegisterPage() {
           </ActionForm>
         </Card>
       )}
-      {registration.step === "form" && <RegistrationForm companies={registration.companies} email={viewer.email} />}
+      {registration.step === "form" && <RegistrationForm companies={registration.companies} email={viewer.email} previous={null} />}
     </div>
   );
 }

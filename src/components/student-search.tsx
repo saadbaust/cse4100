@@ -1,6 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, type RefObject, useId, useRef, useState } from "react";
+import { quietButtonClass } from "@/components/ui";
 
 export type Student = { id: string; studentId: string; name: string };
 type Result = Student & { assigned: boolean };
@@ -142,5 +143,66 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef 
         {results.length > 0 ? <span className="sr-only">{results.length} students found.</span> : note}
       </p>
     </div>
+  );
+}
+
+export function Chosen({ student, action, onClick }: { student: Student; action: string; onClick: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg bg-green-light px-3 py-2">
+      <span className="min-w-0 break-words">
+        <span className="font-medium">{student.studentId}</span> {student.name}
+      </span>
+      <button type="button" onClick={onClick} className={`${quietButtonClass} shrink-0`}>
+        {action}
+        <span className="sr-only"> {student.studentId}</span>
+      </button>
+    </div>
+  );
+}
+
+/** Search field with the list of chosen students below it. */
+export function StudentList({
+  label,
+  hint,
+  listLabel,
+  value,
+  taken,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  listLabel: string;
+  value: Student[];
+  /** Students who can't be chosen, because they are already named somewhere else. */
+  taken: Student[];
+  onChange: (students: Student[]) => void;
+}) {
+  const search = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <StudentSearch
+        label={label}
+        hint={hint}
+        chosen={[...taken, ...value]}
+        onPick={(student) => onChange([...value, student])}
+        inputRef={search}
+      />
+      {value.length > 0 && (
+        <ul aria-label={listLabel} className="space-y-2">
+          {value.map((student) => (
+            <li key={student.id}>
+              <Chosen
+                student={student}
+                action="Remove"
+                onClick={() => {
+                  onChange(value.filter(({ id }) => id !== student.id));
+                  search.current?.focus();
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

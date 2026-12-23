@@ -1,15 +1,69 @@
 import type { Metadata } from "next";
-import { EmptyState, PageHeading } from "@/components/ui";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { RequestDetails } from "@/components/request-details";
+import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { requireUser } from "@/server/auth/viewer";
+import { listRequests } from "@/server/services/change-requests";
+import { findOwnTeam, listCompanies, listMembers } from "@/server/services/registration";
+import { CompanyForm, MembersForm } from "./request-forms";
 
 export const metadata: Metadata = { title: "Ask for a change" };
 
+const states = {
+  open: { tone: "warning", text: "Waiting for an answer" },
+  approved: { tone: "success", text: "Approved" },
+  refused: { tone: "error", text: "Refused" },
+} as const;
+
 export default async function RequestsPage() {
-  await requireUser();
+  const viewer = await requireUser();
+  const own = await findOwnTeam(viewer.userId);
+  if (own?.team.status !== "approved") redirect("/register");
+  const [members, companies, requests] = await Promise.all([listMembers(own.team.id), listCompanies(), listRequests(own.team.id)]);
+  const isOpen = (kind: string) => requests.some((request) => request.kind === kind && request.status === "open");
+  const replaces = <Message tone="info">You already sent such a request. A new one replaces it.</Message>;
+
   return (
-    <>
-      <PageHeading title="Ask for a change">Changes to members or company need approval.</PageHeading>
-      <EmptyState title="No requests yet">You can ask for a change after your team is approved.</EmptyState>
-    </>
+    <div className="max-w-2xl space-y-5">
+      <Link href="/team" className={linkClass}>
+        Back to your team
+      </Link>
+      <PageHeading title="Ask for a change">Nothing changes until a course teacher agrees.</PageHeading>
+
+      {requests.length > 0 && (
+        <Card className="space-y-4">
+          <h2 className="text-lg font-semibold">Your requests</h2>
+          <ul className="divide-y divide-line">
+            {requests.map((request) => (
+              <li key={request.id} className="space-y-3 py-4">
+                <Label tone={states[request.status].tone}>{states[request.status].text}</Label>
+                <RequestDetails request={request} />
+                {request.answer && <p className="break-words">Answer: {request.answer}</p>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card>
+        <details>
+          <summary className={`${linkClass} cursor-pointer`}>Add or remove members</summary>
+          <div className="space-y-4 pt-3">
+            {isOpen("members") && replaces}
+            <MembersForm members={members} leaderId={own.team.leaderStudentId} />
+          </div>
+        </details>
+      </Card>
+      <Card>
+        <details>
+          <summary className={`${linkClass} cursor-pointer`}>Go to another company</summary>
+          <div className="space-y-4 pt-3">
+            {isOpen("company") && replaces}
+            <CompanyForm companies={companies} />
+          </div>
+        </details>
+      </Card>
+    </div>
   );
 }
