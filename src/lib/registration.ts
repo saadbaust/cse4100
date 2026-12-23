@@ -7,15 +7,11 @@ export const MAX_MEMBERS = 20;
 /** Both the first and the last day count. */
 export const countDays = (first: string, last: string) => (Date.parse(last) - Date.parse(first)) / 86_400_000 + 1;
 
-const company = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("saved"), id: z.uuid("Choose the company again.") }),
-  z.object({
-    kind: z.literal("new"),
-    name: line("Enter the company name.", 150, "The company name is too long."),
-    website,
-    address: line("Enter the company address.", 300, "The company address is too long."),
-  }),
-]);
+const company = z.object({
+  name: line("Enter the company name.", 150, "The company name is too long."),
+  website,
+  address: line("Enter the company address.", 300, "The company address is too long."),
+});
 
 const placementFields = z.object({
   company,

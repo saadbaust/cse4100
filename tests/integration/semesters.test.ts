@@ -62,7 +62,7 @@ const student = (studentId: string, name = "Invented Student", section = "") =>
   studentSchema.parse({ studentId, name, section });
 
 async function teacher(name: string, semesterIds: string[] = []) {
-  await addPerson({ name, email: `${name}@example.test`, role: "teacher" as const, semesterIds }, owner.userId);
+  await addPerson({ name, email: `${name}@example.test`, designation: "", role: "teacher" as const, semesterIds }, owner.userId);
   const person = (await listPeople()).find((row) => row.name === name)!;
   return (await findViewer(person.userId))!;
 }
@@ -161,10 +161,10 @@ describe("home page", () => {
 describe("people", () => {
   it("never loses the last super admin, even when two remove each other at the same moment", async () => {
     await expect(removePerson(owner.userId, owner.userId)).rejects.toThrow("last super admin");
-    const demoted = { name: "Owner", role: "teacher" as const, semesterIds: [] };
+    const demoted = { name: "Owner", designation: "", role: "teacher" as const, semesterIds: [] };
     await expect(updatePerson(owner.userId, demoted, owner.userId)).rejects.toThrow("last super admin");
 
-    const second = { name: "second", email: "second@example.test", role: "super-admin" as const, semesterIds: [] };
+    const second = { name: "second", email: "second@example.test", designation: "", role: "super-admin" as const, semesterIds: [] };
     await addPerson(second, owner.userId);
     const other = (await listPeople()).find((row) => row.name === "second")!;
     const results = await Promise.allSettled([
@@ -176,7 +176,7 @@ describe("people", () => {
   });
 
   it("lets admins manage everyone except super admins", async () => {
-    await addPerson({ name: "admin", email: "admin@example.test", role: "admin", semesterIds: [] }, owner.userId);
+    await addPerson({ name: "admin", email: "admin@example.test", designation: "", role: "admin", semesterIds: [] }, owner.userId);
     const id = (await listPeople()).find((row) => row.name === "admin")!.userId;
     const admin = (await findViewer(id))!;
     expect(admin).toMatchObject({ isAdmin: true, isSuperAdmin: false });
@@ -184,11 +184,11 @@ describe("people", () => {
     expect(await listSemesters(admin)).toHaveLength(1);
 
     const add = (name: string, role: "teacher" | "admin" | "super-admin", actor: string) =>
-      addPerson({ name, email: `${name}@example.test`, role, semesterIds: [] }, actor);
+      addPerson({ name, email: `${name}@example.test`, designation: "", role, semesterIds: [] }, actor);
     await add("second", "admin", admin.userId);
     await expect(add("third", "super-admin", admin.userId)).rejects.toThrow("Only a super admin");
-    await expect(updatePerson(admin.userId, { name: "admin", role: "super-admin", semesterIds: [] }, admin.userId)).rejects.toThrow("Only a super admin");
-    await expect(updatePerson(owner.userId, { name: "x", role: "teacher", semesterIds: [] }, admin.userId)).rejects.toThrow("Only a super admin");
+    await expect(updatePerson(admin.userId, { name: "admin", designation: "", role: "super-admin", semesterIds: [] }, admin.userId)).rejects.toThrow("Only a super admin");
+    await expect(updatePerson(owner.userId, { name: "x", designation: "", role: "teacher", semesterIds: [] }, admin.userId)).rejects.toThrow("Only a super admin");
     await expect(removePerson(owner.userId, admin.userId)).rejects.toThrow("Only a super admin");
     const helper = await teacher("helper");
     await expect(add("fourth", "teacher", helper.userId)).rejects.toThrow("not an admin");
@@ -226,7 +226,7 @@ describe("students", () => {
     await saveStudentList(id, [student("1001", "A", "X"), student("1002", "B"), student("1003", "C")], owner.userId);
     const upload = [student("1001", "A"), student("1002", "B new"), student("1004", "রহিম O'Brien")];
     expect(await compareStudents(id, upload)).toEqual({
-      added: 1,
+      added: [{ studentId: expect.any(String), name: expect.any(String) }],
       unchanged: 1,
       changed: [{ studentId: "1002", before: "B", after: "B new" }],
     });

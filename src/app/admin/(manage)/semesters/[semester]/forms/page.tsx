@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Details } from "@/components/details";
-import { ActionForm, Field, FileField } from "@/components/form";
+import { ActionForm, FileField, SelectField } from "@/components/form";
 import { Card, Label, linkClass, PageHeading } from "@/components/ui";
 import { WordList } from "@/components/word-list";
 import { formatDateTime } from "@/lib/dates";
 import { FORM_KINDS, FORMS } from "@/lib/forms";
 import { requireAdmin, requireSemester } from "@/server/auth/viewer";
 import { getSigners, listFormFiles } from "@/server/services/forms";
+import { listPeople } from "@/server/services/staff";
 import { saveFile, saveTeacher } from "./actions";
 
 export const metadata: Metadata = { title: "Printed forms" };
@@ -15,8 +16,15 @@ export const metadata: Metadata = { title: "Printed forms" };
 export default async function PrintedFormsPage({ params }: PageProps<"/admin/semesters/[semester]/forms">) {
   await requireAdmin();
   const { semester } = await requireSemester((await params).semester);
-  const [files, { teacher, head }] = await Promise.all([listFormFiles(semester.id), getSigners(semester)]);
+  const [files, { teacher, head }, people] = await Promise.all([
+    listFormFiles(semester.id), getSigners(semester), listPeople()]);
   const canEdit = !semester.archivedAt;
+  const typed = !semester.letterTeacherId && semester.letterTeacher;
+  const options = [
+    ...(typed ? [{ value: "typed", label: `${typed} (typed earlier)` }] : []),
+    { value: "", label: "The first teacher assigned to this semester" },
+    ...people.map(({ userId, name, designation }) => ({ value: userId, label: `${name}${designation ? `, ${designation}` : " (no designation yet)"}` })),
+  ];
 
   return (
     <div className="space-y-5">
@@ -72,19 +80,17 @@ export default async function PrintedFormsPage({ params }: PageProps<"/admin/sem
         />
         {canEdit && (
           <>
-            <ActionForm action={saveTeacher.bind(null, semester.id)} submit="Save course teacher" look="quiet">
-              <Field
-                label="Course teacher of this semester"
-                name="name"
-                defaultValue={semester.letterTeacher ?? ""}
-                hint="Leave both fields empty to use the first teacher assigned to this semester."
-                maxLength={120}
-              />
-              <Field label="Designation" name="title" defaultValue={semester.letterTeacherTitle ?? ""} maxLength={120} />
+            <ActionForm action={saveTeacher.bind(null, semester.id)} submit="Save course teacher" look="quiet" inline>
+              <SelectField label="Course teacher who signs" name="person" defaultValue={typed ? "typed" : (semester.letterTeacherId ?? "")} options={options} />
             </ActionForm>
+            <div className="flex flex-wrap gap-x-6">
+            <Link href="/admin/people" className={linkClass}>
+              Add teachers or change a designation
+            </Link>
                           <Link href="/admin/settings#head" className={linkClass}>
                 Change the Head
               </Link>
+            </div>
           </>
         )}
       </Card>

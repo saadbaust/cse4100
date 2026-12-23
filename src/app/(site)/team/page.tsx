@@ -9,7 +9,7 @@ import { SemesterInfo } from "@/components/semester-info";
 import { requireUser } from "@/server/auth/viewer";
 import { findOwnTeam, listMembers } from "@/server/services/registration";
 import { describeSemester } from "@/server/services/semesters";
-import { groupName } from "@/server/services/teams";
+import { groupName, NO_COMPANY } from "@/server/services/teams";
 
 export const metadata: Metadata = { title: "Your team" };
 
@@ -54,10 +54,10 @@ export default async function TeamPage() {
         <h2 className="text-base font-semibold">Company</h2>
         <Details
           rows={[
-            ["Name", placement.companyName],
+            ["Name", placement.companyName || NO_COMPANY],
             ["Address", placement.address],
-            ["Contact person", `${placement.contactName}, ${placement.contactDesignation}`],
-            ["Dates", `${formatDay(placement.startsOn)} to ${formatDay(placement.endsOn)}`],
+            ["Contact person", placement.contactName && `${placement.contactName}, ${placement.contactDesignation}`],
+            ["Dates", placement.startsOn && `${formatDay(placement.startsOn)} to ${formatDay(placement.endsOn)}`],
             ["Documents due", semester.documentsDueAt && formatDateTime(semester.documentsDueAt)],
           ]}
         />

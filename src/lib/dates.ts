@@ -36,4 +36,4 @@ export function fromDhakaInput(text: string): Date | null {
 }
 
 /** Shows a plain date such as 2027-01-10, which has no time. */
-export const formatDay = (day: string) => formatDate(new Date(`${day}T00:00:00${OFFSET}`));
+export const formatDay = (day: string | null) => (day === null ? "not set" : formatDate(new Date(`${day}T00:00:00${OFFSET}`)));

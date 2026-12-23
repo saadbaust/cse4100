@@ -7,7 +7,7 @@ import { requireAdmin } from "@/server/auth/viewer";
 import { listSemesters } from "@/server/services/semesters";
 import { findPerson, type Role } from "@/server/services/staff";
 import { remove, update } from "../actions";
-import { NameField, RoleField, SemesterChoice } from "../person-fields";
+import { DesignationField, NameField, RoleField, SemesterChoice } from "../person-fields";
 
 export const metadata: Metadata = { title: "Edit person" };
 
@@ -21,8 +21,9 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[p
       <PageHeading title="Edit person">{person.email}</PageHeading>
       <Card>
         <ActionForm action={update.bind(null, person.userId)} submit="Save person">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <NameField defaultValue={person.name} />
+            <DesignationField defaultValue={person.designation ?? ""} />
             <RoleField roles={roles} defaultValue={person.role} />
           </div>
           <SemesterChoice semesters={semesters} chosen={person.semesters} />

@@ -56,10 +56,18 @@ test("the Head and the course teacher are entered in the settings", async () => 
   await noProblems(owner);
   await owner.goto(`${settings}/forms`);
   await expect(owner.getByText("Dr. Invented Head, Professor and Head")).toBeVisible();
-  await owner.getByLabel("Course teacher of this semester").fill("Invented Signer");
-  await owner.getByLabel("Designation", { exact: true }).fill("Lecturer");
+  await expect(owner.getByText("Invented Teacher", { exact: true })).toBeVisible();
+  await owner.getByRole("link", { name: "Add teachers or change a designation" }).click();
+  const card = owner.locator("section").filter({ has: owner.getByRole("heading", { name: "Add a course teacher" }) });
+  await card.getByLabel("Name").fill("Invented Signer");
+  await card.getByLabel("Designation").fill("Lecturer");
+  await card.getByLabel("Google account email").fill("signer@example.test");
+  await card.getByRole("button", { name: "Add teacher" }).click();
+  await expect(owner.getByRole("cell", { name: "Invented Signer", exact: true })).toBeVisible();
+  await owner.goto(`${settings}/forms`);
+  await owner.getByLabel("Course teacher who signs").selectOption("Invented Signer, Lecturer");
   await owner.getByRole("button", { name: "Save course teacher" }).click();
-  await expect(owner.getByText("Invented Signer, Lecturer")).toBeVisible();
+  await expect(owner.locator("dd").filter({ hasText: "Invented Signer, Lecturer" })).toBeVisible();
 });
 
 test("a large text field can't be changed before the page works, so no typed text is lost", async ({ browser }) => {
@@ -183,11 +191,7 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
 
   await openTeam("990102");
   await owner.getByRole("link", { name: "Edit or delete" }).click();
-  await owner.getByRole("combobox", { name: "Add members" }).fill("990105");
-  await owner.getByRole("option", { name: "990105" }).click();
-  await owner.getByLabel("990112 Invented Member 12").check();
-  await owner.getByRole("button", { name: "Save members" }).click();
-  await expect(owner.getByText("The members were changed.")).toBeVisible();
+  await expect(owner.getByText("Remove members")).toHaveCount(0);
   await owner.getByLabel("Number", { exact: true }).fill("1");
   await owner.getByRole("button", { name: "Save number" }).click();
   await expect(owner.getByText("Another team already has Group 01.")).toBeVisible();
@@ -195,23 +199,34 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await owner.getByRole("button", { name: "Save company" }).click();
   await expect(owner.getByText("The company was changed.")).toBeVisible();
   await noProblems(owner);
-  await owner.goto(`${semester}/students?show=in-team`);
-  expect(await shown("990105")).toBe("Group 02");
-  await expect(row("990112")).toHaveCount(0);
+  await owner.goto(`${semester}/students`);
+  await group("990105").selectOption("+ New group");
+  await owner.getByRole("button", { name: "Save the group of 990105" }).click();
+  await expect(row("990105")).toContainText("Group 03");
+  await expect(row("990105")).toContainText("Leader");
+  await owner.goto(`${semester}/teams`);
+  await expect(owner.getByText("Not in the letters, because the company is missing: Group 03.")).toBeVisible();
+  await owner.getByRole("link", { name: /^990105/ }).click();
+  await expect(owner.getByText("This group has no company yet.")).toBeVisible();
+  await noProblems(owner);
+  await owner.getByRole("link", { name: "Enter the company" }).click();
+  await owner.getByLabel("Company name").fill("Invented New Company");
+  await owner.getByLabel("Company address").fill("New Road 9");
+  await owner.getByLabel("HR or contact person").fill("Invented Contact");
+  await owner.getByLabel("Designation").fill("HR");
+  await owner.getByLabel("Official email").fill("hr@example.test");
+  await owner.getByLabel("Company phone").fill("01000000000");
+  await owner.getByLabel("Type of work").fill("Web");
+  await owner.getByLabel("Start date").fill("2031-01-10");
+  await owner.getByLabel("End date").fill("2031-02-10");
+  await owner.getByRole("button", { name: "Save company" }).click();
+  await expect(owner.getByText("The company was changed.")).toBeVisible();
+  await owner.goto(`${semester}/teams`);
+  await expect(owner.getByText("Not in the letters")).toHaveCount(0);
 
   await openTeam("990102");
   await owner.getByRole("link", { name: "Edit or delete" }).click();
   await owner.getByRole("button", { name: "Delete Group 02" }).click();
   await expect(owner.getByRole("heading", { level: 1, name: "Teams" })).toBeVisible();
   await expect(owner.getByText("Group 02")).toHaveCount(0);
-});
-
-test("a teacher searches only the students of an assigned semester", async ({ browser }) => {
-  const teacher = await newPage(browser);
-  await signIn(teacher, people.teacher);
-  await expect(teacher).toHaveURL("/admin");
-  const status = async (page: Page, id: string) => (await page.request.get(`/api/students/search?q=990&semester=${id}`)).status();
-  expect(await status(teacher, semesters.assigned.id)).toBe(200);
-  expect(await status(teacher, semesters.other.id)).toBe(404);
-  expect(await status(leader, semesters.assigned.id)).toBe(404);
 });

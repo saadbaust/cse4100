@@ -137,9 +137,19 @@ describe("printed forms", () => {
     await saveHead({ name: "Dr. Invented Head", title: "Professor and Head" }, admin.userId);
     expect(await signed()).toEqual(["Invented Teacher, Lecturer", "Dr. Invented Head, Professor and Head"]);
 
-    await saveLetterTeacher(semester.id, { name: "Another Teacher", title: "Professor" }, admin.userId);
+    const another = await person("another", "teacher");
+    await getDb().update(staff).set({ displayName: "Another Teacher", designation: "Professor" }).where(eq(staff.userId, another.userId));
+    await saveLetterTeacher(semester.id, another.userId, admin.userId);
     expect(await signed()).toEqual(["Another Teacher, Professor", "Dr. Invented Head, Professor and Head"]);
-    await saveLetterTeacher(semester.id, { name: null, title: null }, admin.userId);
+    await saveLetterTeacher(semester.id, null, admin.userId);
+    expect((await signed())[0]).toBe("Invented Teacher, Lecturer");
+    await expect(saveLetterTeacher(semester.id, crypto.randomUUID(), admin.userId)).rejects.toThrow("not in the list");
+
+    // A name that was typed before the list existed still works, and a chosen person replaces it.
+    await getDb().update(semesters).set({ letterTeacher: "Typed Name", letterTeacherTitle: "Lecturer" });
+    expect((await signed())[0]).toBe("Typed Name, Lecturer");
+    await saveLetterTeacher(semester.id, another.userId, admin.userId);
+    await getDb().delete(staff).where(eq(staff.userId, another.userId));
     expect((await signed())[0]).toBe("Invented Teacher, Lecturer");
   });
 

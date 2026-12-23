@@ -32,6 +32,7 @@ export function GroupSelect({ student, current, none, groups, move }: Props) {
             {name}
           </option>
         ))}
+        <option value="new">+ New group</option>
       </select>
       {(chosen !== current || pending) && (
         <button type="submit" disabled={pending} className="min-h-11 rounded bg-green px-2 font-medium text-white hover:bg-green-dark sm:min-h-7">

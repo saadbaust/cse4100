@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import { ActionForm, Checkbox } from "@/components/form";
-import { type Company, PlacementFields, type PlacementValues, readPlacement } from "@/components/placement-fields";
+import { PlacementFields, type PlacementValues, readPlacement } from "@/components/placement-fields";
 import { type Student, StudentList } from "@/components/student-search";
 import type { FormState } from "@/lib/form-state";
 
 type Send = (input: unknown) => Promise<FormState>;
 type Texts = { submit: string; saved: string };
 
-type MembersProps = Texts & { members: Student[]; leaderId: string; send: Send; semesterId?: string };
+type MembersProps = Texts & { members: Student[]; leaderId: string; send: Send };
 
-/** For the request of a leader, and for a direct change by a teacher. */
-export function MembersForm({ members, leaderId, send, semesterId, submit, saved }: MembersProps) {
+/** For the request of a leader. */
+export function MembersForm({ members, leaderId, send, submit, saved }: MembersProps) {
   const [added, setAdded] = useState<Student[]>([]);
   const others = members.filter(({ id }) => id !== leaderId);
   return (
@@ -32,7 +32,6 @@ export function MembersForm({ members, leaderId, send, semesterId, submit, saved
         value={added}
         taken={members}
         onChange={setAdded}
-        semesterId={semesterId}
       />
       {others.length > 0 && (
         <fieldset>
@@ -48,9 +47,9 @@ export function MembersForm({ members, leaderId, send, semesterId, submit, saved
   );
 }
 
-type CompanyProps = Texts & { companies: Company[]; send: Send; values?: PlacementValues; titles: [string, string] };
+type CompanyProps = Texts & { send: Send; values?: PlacementValues; titles: [string, string] };
 
-export function CompanyForm({ companies, send, values, titles, submit, saved }: CompanyProps) {
+export function CompanyForm({ send, values, titles, submit, saved }: CompanyProps) {
   return (
     <ActionForm
       action={async (_state, form) => {
@@ -60,7 +59,7 @@ export function CompanyForm({ companies, send, values, titles, submit, saved }: 
       submit={submit}
       clearAfterSaving={!values}
     >
-      <PlacementFields companies={companies} values={values} titles={titles} />
+      <PlacementFields values={values} titles={titles} />
     </ActionForm>
   );
 }

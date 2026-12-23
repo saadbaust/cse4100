@@ -24,6 +24,7 @@ export async function setStep(semesterId: string, teamId: string, step: Step, do
     const team = await lockTeam(tx, semesterId, teamId);
     const active = and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive);
     const [placement] = await tx.select().from(teamPlacements).where(active);
+    if (done && !placement!.companyName) throw new UserError("Enter the company of this group first.");
     const { next, back } = stepOptions(progressOf(team.status, placement!));
     if (done ? !next.includes(step) : back !== step) throw new UserError("This team has changed in the meantime. Reload the page.");
     await tx.update(teamPlacements).set({ [column]: done ? new Date() : null }).where(active);

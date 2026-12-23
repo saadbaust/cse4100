@@ -4,7 +4,7 @@ import { sameCode } from "@/lib/course-code";
 import { FILE_TYPES } from "@/lib/files";
 import type { Placement, Registration } from "@/lib/registration";
 import { getDb, type Transaction } from "@/server/db";
-import { companies, courseAccess, files, semesters, studentLocks, students, teamMembers, teamPlacements, teams } from "@/server/db/schema";
+import { courseAccess, files, semesters, studentLocks, students, teamMembers, teamPlacements, teams } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { ensureSemesterFolders } from "./drive-folders";
@@ -81,13 +81,6 @@ export async function listMembers(teamId: string) {
     .orderBy(asc(students.studentId));
 }
 
-export async function listCompanies() {
-  return getDb()
-    .select({ id: companies.id, name: companies.name, website: companies.website, address: companies.address })
-    .from(companies)
-    .orderBy(asc(companies.name));
-}
-
 /** What the leader sees on the registration page. It holds only the leader's own team. */
 export async function getRegistration(userId: string) {
   const own = await findOwnTeam(userId);
@@ -95,20 +88,14 @@ export async function getRegistration(userId: string) {
     const { team, placement } = own;
     const members = await listMembers(team.id);
     if (team.status !== "rejected") return { step: team.status, team, placement, members };
-    return { step: "form" as const, companies: await listCompanies(), previous: { team, placement, members } };
+    return { step: "form" as const, previous: { team, placement, members } };
   }
   const [access, active] = await Promise.all([findAccess(userId), listActiveSemesters()]);
   if (access?.state.open) {
-    return { step: "form" as const, companies: await listCompanies(), previous: null };
+    return { step: "form" as const, previous: null };
   }
   if (active.some(({ state }) => state.open)) return { step: "code" as const };
   return { step: "closed" as const, label: (access ?? active[0])?.state.label ?? "Registration is closed" };
-}
-
-/** For the admins, who may see the whole list of the semester. */
-export async function searchSemester(semesterId: string, typed: string) {
-  const text = typed.trim().slice(0, 100);
-  return [...text].length < 3 ? [] : findStudents(semesterId, text);
 }
 
 /** Shows only ID and name, and only to accounts that know the course code. */
@@ -174,19 +161,12 @@ export async function checkMembers(tx: Transaction, semesterId: string, ids: str
   if (taken.length > 0) throw new UserError(`Already in an approved team: ${taken.join(", ")}. If this is wrong, talk to your course teacher.`);
 }
 
-async function readCompany(tx: Transaction, company: Placement["company"]) {
-  if (company.kind === "new") {
-    return { companyId: null, companyName: company.name, website: company.website, address: company.address };
-  }
-  const [saved] = await tx.select().from(companies).where(eq(companies.id, company.id));
-  if (!saved) throw new UserError("This company is not in the list any more. Please add it as a new company.");
-  return { companyId: saved.id, companyName: saved.name, website: saved.website, address: saved.address };
-}
-
 /** The company details as they are saved with a team. */
-export async function readPlacement(tx: Transaction, { company, ...rest }: Placement) {
+export function readPlacement({ company, ...rest }: Placement) {
   const { contactName, contactDesignation, contactEmail, contactPhone, typeOfWork, startsOn, endsOn } = rest;
-  return { ...(await readCompany(tx, company)), contactName, contactDesignation, contactEmail, contactPhone, typeOfWork, startsOn, endsOn };
+  const { name, website, address } = company;
+  // A teacher links it to a known company when checking it.
+  return { companyId: null, companyName: name, website, address, contactName, contactDesignation, contactEmail, contactPhone, typeOfWork, startsOn, endsOn };
 }
 
 /**
@@ -231,7 +211,7 @@ export async function registerTeam(values: Registration, viewer: Viewer, ip: str
       if (!before && semester.registrationPausedAt) return true;
       if (!before && !registrationState(semester, driveReady).open) throw new UserError(CLOSED);
       await checkMembers(tx, semesterId, ids);
-      const placement = await readPlacement(tx, values);
+      const placement = readPlacement(values);
       if (!before && (await pauseIfTooMany(tx, semester))) return true;
 
       const details = {

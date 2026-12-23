@@ -2,7 +2,7 @@
 
 import { type FormEvent, useRef, useState } from "react";
 import { Checkbox, Field, FileField, FormError, FormPart } from "@/components/form";
-import { type Company, PlacementFields, type PlacementValues, readPlacement } from "@/components/placement-fields";
+import { PlacementFields, type PlacementValues, readPlacement } from "@/components/placement-fields";
 import { Chosen, type Student, StudentList, StudentSearch } from "@/components/student-search";
 import { buttonClass, Card, quietButtonClass } from "@/components/ui";
 import { BROKEN, uploadFile, UploadProgress } from "@/components/upload";
@@ -19,13 +19,12 @@ export type Previous = {
 };
 
 type Props = {
-  companies: Company[];
   email: string;
   /** What was sent before, when a teacher rejected the registration. */
   previous: Previous | null;
 };
 
-export function RegistrationForm({ companies, email, previous }: Props) {
+export function RegistrationForm({ email, previous }: Props) {
   const [leader, setLeader] = useState<Student | null>(previous?.leader ?? null);
   const [members, setMembers] = useState<Student[]>(previous?.members ?? []);
   const [percent, setPercent] = useState<number | null>(null);
@@ -110,7 +109,7 @@ export function RegistrationForm({ companies, email, previous }: Props) {
         />
       </FormPart>
 
-      <PlacementFields companies={companies} values={previous?.placement} titles={["3. Company", "4. Dates"]} />
+      <PlacementFields values={previous?.placement} titles={["3. Company", "4. Dates"]} />
 
       <Card className="space-y-4">
         <p>

@@ -31,7 +31,6 @@ describe("the registration form", () => {
   it("accepts a complete form and tidies it", () => {
     expect(registrationSchema.parse(valid)).toMatchObject({ contactEmail: "hr@example.test", company: { website: null } });
     expect(problem({ memberIds: [] })).toBeUndefined();
-    expect(problem({ company: { kind: "saved", id: ID(5) } })).toBeUndefined();
   });
 
   it("needs at least 14 days, and both ends count", () => {

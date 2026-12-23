@@ -31,3 +31,7 @@ export function NameField({ defaultValue }: { defaultValue?: string }) {
 export function EmailField() {
   return <Field label="Google account email" name="email" type="email" placeholder="person@example.com" required maxLength={254} autoComplete="off" />;
 }
+
+export function DesignationField({ defaultValue }: { defaultValue?: string }) {
+  return <Field label="Designation" name="designation" defaultValue={defaultValue} placeholder="Lecturer" maxLength={120} autoComplete="off" />;
+}

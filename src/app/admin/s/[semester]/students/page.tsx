@@ -67,7 +67,7 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
             <EmptyState title="No student found">Check the spelling, or choose “All students”.</EmptyState>
           ) : (
             <>
-              {canEdit && <p className="text-xs text-muted">Choose another group in the column “Group” and press Save. A leader stays until the team has another leader.</p>}
+              {canEdit && <p className="text-xs text-muted">Choose another group, “No group” or “+ New group” in the column “Group” and press Save. The first student of a new group leads it.</p>}
               <StudentTable students={students} groups={groups} semesterId={semester.id} canEdit={canEdit} />
             </>
           )}

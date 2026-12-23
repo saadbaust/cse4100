@@ -1,24 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { Field, FormPart, SelectField } from "@/components/form";
+import { Field, FormPart } from "@/components/form";
 import type { PlacementInput } from "@/lib/registration";
 
-export type Company = { id: string; name: string; website: string | null; address: string };
 export type PlacementValues = {
-  companyId: string | null;
   companyName: string;
   website: string | null;
   address: string;
-} & Omit<PlacementInput, "company">;
+  startsOn: string | null;
+  endsOn: string | null;
+} & Omit<PlacementInput, "company" | "startsOn" | "endsOn">;
 
 /** Reads the fields below from a form. */
 export function readPlacement(form: FormData): PlacementInput {
   const text = (name: string) => String(form.get(name) ?? "");
   return {
-    company: text("companyId")
-      ? { kind: "saved", id: text("companyId") }
-      : { kind: "new", name: text("companyName"), website: text("website"), address: text("address") },
+    company: { name: text("companyName"), website: text("website"), address: text("address") },
     contactName: text("contactName"),
     contactDesignation: text("contactDesignation"),
     contactEmail: text("contactEmail"),
@@ -29,35 +26,15 @@ export function readPlacement(form: FormData): PlacementInput {
   };
 }
 
-type Props = { companies: Company[]; values?: PlacementValues; titles: [string, string] };
+type Props = { values?: PlacementValues; titles: [string, string] };
 
-export function PlacementFields({ companies, values, titles }: Props) {
-  const [companyId, setCompanyId] = useState(companies.find(({ id }) => id === values?.companyId)?.id ?? "");
-  const company = companies.find(({ id }) => id === companyId);
+export function PlacementFields({ values, titles }: Props) {
   return (
     <>
       <FormPart title={titles[0]}>
-        {companies.length > 0 && (
-          <SelectField
-            label="Company"
-            name="companyId"
-            value={companyId}
-            onChange={(event) => setCompanyId(event.currentTarget.value)}
-            options={[{ value: "", label: "Add a new company" }, ...companies.map(({ id, name }) => ({ value: id, label: name }))]}
-          />
-        )}
-        {company ? (
-          <p className="break-words text-muted">
-            {company.address}
-            {company.website && <span className="block">{company.website}</span>}
-          </p>
-        ) : (
-          <>
-            <Field label="Company name" name="companyName" defaultValue={values?.companyName ?? ""} autoComplete="organization" required maxLength={150} />
-            <Field label="Website (optional)" name="website" defaultValue={values?.website ?? ""} inputMode="url" autoCapitalize="none" maxLength={200} />
-            <Field label="Company address" name="address" defaultValue={values?.address ?? ""} autoComplete="off" required maxLength={300} />
-          </>
-        )}
+        <Field label="Company name" name="companyName" defaultValue={values?.companyName ?? ""} autoComplete="organization" required maxLength={150} />
+        <Field label="Website (optional)" name="website" defaultValue={values?.website ?? ""} inputMode="url" autoCapitalize="none" maxLength={200} />
+        <Field label="Company address" name="address" defaultValue={values?.address ?? ""} autoComplete="off" required maxLength={300} />
         <div className="grid gap-4 sm:grid-cols-2">
         <Field label="HR or contact person" name="contactName" defaultValue={values?.contactName ?? ""} autoComplete="off" required maxLength={120} />
         <Field label="Designation" name="contactDesignation" defaultValue={values?.contactDesignation ?? ""} autoComplete="off" required maxLength={120} />

@@ -10,6 +10,7 @@ import { addPerson, newPersonSchema, personSchema, removePerson, updatePerson } 
 const read = (form: FormData) => ({
   name: form.get("name"),
   email: form.get("email"),
+  designation: form.get("designation") ?? "",
   role: form.get("role"),
   semesterIds: form.getAll("semesterIds"),
 });

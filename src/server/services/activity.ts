@@ -35,6 +35,7 @@ type Action =
   | "Rejected a team"
   | "Undid an approval"
   | "Verified a company"
+  | "Created a group"
   | "Changed a team"
   | "Deleted a team"
   | "Changed the team leader"
