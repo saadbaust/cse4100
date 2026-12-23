@@ -89,9 +89,6 @@ test("forms are uploaded once and filled in for each team", async () => {
   await files.nth(2).setInputFiles(word("rubrics.docx", ["Rubrics for everyone"]));
   await save(2);
   await expect(owner.getByRole("link", { name: "rubrics.docx" })).toBeVisible();
-  await owner.getByLabel("Empty space at the top, in cm").fill("4.5");
-  await owner.getByRole("button", { name: "Save space" }).click();
-  await expect(owner.getByText("Saved.").last()).toBeVisible();
   await noProblems(owner);
 
   await openTeam("990101");
@@ -141,7 +138,8 @@ test("a teacher can print, but only in assigned semesters, and leaders can't at 
   expect(await status(leader, `/api/forms/${semesters.assigned.id}/letter`)).toBe(404);
   expect((await fetch(`${baseURL}/api/forms/${semesters.assigned.id}/letter`)).status).toBe(404);
   await teacher.goto(`${semester}/settings/forms`);
-  await expect(teacher.getByRole("button", { name: "Save file" })).toHaveCount(0);
+  await expect(teacher.getByRole("button", { name: "Save file" })).toHaveCount(3);
+  await expect(teacher.getByText("An admin enters the Head.")).toBeVisible();
   await teacher.goto("/admin/settings");
   await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

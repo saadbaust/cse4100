@@ -6,13 +6,20 @@ import { getDb, type Transaction } from "@/server/db";
 import { semesters, semesterTeachers, staff, users } from "@/server/db/schema";
 import { logActivity } from "./activity";
 import { UserError } from "./errors";
+import { requireEditable } from "./semesters";
 import { lockSettings } from "./setup";
+
+export const ROLES = ["teacher", "admin", "super-admin"] as const;
+export type Role = (typeof ROLES)[number];
+const rights = (role: Role) => ({ isSuperAdmin: role === "super-admin", isAdmin: role === "admin" });
+export const roleOf = (person: { isSuperAdmin: boolean; isAdmin: boolean }): Role =>
+  person.isSuperAdmin ? "super-admin" : person.isAdmin ? "admin" : "teacher";
 
 const name = z.string().trim().min(2, "Enter the name.").max(120, "The name is too long.");
 
 export const personSchema = z.object({
   name,
-  isSuperAdmin: z.boolean(),
+  role: z.enum(ROLES, "Choose a role."),
   semesterIds: z.array(z.uuid()).max(200),
 });
 export const newPersonSchema = personSchema.extend({
@@ -40,6 +47,8 @@ export async function listPeople() {
         name: shownName,
         email: users.email,
         isSuperAdmin: staff.isSuperAdmin,
+        isAdmin: staff.isAdmin,
+        designation: staff.designation,
         lastSignInAt: users.lastSignInAt,
       })
       .from(staff)
@@ -50,7 +59,7 @@ export async function listPeople() {
       .from(semesterTeachers)
       .innerJoin(semesters, eq(semesters.id, semesterTeachers.semesterId)),
   ]);
-  return people.map((person) => ({ ...person, semesters: assigned.filter((row) => row.userId === person.userId) }));
+  return people.map((person) => ({ ...person, role: roleOf(person), semesters: assigned.filter((row) => row.userId === person.userId) }));
 }
 
 export async function findPerson(userId: string) {
@@ -66,6 +75,18 @@ async function assign(tx: Transaction, userId: string, semesterIds: string[]) {
   }
 }
 
+/** Admins manage everyone except super admins. The rights are read again while the settings are locked. */
+async function requireRight(tx: Transaction, actorId: string, roles: (Role | undefined)[]) {
+  const [actor] = await tx.select().from(staff).where(eq(staff.userId, actorId));
+  if (!actor?.isSuperAdmin && !actor?.isAdmin) throw new UserError("You are not an admin any more.");
+  if (roles.includes("super-admin") && !actor.isSuperAdmin) throw new UserError("Only a super admin can do this.");
+}
+
+async function currentRole(tx: Transaction, userId: string) {
+  const [row] = await tx.select().from(staff).where(eq(staff.userId, userId));
+  return row && roleOf(row);
+}
+
 /** Call only after lockSettings, so that two people can't remove each other at the same moment. */
 async function requireAnotherSuperAdmin(tx: Transaction, userId: string) {
   const others = await tx
@@ -78,12 +99,14 @@ async function requireAnotherSuperAdmin(tx: Transaction, userId: string) {
 
 export async function addPerson(values: z.output<typeof newPersonSchema>, actorId: string) {
   await getDb().transaction(async (tx) => {
+    await lockSettings(tx);
+    await requireRight(tx, actorId, [values.role]);
     await tx.insert(users).values({ email: values.email, name: values.name }).onConflictDoNothing();
     const [user] = await tx.select().from(users).where(eq(users.email, values.email));
     if (user!.blockedAt) throw new UserError("This Google account is blocked. Unblock it first.");
     const added = await tx
       .insert(staff)
-      .values({ userId: user!.id, isSuperAdmin: values.isSuperAdmin, displayName: values.name })
+      .values({ userId: user!.id, ...rights(values.role), displayName: values.name })
       .onConflictDoNothing()
       .returning();
     if (added.length === 0) throw new UserError("This person is already in the list.");
@@ -95,10 +118,11 @@ export async function addPerson(values: z.output<typeof newPersonSchema>, actorI
 export async function updatePerson(userId: string, values: z.output<typeof personSchema>, actorId: string) {
   await getDb().transaction(async (tx) => {
     await lockSettings(tx);
-    if (!values.isSuperAdmin) await requireAnotherSuperAdmin(tx, userId);
+    await requireRight(tx, actorId, [values.role, await currentRole(tx, userId)]);
+    if (values.role !== "super-admin") await requireAnotherSuperAdmin(tx, userId);
     const changed = await tx
       .update(staff)
-      .set({ isSuperAdmin: values.isSuperAdmin, displayName: values.name })
+      .set({ ...rights(values.role), displayName: values.name })
       .where(eq(staff.userId, userId))
       .returning();
     if (changed.length === 0) throw new UserError("This person was already removed.");
@@ -111,9 +135,24 @@ export async function updatePerson(userId: string, values: z.output<typeof perso
 export async function removePerson(userId: string, actorId: string) {
   await getDb().transaction(async (tx) => {
     await lockSettings(tx);
+    await requireRight(tx, actorId, [await currentRole(tx, userId)]);
     await requireAnotherSuperAdmin(tx, userId);
     const [removed] = await tx.delete(staff).where(eq(staff.userId, userId)).returning();
     if (removed) await logActivity(tx, "Removed a person", actorId, { detail: removed.displayName ?? undefined });
+  });
+}
+
+/** Assigns one course teacher to a semester, or takes the semester away. */
+export async function setTeacher(semesterId: string, userId: string, assigned: boolean, actorId: string) {
+  await getDb().transaction(async (tx) => {
+    await lockSettings(tx);
+    await requireRight(tx, actorId, []);
+    await requireEditable(tx, semesterId);
+    const [person] = await tx.select().from(staff).where(eq(staff.userId, userId));
+    if (!person) throw new UserError("Choose a person from the list.");
+    if (assigned) await tx.insert(semesterTeachers).values({ semesterId, userId }).onConflictDoNothing();
+    else await tx.delete(semesterTeachers).where(and(eq(semesterTeachers.semesterId, semesterId), eq(semesterTeachers.userId, userId)));
+    await logActivity(tx, "Changed a person", actorId, { semesterId, detail: person.displayName ?? undefined });
   });
 }
 

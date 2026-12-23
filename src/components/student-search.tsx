@@ -86,10 +86,10 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef 
   const input = inputRef ?? field;
   return (
     <div className="relative">
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className="block text-xs font-medium text-muted">
         {label}
       </label>
-      <p id={`${id}-hint`} className="text-sm text-muted">
+      <p id={`${id}-hint`} className="text-xs text-muted">
         {hint}
       </p>
       <input
@@ -108,7 +108,7 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef 
         value={text}
         onChange={(event) => change(event.currentTarget)}
         onKeyDown={useKey}
-        className="mt-1 block min-h-11 w-full rounded-lg border border-muted bg-white px-3"
+        className="mt-1 block min-h-11 w-full rounded-md border border-field bg-white px-2.5 text-base shadow-xs sm:min-h-8.5 sm:text-sm"
       />
       <ul
         id={`${id}-list`}
@@ -134,12 +134,12 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef 
               <span className="min-w-0 break-words">
                 <span className="font-medium">{student.studentId}</span> {student.name}
               </span>
-              {disabled && <span className="shrink-0 text-sm">{disabled}</span>}
+              {disabled && <span className="shrink-0 text-xs">{disabled}</span>}
             </li>
           );
         })}
       </ul>
-      <p role="status" className="text-sm text-muted">
+      <p role="status" className="text-xs text-muted">
         {results.length > 0 ? <span className="sr-only">{results.length} students found.</span> : note}
       </p>
     </div>

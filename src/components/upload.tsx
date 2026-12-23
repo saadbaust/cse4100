@@ -48,7 +48,7 @@ export function UploadProgress({ percent }: { percent: number }) {
   return (
     <div>
       <progress value={percent} max={100} aria-label="Upload progress" className="h-3 w-full accent-green" />
-      <p className="text-sm text-muted">{percent < 100 ? `${percent}% sent` : "Checking the file…"}</p>
+      <p className="text-xs text-muted">{percent < 100 ? `${percent}% sent` : "Checking the file…"}</p>
     </div>
   );
 }

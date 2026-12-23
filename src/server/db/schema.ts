@@ -85,12 +85,14 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-/** Super admins and course teachers. */
+/** Super admins, admins and course teachers. */
 export const staff = pgTable("staff", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id),
   isSuperAdmin: boolean("is_super_admin").notNull().default(false),
+  /** Can do everything except deciding who is super admin. */
+  isAdmin: boolean("is_admin").notNull().default(false),
   /** Shown on the home page. Empty means: use the name from Google. */
   displayName: text("display_name"),
   designation: text("designation"),
@@ -117,8 +119,6 @@ export const semesters = pgTable(
     /** Registrations before this moment do not count towards the hourly limit. */
     registrationResumedAt: time("registration_resumed_at"),
     documentsDueAt: time("documents_due_at"),
-    /** Free space at the top of printed forms, for the letterhead. Empty means: as in the Word file. */
-    padTopMargin: integer("pad_top_margin_mm"),
     /** Who signs the letter. Empty means: the assigned course teacher. */
     letterTeacher: text("letter_teacher"),
     letterTeacherTitle: text("letter_teacher_title"),
@@ -129,7 +129,6 @@ export const semesters = pgTable(
   (table) => [
     check("semesters_dates_in_order", sql`${table.registrationClosesAt} > ${table.registrationOpensAt}`),
     check("semesters_registrations_per_hour", sql`${table.registrationsPerHour} BETWEEN 1 AND 1000`),
-    check("semesters_pad_top_margin", sql`${table.padTopMargin} BETWEEN 0 AND 150`),
   ],
 );
 

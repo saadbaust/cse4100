@@ -5,7 +5,7 @@ import { getDb } from "@/server/db";
 import { semesters, semesterTeachers, staff, teamPlacements } from "@/server/db/schema";
 import type { Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, listRequests } from "@/server/services/change-requests";
-import { fillTeamForm, listFormFiles, readFormFile, saveFormFile, saveHead, saveLetterTeacher, savePadMargin } from "@/server/services/forms";
+import { fillTeamForm, listFormFiles, readFormFile, saveFormFile, saveHead, saveLetterTeacher } from "@/server/services/forms";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
 import { archiveSemester, createSemester, semesterSchema } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
@@ -109,7 +109,6 @@ describe("printed forms", () => {
     const team = await approved("a", 0, [1, 2], { company: { kind: "new", name: "A & B <Ltd>", website: "", address: "Road 1" } });
     await save("letter", letter);
     await save("marks", marks);
-    await savePadMargin(semester.id, 50, admin.userId);
     const fresh = (await getDb().select().from(semesters))[0]!;
     const filled = (await fillTeamForm(fresh, "letter", team.id))!;
     expect(filled.name).toBe("Group 01 - Application letter.docx");
@@ -121,7 +120,7 @@ describe("printed forms", () => {
     expect(readWord(sheets.data).filter(Boolean)).toEqual([
       "Name: O'Invented রহিম", "ID: ____", "Name: Invented Student 2", "ID: ____", "Name: Invented Student 3", "ID: ____",
     ]);
-    expect(readXml(sheets.data).match(/w:top="2835"/g)).toHaveLength(3);
+    expect(readXml(sheets.data).match(/w:top="1440"/g)).toHaveLength(3);
   });
 
   it("take the course teacher of the semester and the Head from the settings", async () => {
@@ -164,12 +163,10 @@ describe("printed forms", () => {
 
   it("are copied to a new semester", async () => {
     await save("letter", letter);
-    await savePadMargin(semester.id, 45, admin.userId);
     const values = semesterSchema.parse({
       name: "Next", courseCode: "XYZ 1234", registrationOpensAt: "", registrationClosesAt: "", documentsDueAt: "", registrationSwitch: "closed", registrationsPerHour: "30",
     });
-    const id = await createSemester(values, admin.userId);
+    const id = await createSemester(values, admin);
     expect(await listFormFiles(id)).toMatchObject([{ kind: "letter", name: "letter.docx" }]);
-    expect((await getDb().select().from(semesters).where(eq(semesters.id, id)))[0]!.padTopMargin).toBe(45);
   });
 });

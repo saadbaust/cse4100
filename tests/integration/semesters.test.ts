@@ -21,7 +21,7 @@ import {
   updateSemester,
 } from "@/server/services/semesters";
 import { getAppIdentity } from "@/server/services/settings";
-import { addPerson, listPeople, removePerson, updateOwnContact, updatePerson } from "@/server/services/staff";
+import { addPerson, listPeople, removePerson, setTeacher, updateOwnContact, updatePerson } from "@/server/services/staff";
 import {
   addStudent,
   compareStudents,
@@ -62,15 +62,15 @@ const student = (studentId: string, name = "Invented Student", section = "") =>
   studentSchema.parse({ studentId, name, section });
 
 async function teacher(name: string, semesterIds: string[] = []) {
-  await addPerson({ name, email: `${name}@example.test`, isSuperAdmin: false, semesterIds }, owner.userId);
+  await addPerson({ name, email: `${name}@example.test`, role: "teacher" as const, semesterIds }, owner.userId);
   const person = (await listPeople()).find((row) => row.name === name)!;
   return (await findViewer(person.userId))!;
 }
 
 describe("semesters", () => {
   it("shows teachers only their own semesters", async () => {
-    const mine = await createSemester(values("Mine"), owner.userId);
-    const other = await createSemester(values("Other"), owner.userId);
+    const mine = await createSemester(values("Mine"), owner);
+    const other = await createSemester(values("Other"), owner);
     const viewer = await teacher("teacher", [mine]);
     expect((await listSemesters(viewer)).map((row) => row.name)).toEqual(["Mine"]);
     expect(await findSemester(viewer, mine)).toMatchObject({ name: "Mine" });
@@ -81,20 +81,20 @@ describe("semesters", () => {
   });
 
   it("starts the next semester with the settings of the last one", async () => {
-    await createSemester(values("First", { courseCode: "ABC-1", registrationsPerHour: "45" }), owner.userId);
+    await createSemester(values("First", { courseCode: "ABC-1", registrationsPerHour: "45" }), owner);
     expect(await suggestedSettings()).toEqual({ courseCode: "ABC-1", registrationsPerHour: 45 });
   });
 
   it("refuses a repeated name and dates in the wrong order", async () => {
-    await createSemester(values("Same"), owner.userId);
-    await expect(createSemester(values("Same"), owner.userId)).rejects.toThrow("already has this name");
+    await createSemester(values("Same"), owner);
+    await expect(createSemester(values("Same"), owner)).rejects.toThrow("already has this name");
     expect(() =>
       values("X1", { registrationOpensAt: "2027-01-10T10:00", registrationClosesAt: "2027-01-09T10:00" }),
     ).toThrow("close after it opens");
   });
 
   it("makes everything in an archived semester read-only", async () => {
-    const id = await createSemester(values("Old"), owner.userId);
+    const id = await createSemester(values("Old"), owner);
     await addStudent(id, student("1001"), owner.userId);
     const [saved] = await listStudents(id);
     await archiveSemester(id, owner.userId);
@@ -129,7 +129,7 @@ describe("semesters", () => {
 
 describe("home page", () => {
   it("shows contacts and dates, but never the course code or a hidden phone number", async () => {
-    const id = await createSemester(values("Public", { documentsDueAt: "2027-03-01T17:00" }), owner.userId);
+    const id = await createSemester(values("Public", { documentsDueAt: "2027-03-01T17:00" }), owner);
     const viewer = await teacher("teacher", [id]);
     const contact = { name: "Shown Name", designation: "Lecturer", phone: "+880 1000 000000", showPhone: false };
     await updateOwnContact(viewer.userId, contact);
@@ -146,8 +146,8 @@ describe("home page", () => {
   });
 
   it("keeps showing the open semester while the next one is prepared", async () => {
-    await createSemester(values("Running", { registrationSwitch: "open" }), owner.userId);
-    await createSemester(values("Next"), owner.userId);
+    await createSemester(values("Running", { registrationSwitch: "open" }), owner);
+    await createSemester(values("Next"), owner);
     await getDb().insert(googleConnections).values({
       purpose: "drive",
       accountId: "invented",
@@ -161,10 +161,10 @@ describe("home page", () => {
 describe("people", () => {
   it("never loses the last super admin, even when two remove each other at the same moment", async () => {
     await expect(removePerson(owner.userId, owner.userId)).rejects.toThrow("last super admin");
-    const demoted = { name: "Owner", isSuperAdmin: false, semesterIds: [] };
+    const demoted = { name: "Owner", role: "teacher" as const, semesterIds: [] };
     await expect(updatePerson(owner.userId, demoted, owner.userId)).rejects.toThrow("last super admin");
 
-    const second = { name: "second", email: "second@example.test", isSuperAdmin: true, semesterIds: [] };
+    const second = { name: "second", email: "second@example.test", role: "super-admin" as const, semesterIds: [] };
     await addPerson(second, owner.userId);
     const other = (await listPeople()).find((row) => row.name === "second")!;
     const results = await Promise.allSettled([
@@ -175,11 +175,43 @@ describe("people", () => {
     expect(await listPeople()).toHaveLength(1);
   });
 
+  it("lets admins manage everyone except super admins", async () => {
+    await addPerson({ name: "admin", email: "admin@example.test", role: "admin", semesterIds: [] }, owner.userId);
+    const id = (await listPeople()).find((row) => row.name === "admin")!.userId;
+    const admin = (await findViewer(id))!;
+    expect(admin).toMatchObject({ isAdmin: true, isSuperAdmin: false });
+    await createSemester(values("S1"), owner);
+    expect(await listSemesters(admin)).toHaveLength(1);
+
+    const add = (name: string, role: "teacher" | "admin" | "super-admin", actor: string) =>
+      addPerson({ name, email: `${name}@example.test`, role, semesterIds: [] }, actor);
+    await add("second", "admin", admin.userId);
+    await expect(add("third", "super-admin", admin.userId)).rejects.toThrow("Only a super admin");
+    await expect(updatePerson(admin.userId, { name: "admin", role: "super-admin", semesterIds: [] }, admin.userId)).rejects.toThrow("Only a super admin");
+    await expect(updatePerson(owner.userId, { name: "x", role: "teacher", semesterIds: [] }, admin.userId)).rejects.toThrow("Only a super admin");
+    await expect(removePerson(owner.userId, admin.userId)).rejects.toThrow("Only a super admin");
+    const helper = await teacher("helper");
+    await expect(add("fourth", "teacher", helper.userId)).rejects.toThrow("not an admin");
+    await expect(removePerson(admin.userId, helper.userId)).rejects.toThrow("not an admin");
+  });
+
+  it("gives a teacher the semester they create, and only admins assign others", async () => {
+    const [first, second] = [await teacher("first"), await teacher("second")];
+    const id = await createSemester(values("Mine"), first);
+    expect((await listSemesters(first)).map(({ name }) => name)).toEqual(["Mine"]);
+    expect(await findSemester(second, id)).toBeNull();
+    await expect(setTeacher(id, second.userId, true, first.userId)).rejects.toThrow("not an admin");
+    await setTeacher(id, second.userId, true, owner.userId);
+    expect(await findSemester(second, id)).not.toBeNull();
+    await setTeacher(id, second.userId, false, owner.userId);
+    expect(await findSemester(second, id)).toBeNull();
+  });
+
   it("removes a teacher's rights at once", async () => {
-    const id = await createSemester(values("S1"), owner.userId);
+    const id = await createSemester(values("S1"), owner);
     const viewer = await teacher("teacher", [id]);
     await removePerson(viewer.userId, owner.userId);
-    expect(await findViewer(viewer.userId)).toMatchObject({ isStaff: false, isSuperAdmin: false });
+    expect(await findViewer(viewer.userId)).toMatchObject({ isStaff: false, isAdmin: false, isSuperAdmin: false });
     expect(await findSemester(viewer, id)).toBeNull();
   });
 
@@ -191,7 +223,7 @@ describe("people", () => {
 
 describe("students", () => {
   it("compares and saves an upload without removing anyone", async () => {
-    const id = await createSemester(values("S1"), owner.userId);
+    const id = await createSemester(values("S1"), owner);
     await saveStudentList(id, [student("1001", "A", "X"), student("1002", "B"), student("1003", "C")], owner.userId);
     const upload = [student("1001", "A"), student("1002", "B new"), student("1004", "রহিম O'Brien")];
     expect(await compareStudents(id, upload)).toEqual({
@@ -209,14 +241,14 @@ describe("students", () => {
   });
 
   it("allows the same student in two semesters, but only once in each", async () => {
-    const [first, second] = [await createSemester(values("S1"), owner.userId), await createSemester(values("S2"), owner.userId)];
+    const [first, second] = [await createSemester(values("S1"), owner), await createSemester(values("S2"), owner)];
     await addStudent(first, student("1001"), owner.userId);
     await addStudent(second, student("1001"), owner.userId);
     await expect(addStudent(first, student("1001"), owner.userId)).rejects.toThrow("already in the list");
   });
 
   it("can't change a student through another semester's address", async () => {
-    const [first, second] = [await createSemester(values("S1"), owner.userId), await createSemester(values("S2"), owner.userId)];
+    const [first, second] = [await createSemester(values("S1"), owner), await createSemester(values("S2"), owner)];
     await addStudent(first, student("1001"), owner.userId);
     const [saved] = await listStudents(first);
     await removeStudent(second, saved!.id, owner.userId);
@@ -225,7 +257,7 @@ describe("students", () => {
   });
 
   it("searches for special characters as plain text", async () => {
-    const id = await createSemester(values("S1"), owner.userId);
+    const id = await createSemester(values("S1"), owner);
     await saveStudentList(id, [student("1001", "Hundred% Sure"), student("1002", "Someone")], owner.userId);
     expect(await listStudents(id, "%")).toHaveLength(1);
     expect(await listStudents(id, "SOME")).toHaveLength(1);

@@ -43,14 +43,6 @@ export async function saveFormFile(semesterId: string, kind: FormKind, file: { n
   });
 }
 
-export async function savePadMargin(semesterId: string, padTopMargin: number | null, userId: string) {
-  await getDb().transaction(async (tx) => {
-    await requireEditable(tx, semesterId);
-    await tx.update(semesters).set({ padTopMargin }).where(eq(semesters.id, semesterId));
-    await logActivity(tx, "Changed a printed form", userId, { semesterId, detail: "Top margin" });
-  });
-}
-
 /** For the letters of one semester. */
 export async function saveLetterTeacher(semesterId: string, { name, title }: Signer, userId: string) {
   await getDb().transaction(async (tx) => {
@@ -155,6 +147,6 @@ export async function fillTeamForm(semester: Semester, kind: "letter" | "marks",
   return {
     name: cleanName(`${group} - ${FORMS[kind].title}`) + ".docx",
     mimeType: WORD,
-    data: fillWordFile(file.data, { values, copies, topMargin: semester.padTopMargin }),
+    data: fillWordFile(file.data, { values, copies }),
   };
 }

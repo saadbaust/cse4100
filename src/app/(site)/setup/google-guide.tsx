@@ -6,7 +6,7 @@ import { CONNECT_CALLBACK, LOGIN_CALLBACK } from "@/server/services/google-login
 function Address({ text, what }: { text: string; what: string }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
-      <code className="min-w-0 rounded-lg bg-page px-3 py-2 text-sm break-all">{text}</code>
+      <code className="min-w-0 rounded-lg bg-page px-3 py-2 text-xs break-all">{text}</code>
       <CopyButton text={text} what={what} />
     </div>
   );

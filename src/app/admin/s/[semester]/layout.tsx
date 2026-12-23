@@ -1,30 +1,44 @@
-import { Label, Message } from "@/components/ui";
+import Link from "next/link";
+import { Tabs } from "@/components/tabs";
+import { Label, Message, quietButtonClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { requireSemester } from "@/server/auth/viewer";
+import { isDriveReady } from "@/server/services/google-connections";
+import { registrationState } from "@/server/services/semesters";
 
 export default async function SemesterLayout({ children, params }: LayoutProps<"/admin/s/[semester]">) {
-  const { viewer, semester } = await requireSemester((await params).semester);
+  const { semester } = await requireSemester((await params).semester);
+  const registration = registrationState(semester, await isDriveReady());
+  const base = `/admin/s/${semester.id}`;
   return (
-    <>
-      <p className="mb-4">
-        <span className="sr-only">Semester: </span>
-        <Label tone="success">{semester.name}</Label>
-      </p>
-      {semester.archivedAt && (
-        <div className="mb-5">
-          <Message tone="info">This semester is archived. You can read and search it, but nothing can be changed.</Message>
-        </div>
-      )}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="sr-only">Semester: </span>
+          <span className="text-lg font-bold">{semester.name}</span>
+          {semester.archivedAt ? <Label tone="neutral">Archived</Label> : <Label tone={registration.open ? "success" : "neutral"}>{registration.label}</Label>}
+        </p>
+        <Link href="/admin" className={quietButtonClass}>
+          All semesters
+        </Link>
+      </div>
+      <Tabs
+        label="Semester"
+        tabs={[
+          { label: "Dashboard", href: base, exact: true },
+          { label: "Teams", href: `${base}/teams` },
+          { label: "Students", href: `${base}/students` },
+          { label: "Settings", href: `${base}/settings` },
+        ]}
+      />
+      {semester.archivedAt && <Message tone="info">This semester is archived. You can read and search it, but nothing can be changed.</Message>}
       {semester.registrationPausedAt && !semester.archivedAt && (
-        <div className="mb-5">
-          <Message tone="warning">
-            Registration was paused on {formatDateTime(semester.registrationPausedAt)}, because more than{" "}
-            {semester.registrationsPerHour} teams registered within an hour. Check that the teams are real.{" "}
-            {viewer.isSuperAdmin ? "Then resume it in the semester settings." : "Then ask a super admin to resume it."}
-          </Message>
-        </div>
+        <Message tone="warning">
+          Registration was paused on {formatDateTime(semester.registrationPausedAt)}, because more than {semester.registrationsPerHour} teams
+          registered within an hour. Check that the teams are real. Then resume it in the semester settings.
+        </Message>
       )}
-      {children}
-    </>
+      <div>{children}</div>
+    </div>
   );
 }

@@ -7,7 +7,7 @@ export function Details({ rows }: { rows: [label: string, value: ReactNode][] })
       {rows.map(([label, value]) =>
         value ? (
           <div key={label} className="min-w-0">
-            <dt className="text-sm text-muted">{label}</dt>
+            <dt className="text-xs text-muted">{label}</dt>
             <dd className="font-medium">{value}</dd>
           </div>
         ) : null,

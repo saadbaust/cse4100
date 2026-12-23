@@ -28,7 +28,7 @@ export default async function StudentPage({ params }: PageProps<"/admin/s/[semes
         submit="Remove this student"
         busy="Removing…"
         confirm={`Remove ${student.studentId}, ${student.name}, from this semester?`}
-        quiet
+        look="danger"
       />
       <Link href={`/admin/s/${semester.id}/students`} className={linkClass}>
         Back to the student list

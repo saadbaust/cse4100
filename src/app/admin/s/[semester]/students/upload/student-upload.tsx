@@ -50,7 +50,7 @@ export function StudentUpload({ semesterId }: { semesterId: string }) {
   return (
     <div className="space-y-5">
       <Card>
-        <h2 className="mb-3 text-lg font-semibold">1. Choose the file</h2>
+        <h2 className="mb-3 text-base font-semibold">1. Choose the file</h2>
         <form
           className="space-y-4"
           method="post"
@@ -76,7 +76,7 @@ export function StudentUpload({ semesterId }: { semesterId: string }) {
 
       {table && columns && (
         <Card className="space-y-4">
-          <h2 className="text-lg font-semibold">2. Check the columns</h2>
+          <h2 className="text-base font-semibold">2. Check the columns</h2>
           <ColumnChoice table={table} columns={columns} onChange={chooseColumns} />
           {!mapped && <Message tone="warning">Choose the columns that hold the student ID and the name.</Message>}
           {checked && (
@@ -106,7 +106,7 @@ export function StudentUpload({ semesterId }: { semesterId: string }) {
 
       {comparison && list && (
         <Card className="space-y-4">
-          <h2 className="text-lg font-semibold">3. Save</h2>
+          <h2 className="text-base font-semibold">3. Save</h2>
           <ul className="list-disc space-y-1 pl-5">
             <li>{plural(comparison.added, "new student")} will be added.</li>
             <li>{plural(comparison.changed.length, "saved student")} will be changed.</li>

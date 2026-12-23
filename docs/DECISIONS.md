@@ -54,7 +54,7 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 36 | The app runs in Vercel's Singapore region. | The database is there, and it is close to Bangladesh. |
 | 37 | Other `vercel.app` addresses of the project redirect to the main one. | Google login works only on registered addresses. |
 | 38 | The Google test sends the app's real login address. | Google rejects an invented address before it looks at the Client ID. It also lets the wizard say when the address is missing in Google. |
-| 39 | Only super admins change semester settings and dates. Assigned teachers can read them. Teachers manage the student list. | The roles table gives opening and closing a semester to super admins only. |
+| 39 | Replaced by 90. Only super admins change semester settings and dates. Assigned teachers can read them. Teachers manage the student list. | The roles table gives opening and closing a semester to super admins only. |
 | 40 | An upload adds new students and updates known ones. It never removes anyone. Rows with the same ID but different names are refused. | A short or wrong file must not delete students. |
 | 41 | An archived semester can't be opened again. The app asks for confirmation first. | Archived records should stay as they were. |
 | 42 | The home page shows the semester whose registration is open, or else the newest one that is not archived. | The next semester can be prepared while the last one is still open. |
@@ -91,17 +91,25 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 73 | There are three downloads for each approved team: one letter for the team, mark sheets with one page for each student, and the rubrics page, which is the same for everyone. This replaces "one form per student" in the spec. | Owner's choice. The letter and the mark sheets go on the pad, the rubrics on normal paper. |
 | 74 | On the mark sheet, only the student's name is filled in. Other words are available if the owner wants more later. | Owner's choice. |
 | 75 | The app makes Word files, not PDF. | Word files print directly and can still be corrected. A PDF would need a large extra program that the free hosting can't run. |
-| 76 | The space for the letterhead is one number for each semester. It is used for the letter and the mark sheets. | Asked for in the spec as an adjustable top margin. |
+| 76 | Replaced by 97. The space for the letterhead is one number for each semester. It is used for the letter and the mark sheets. | Asked for in the spec as an adjustable top margin. |
 | 77 | Replaced by 84. Email uses its own Google connection. It may be another account than Drive. The app asks only for the right to send. | It can't read any email. |
 | 78 | Replaced by 84. When Google does not answer, an email is marked "Not clear" and is never repeated by itself. A teacher looks in the Sent folder and answers. | A company must not get the same email twice. |
 | 79 | The steps belong to the team's company. A new company starts again from "Approved". | The new company has to be asked too. |
 | 80 | Steps can't be skipped, and the last one can be taken back. | The status is always true. |
 | 81 | Replaced by 84. A reminder is offered 5 days after the last email, so also 5 days after a reminder. | The spec names the first one only. |
 | 82 | Replaced by 84. Leaders get an email when they are approved or rejected, and when the documents are ready. A failed email never stops the decision. The page shows it. | These are listed in section 10 of the spec, and their steps exist now. |
-| 83 | Only super admins change the forms and who signs them. Teachers use them. | Roles table in the spec. |
+| 83 | Replaced by 90. Only super admins change the forms and who signs them. Teachers use them. | Roles table in the spec. |
 | 84 | The app does not send emails. A teacher writes to the company from their own email and presses **Email sent to company**. It needs no preview, no confirmation and no verified company. This replaces the email parts of the spec, also the automatic emails to leaders. | Owner's choice on 23 Dec 2026. |
 | 85 | "Company verified" stays as a separate tick. It adds the company to the list that leaders can choose from. | A company from a fake request must not appear in that list. |
 | 86 | A team without a reply 5 days after the email is still highlighted. The mark goes away when the company confirms or declines. | It works without sending emails. |
 | 87 | The letter is signed by the course teacher of the semester and the Head. The course teacher is entered for each semester. Without an entry, it is the first teacher assigned to it. The Head is entered once in App settings. | Owner's choice. |
 | 88 | A letter is not made while a name or designation is missing. | An unsigned letter must not be printed by accident. |
 | 89 | Work stops after Phase 7. The remaining phases are listed in `TODO.md`. | Owner's choice on 23 Dec 2026. |
+| 90 | There are three roles. **Super admins** can do everything. **Admins** can do the same, except choosing or removing super admins. **Course teachers** create semesters and manage everything inside their own semesters, but not people and app settings. | Owner's choice on 23 Dec 2026. It replaces the roles table of the spec. |
+| 91 | A teacher who creates a semester is assigned to it. Only admins assign teachers to semesters. | Otherwise the teacher could not see the new semester. |
+| 92 | The look follows the owner's "Course Choice" app: 14 px text, small labels, green tabs, white cards and pill labels. On a phone, buttons and fields stay 44 px high. | Owner's choice. Small targets are hard to press on a phone. |
+| 93 | After signing in, people never see the home page. Staff see their list of semesters, and each semester has its own dashboard, teams, students and settings. Settings for the whole app are under "Admin settings". | Owner's choice. |
+| 94 | The home page shows only the card with banner, semester and sign-in. The teachers' contact details and the dates moved to the leader's pages. | Same as the owner's other app. |
+| 95 | The sign-in button is green with the Google logo on a white circle. This replaces Google's standard white button. | Same as the owner's other app. |
+| 96 | Pages that are not built yet are not in the menu. | They made the admin area confusing. |
+| 97 | The pad is A4. The Word files hold the space for the letterhead, 5 cm at the top. There is no margin setting. | Owner's choice on 23 Dec 2026. |

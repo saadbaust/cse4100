@@ -1,13 +1,11 @@
-export function SiteFooter() {
+import { getAppIdentityOrDefault } from "@/server/services/settings";
+
+export async function SiteFooter() {
+  const { title, department } = await getAppIdentityOrDefault();
   return (
-    <footer className="mt-auto px-4 py-6 text-center text-sm text-muted">
-      Dept of CSE. Developed by{" "}
-      <a
-        href="https://saadbaust.github.io"
-        target="_blank"
-        rel="noopener"
-        className="font-bold text-green underline underline-offset-2 hover:text-green-dark"
-      >
+    <footer className="mt-auto border-t border-line bg-white px-4 py-4 text-center text-muted">
+      {department ?? "Dept of CSE"} · {title} · Developed by{" "}
+      <a href="https://saadbaust.github.io" target="_blank" rel="noopener" className="font-bold text-green-dark hover:underline">
         Saad Ahmed
       </a>
     </footer>

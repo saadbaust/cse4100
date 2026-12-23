@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActionForm, Field } from "@/components/form";
 import { Card, EmptyState, Label, Message, PageHeading } from "@/components/ui";
+import { SemesterInfo } from "@/components/semester-info";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { requireUser } from "@/server/auth/viewer";
-import { getRegistration } from "@/server/services/registration";
+import { describeSemester, getPublicSemester } from "@/server/services/semesters";
+import { findOwnTeam, getRegistration } from "@/server/services/registration";
 import { enterCode } from "./actions";
 import { RegistrationForm } from "./registration-form";
 
@@ -16,7 +18,7 @@ function SentRegistration({ team, placement, members }: Omit<Sent, "step">) {
   const leader = members.find(({ id }) => id === team.leaderStudentId);
   const others = members.filter(({ id }) => id !== team.leaderStudentId);
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="space-y-5">
       <PageHeading title="Waiting for approval">Your registration was sent on {formatDateTime(team.submittedAt)}.</PageHeading>
       <Card className="space-y-3">
         <Label tone="warning">Pending</Label>
@@ -26,16 +28,16 @@ function SentRegistration({ team, placement, members }: Omit<Sent, "step">) {
         </p>
       </Card>
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold">What you sent</h2>
+        <h2 className="text-base font-semibold">What you sent</h2>
         <dl className="space-y-4 break-words">
           <div>
-            <dt className="text-sm text-muted">Team leader</dt>
+            <dt className="text-xs text-muted">Team leader</dt>
             <dd className="font-medium">
               {leader?.studentId} {leader?.name}
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">Other members</dt>
+            <dt className="text-xs text-muted">Other members</dt>
             <dd className="font-medium">
               {others.length === 0 && "None"}
               {others.map((member) => (
@@ -46,25 +48,25 @@ function SentRegistration({ team, placement, members }: Omit<Sent, "step">) {
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">Can take more members</dt>
+            <dt className="text-xs text-muted">Can take more members</dt>
             <dd className="font-medium">{team.canTakeMore ? "Yes" : "No"}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">Your phone</dt>
+            <dt className="text-xs text-muted">Your phone</dt>
             <dd className="font-medium">{team.phone}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">Company</dt>
+            <dt className="text-xs text-muted">Company</dt>
             <dd className="font-medium">{placement.companyName}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">Dates</dt>
+            <dt className="text-xs text-muted">Dates</dt>
             <dd className="font-medium">
               {formatDay(placement.startsOn)} to {formatDay(placement.endsOn)}
             </dd>
           </div>
         </dl>
-        <p className="text-muted">Is something wrong? Tell your course teacher. Their contact details are on the home page.</p>
+        <p className="text-muted">Is something wrong? Tell your course teacher. Their contact details are below.</p>
       </Card>
     </div>
   );
@@ -74,6 +76,18 @@ export default async function RegisterPage() {
   const viewer = await requireUser();
   const registration = await getRegistration(viewer.userId);
   if (registration.step === "approved") redirect("/team");
+  const own = await findOwnTeam(viewer.userId);
+  const semester = own ? await describeSemester(own.semester) : await getPublicSemester();
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">
+      <RegisterContent registration={registration} email={viewer.email} />
+      {semester && <SemesterInfo semester={semester} />}
+    </div>
+  );
+}
+
+function RegisterContent({ registration, email }: { registration: Awaited<ReturnType<typeof getRegistration>>; email: string }) {
+  if (registration.step === "approved") return null;
   if (registration.step === "pending") return <SentRegistration {...registration} />;
 
   if (registration.step === "form" && registration.previous) {
@@ -92,7 +106,7 @@ export default async function RegisterPage() {
         </p>
         <RegistrationForm
           companies={registration.companies}
-          email={viewer.email}
+          email={email}
           previous={{
             leader,
             members: members.filter(({ id }) => id !== leader?.id),
@@ -110,7 +124,7 @@ export default async function RegisterPage() {
       <PageHeading title="Register your team">Only the team leader fills in this form, once for the whole team.</PageHeading>
       {registration.step === "closed" && (
         <EmptyState title={registration.label}>
-          The home page shows the dates. If you have a question, ask your course teacher.
+          The dates are on this page. If you have a question, ask your course teacher.
         </EmptyState>
       )}
       {registration.step === "code" && (
@@ -129,7 +143,7 @@ export default async function RegisterPage() {
           </ActionForm>
         </Card>
       )}
-      {registration.step === "form" && <RegistrationForm companies={registration.companies} email={viewer.email} previous={null} />}
+      {registration.step === "form" && <RegistrationForm companies={registration.companies} email={email} previous={null} />}
     </div>
   );
 }

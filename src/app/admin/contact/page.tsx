@@ -11,9 +11,9 @@ export default async function ContactPage() {
   const viewer = await requireStaff();
   const contact = await getOwnContact(viewer.userId);
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-3xl">
       <PageHeading title="My contact details">
-        If you are a course teacher of the current semester, everyone can see these details on the home page.
+        If you are a course teacher of the current semester, team leaders can see these details after they sign in.
       </PageHeading>
       <Card>
         <ActionForm action={saveContact} submit="Save details">
@@ -25,7 +25,7 @@ export default async function ContactPage() {
           </p>
           <Field label="Phone (optional)" name="phone" type="tel" defaultValue={contact.phone ?? ""} maxLength={25} autoComplete="tel" />
           <Checkbox name="showPhone" defaultChecked={contact.showPhone}>
-            Show my phone number on the home page
+            Show my phone number to team leaders
           </Checkbox>
         </ActionForm>
       </Card>

@@ -16,7 +16,7 @@ const TOKEN_PURPOSE = "google-drive-token";
 
 export class NotConnectedError extends UserError {
   constructor() {
-    super("Google Drive is not connected. A super admin has to connect it again in App settings.");
+    super("Google Drive is not connected. An admin has to connect it again in Admin settings.");
   }
 }
 

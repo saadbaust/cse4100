@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Field, SelectField } from "@/components/form";
 import { TeamStatus } from "@/components/team-status";
-import { Card, EmptyState, Label, linkClass, PageHeading, quietButtonClass, TableBox } from "@/components/ui";
+import { Card, EmptyState, Label, linkClass, Numbers, PageHeading, quietButtonClass, TableBox } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
@@ -37,20 +37,15 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
     <div className="space-y-5">
       <PageHeading title="Teams">Approve teams and follow their progress.</PageHeading>
 
-      <dl className="grid grid-cols-3 gap-3">
-        {[
-          ["Assigned", count.assigned],
-          ["Pending", count.pending],
-          ["Without a team", count.without],
-        ].map(([label, value]) => (
-          <div key={label} className="flex flex-col justify-between rounded-xl border border-line bg-white p-3 sm:p-5">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="text-2xl font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Numbers
+        items={[
+          { label: "Students assigned", value: count.assigned },
+          { label: "Students pending", value: count.pending },
+          { label: "Students without a team", value: count.without },
+        ]}
+      />
 
-      <form className="grid items-end gap-3 sm:grid-cols-[1fr_auto_auto]" role="search">
+      <form className="grid items-end gap-3 sm:grid-cols-[minmax(0,24rem)_auto_auto] sm:justify-start" role="search">
         <Field label="Search by ID, name, company or group" name="q" type="search" defaultValue={search} maxLength={100} />
         <SelectField
           label="Show"
@@ -98,7 +93,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                         value={team.id}
                         form="reject-teams"
                         aria-label={`Choose the team of ${team.leader.studentId}`}
-                        className="block size-6 accent-green"
+                        className="block size-6 accent-green sm:size-4"
                       />
                     )}
                   </td>
@@ -108,7 +103,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                   <Link href={`/admin/s/${semester.id}/teams/${team.id}`} className={linkClass}>
                     {team.leader.studentId} {team.leader.name}
                   </Link>
-                  <span className="block text-sm text-muted">{team.members === 1 ? "1 student" : `${team.members} students`}</span>
+                  <span className="block text-xs text-muted">{team.members === 1 ? "1 student" : `${team.members} students`}</span>
                 </td>
                 <td className="min-w-40">{team.companyName}</td>
                 <td>
@@ -129,7 +124,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
 
       {canReject && (
         <Card className="space-y-3">
-          <h2 className="text-lg font-semibold">Reject several teams</h2>
+          <h2 className="text-base font-semibold">Reject several teams</h2>
           <p className="text-muted">
             Tick the teams in the table and write one reason for all of them. Their ID card photos are deleted, and the leaders can
             correct the form.
@@ -141,7 +136,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
             busy="Rejecting…"
             confirm="Reject all ticked teams?"
             clearAfterSaving
-            quiet
+            look="danger"
           >
             <Field label="Reason" name="reason" required maxLength={500} />
           </ActionForm>

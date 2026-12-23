@@ -2,10 +2,13 @@
 
 import { type ComponentProps, type ReactNode, startTransition, useActionState, useId, useRef, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
-import { buttonClass, Card, Message, quietButtonClass } from "@/components/ui";
+import { buttonClass, Card, dangerButtonClass, Message, quietButtonClass } from "@/components/ui";
 import type { FormState } from "@/lib/form-state";
 
-const inputClass = "mt-1 block min-h-11 w-full rounded-lg border border-muted bg-white px-3";
+/** Large enough for a thumb, and small on a computer. Phones zoom in when the text is smaller than 16 px. */
+const inputClass =
+  "mt-1 block min-h-11 w-full rounded-md border border-field bg-white px-2.5 text-base shadow-xs placeholder:text-muted sm:min-h-8.5 sm:text-sm";
+const labelClass = "block text-xs font-medium text-muted";
 
 type FieldProps = ComponentProps<"input"> & { label: string; hint?: ReactNode };
 
@@ -13,20 +16,20 @@ export function Field({ label, hint, ...input }: FieldProps) {
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      {hint && (
-        <p id={`${id}-hint`} className="text-sm text-muted">
-          {hint}
-        </p>
-      )}
       <input
         {...input}
         id={id}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className={`${inputClass} ${input.type === "file" ? "py-2" : ""}`}
+        className={`${inputClass} ${input.type === "file" ? "py-2 sm:py-1" : ""}`}
       />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-xs text-muted">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -72,15 +75,15 @@ export function TextArea({ label, hint, ...area }: ComponentProps<"textarea"> & 
   const isReady = useSyncExternalStore(never, () => true, () => false);
   return (
     <div>
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
+      <textarea rows={3} {...area} readOnly={!isReady} id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={`${inputClass} py-2 sm:py-1.5`} />
       {hint && (
-        <p id={`${id}-hint`} className="text-sm text-muted">
+        <p id={`${id}-hint`} className="mt-1 text-xs text-muted">
           {hint}
         </p>
       )}
-      <textarea rows={3} {...area} readOnly={!isReady} id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={`${inputClass} py-2`} />
     </div>
   );
 }
@@ -91,7 +94,7 @@ export function SelectField({ label, options, ...select }: SelectProps) {
   const id = useId();
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       <select {...select} id={id} className={inputClass}>
@@ -107,8 +110,8 @@ export function SelectField({ label, options, ...select }: SelectProps) {
 
 export function Checkbox({ children, ...input }: ComponentProps<"input">) {
   return (
-    <label className="flex min-h-11 items-center gap-3">
-      <input {...input} type="checkbox" className="size-5 shrink-0 accent-green" />
+    <label className="flex min-h-11 items-center gap-2.5 sm:min-h-8">
+      <input {...input} type="checkbox" className="size-5 shrink-0 accent-green sm:size-4" />
       <span>{children}</span>
     </label>
   );
@@ -123,19 +126,29 @@ type ActionFormProps = {
   confirm?: string;
   /** Empties the fields after saving, for forms that add things to a list. */
   clearAfterSaving?: boolean;
-  quiet?: boolean;
+  /** "quiet" is a white button, "danger" a red one that takes something away. */
+  look?: "quiet" | "danger";
+  /** Puts the fields and the button in one row on a computer. */
+  inline?: boolean;
   /** Lets fields outside the form belong to it. */
   id?: string;
 };
 
+const looks = { quiet: quietButtonClass, danger: dangerButtonClass };
+
 /** Keeps what the person typed when something has to be corrected. React would empty the fields. */
-export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, quiet, id }: ActionFormProps) {
+export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, look, inline, id }: ActionFormProps) {
   const element = useRef<HTMLFormElement>(null);
   const [state, send, pending] = useActionState<FormState, FormData>(async (previous, form) => {
     const result = await action(previous, form);
     if (clearAfterSaving && result.saved) element.current?.reset();
     return result;
   }, {});
+  const button = (
+    <button type="submit" disabled={pending} className={`${look ? looks[look] : buttonClass} w-full disabled:opacity-70 sm:w-auto`}>
+      {pending ? busy : submit}
+    </button>
+  );
   return (
     <form
       ref={element}
@@ -149,12 +162,13 @@ export function ActionForm({ action, submit, busy = "Saving…", children, confi
         startTransition(() => send(form));
       }}
     >
-      {children}
+      <div className={inline ? "space-y-4 sm:flex sm:flex-wrap sm:items-start sm:gap-3 sm:space-y-0 sm:[&>div:not(:last-child)]:min-w-56" : "space-y-4"}>
+        {children}
+        {inline && <div className="sm:pt-5">{button}</div>}
+      </div>
       <FormError message={state.error} />
       <div role="status">{state.saved && !pending && <Message tone="success">{state.saved}</Message>}</div>
-      <button type="submit" disabled={pending} className={`${quiet ? quietButtonClass : buttonClass} w-full disabled:opacity-70 sm:w-auto`}>
-        {pending ? busy : submit}
-      </button>
+      {!inline && button}
     </form>
   );
 }
@@ -164,7 +178,7 @@ export function FormPart({ title, children }: { title: string; children: ReactNo
   return (
     <Card>
       <fieldset className="min-w-0 space-y-4">
-        <legend className="mb-3 text-lg font-semibold">{title}</legend>
+        <legend className="mb-3 text-base font-semibold">{title}</legend>
         {children}
       </fieldset>
     </Card>

@@ -57,6 +57,20 @@
       "when": 1798042073873,
       "tag": "0007_signers_without_email",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798042776296,
+      "tag": "0008_admins",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798043414245,
+      "tag": "0009_no_pad_margin",
+      "breakpoints": true
     }
   ]
 }
