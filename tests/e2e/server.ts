@@ -1,7 +1,11 @@
 // Starts the built app for one test situation: node tests/e2e/server.ts <situation> <port>
 import { spawn } from "node:child_process";
+import pg from "pg";
+import { encryptSecret } from "../../src/server/crypto/vault.ts";
+import { hashRecoveryCode } from "../../src/server/crypto/recovery-code.ts";
 import { runMigrations } from "../../src/server/db/migrations.ts";
 import { createTestDatabase } from "../support/database.ts";
+import { client, people, RECOVERY_CODE } from "../support/invented.ts";
 
 const [situation, port = "3100"] = process.argv.slice(2);
 const env = { ...process.env };
@@ -9,22 +13,45 @@ delete env.DATABASE_URL;
 delete env.VERCEL_ENV;
 let drop = async () => {};
 
-if (situation === "ready") {
+/** A finished setup with one super admin and one course teacher. */
+async function finishedSetup(databaseUrl: string, keyUrl = databaseUrl) {
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  await db.query("INSERT INTO app_settings (setup_completed_at, recovery_code_hash) VALUES (now(), $1)", [
+    hashRecoveryCode(RECOVERY_CODE),
+  ]);
+  await db.query("INSERT INTO google_credentials (client_id, encrypted_secret) VALUES ($1, $2)", [
+    client.clientId,
+    encryptSecret(client.clientSecret, "google-client-secret", keyUrl),
+  ]);
+  for (const [person, isSuperAdmin] of [[people.owner, true], [people.teacher, false]] as const) {
+    const { rows } = await db.query("INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id", [
+      person.email,
+      person.name,
+    ]);
+    await db.query("INSERT INTO staff (user_id, is_super_admin) VALUES ($1, $2)", [rows[0].id, isSuperAdmin]);
+  }
+  await db.end();
+}
+
+if (situation === "ready" || situation === "setup" || situation === "recover") {
   const database = await createTestDatabase();
   drop = database.drop;
   await runMigrations(database.url, "drizzle");
   env.DATABASE_URL = database.url;
-} else if (situation === "broken") {
+  if (situation === "ready") await finishedSetup(database.url);
+  // The values were saved while the database had another password.
+  if (situation === "recover") await finishedSetup(database.url, database.url.replace(/:[^:@]+@/, ":old-password@"));
+} else if (situation === "broken" || situation === "preview") {
   env.DATABASE_URL = "postgres://nobody:nothing@127.0.0.1:1/none";
-} else if (situation === "preview") {
-  env.DATABASE_URL = "postgres://nobody:nothing@127.0.0.1:1/none";
-  env.VERCEL_ENV = "preview";
+  if (situation === "preview") env.VERCEL_ENV = "preview";
 }
 
-const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", port], {
-  env,
-  stdio: "inherit",
-});
+const app = spawn(
+  process.execPath,
+  ["--import", "./tests/support/fake-google.ts", "node_modules/next/dist/bin/next", "start", "-p", port],
+  { env, stdio: "inherit" },
+);
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => app.kill(signal));
 app.on("exit", async () => {
   await drop();

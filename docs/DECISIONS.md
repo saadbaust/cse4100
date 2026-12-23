@@ -46,3 +46,10 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 28 | Failed queries are logged without their values. | The library prints them by default, and they can be phone numbers. |
 | 29 | Every page is rendered on request. | The security policy needs a new random value each time. |
 | 30 | The admin pages for one semester share one menu, so Companies opens inside a semester. The list itself is shared. | Simpler to move around. |
+| 31 | During setup, only the browser that saved the Google values can become super admin. | "The first person to sign in" could otherwise be a stranger. |
+| 32 | Login cookies are signed with a key made from a stored secret **and** the database password. | A stolen backup can't create logins. Changing the password signs everyone out. |
+| 33 | An email that is already saved with another Google account is refused. | A university may give an old address to a new person. |
+| 34 | Using the recovery code creates a new one. | A used code should not work twice. |
+| 35 | Tests replace Google at the network level, outside the app. | The app then has no test login that could be left on by mistake. |
+| 36 | The app runs in Vercel's Singapore region. | The database is there, and it is close to Bangladesh. |
+| 37 | Other `vercel.app` addresses of the project redirect to the main one. | Google login works only on registered addresses. |

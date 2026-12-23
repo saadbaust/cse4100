@@ -16,7 +16,22 @@ function contentSecurityPolicy(nonce: string) {
   ].join("; ");
 }
 
+/**
+ * Google login works only on the main address, but Vercel also gives every
+ * deployment its own vercel.app address. Custom domains are left alone, because
+ * Vercel may redirect between them itself.
+ */
+function mainAddress(request: NextRequest): URL | null {
+  const main = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const host = request.headers.get("host") ?? "";
+  if (process.env.VERCEL_ENV !== "production" || !main || host === main || !host.endsWith(".vercel.app")) return null;
+  return new URL(request.nextUrl.pathname + request.nextUrl.search, `https://${main}`);
+}
+
 export function proxy(request: NextRequest) {
+  const elsewhere = mainAddress(request);
+  if (elsewhere) return NextResponse.redirect(elsewhere);
+
   const policy = contentSecurityPolicy(btoa(crypto.randomUUID()));
   const headers = new Headers(request.headers);
   // Next.js reads the nonce from this header and adds it to its own scripts.
