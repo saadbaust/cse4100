@@ -1,0 +1,175 @@
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { placementSchema } from "@/lib/registration";
+import { getDb } from "@/server/db";
+import { semesters, semesterTeachers, staff, teamPlacements } from "@/server/db/schema";
+import type { Viewer } from "@/server/services/accounts";
+import { approveRequest, askForCompany, listRequests } from "@/server/services/change-requests";
+import { fillTeamForm, listFormFiles, readFormFile, saveFormFile, saveHead, saveLetterTeacher, savePadMargin } from "@/server/services/forms";
+import { findOwnTeam, registerTeam } from "@/server/services/registration";
+import { archiveSemester, createSemester, semesterSchema } from "@/server/services/semesters";
+import { setStep } from "@/server/services/steps";
+import { approveTeam, listTeams, undoApproval } from "@/server/services/teams";
+import { useTestDatabase } from "../support/database";
+import { makeWord, readWord, readXml } from "../support/docx";
+import "../support/fake-google";
+import { form, leader, person, prepareSemester, quickPhoto, semester } from "../support/registration";
+
+let database: Awaited<ReturnType<typeof useTestDatabase>>;
+let admin: Viewer;
+beforeAll(async () => {
+  database = await useTestDatabase();
+});
+afterAll(async () => database.drop());
+beforeEach(async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await getDb().execute(sql`TRUNCATE form_files, app_settings CASCADE`);
+  await prepareSemester();
+  admin = await person("owner", "super");
+});
+
+/** An approved team with a verified company. */
+async function approved(name: string, own: number, members: number[] = [], change: object = {}, verified = true) {
+  const viewer = await leader(name);
+  await registerTeam(form(await quickPhoto(viewer), own, members, change), viewer, "x");
+  const { team } = (await findOwnTeam(viewer.userId))!;
+  const values = { idCard: "on", noObjection: "on", companyVerified: verified ? "on" : undefined, submittedAt: team.submittedAt.toISOString() } as const;
+  await approveTeam(semester.id, team.id, values, admin);
+  return { id: team.id, viewer };
+}
+const placement = async (teamId: string) =>
+  (await getDb().select().from(teamPlacements).where(sql`${teamPlacements.teamId} = ${teamId} AND ${teamPlacements.isActive}`))[0]!;
+const step = (teamId: string, name: Parameters<typeof setStep>[2], done = true) => setStep(semester.id, teamId, name, done, admin.userId);
+const later = (days: number) => getDb().execute(sql`UPDATE team_placements SET emailed_at = emailed_at - make_interval(days => ${days})`);
+
+describe("steps", () => {
+  it("start with one press, also when the company is not verified yet", async () => {
+    const team = await approved("a", 0, [], {}, false);
+    const results = await Promise.allSettled([1, 2, 3].map(() => step(team.id, "emailed")));
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    expect(await listTeams(semester.id)).toMatchObject([{ companyVerified: false, steps: { emailedAt: expect.any(Date) } }]);
+    await step(team.id, "emailed", false);
+    expect((await placement(team.id)).emailedAt).toBeNull();
+  });
+
+  it("follow their order and can be taken back one by one", async () => {
+    const team = await approved("a", 0);
+    await expect(step(team.id, "confirmed")).rejects.toThrow("changed in the meantime");
+    const order = ["emailed", "confirmed", "documents-ready", "collected"] as const;
+    for (const name of order) await step(team.id, name);
+    await expect(step(team.id, "confirmed", false)).rejects.toThrow("changed in the meantime");
+    for (const name of [...order].reverse()) await step(team.id, name, false);
+    expect(await placement(team.id)).toMatchObject({ emailedAt: null, confirmedAt: null, documentsReadyAt: null, collectedAt: null });
+  });
+
+  it("show teams without a reply after five days", async () => {
+    const team = await approved("a", 0);
+    await step(team.id, "emailed");
+    await later(4);
+    expect(await listTeams(semester.id, "no-reply")).toEqual([]);
+    await later(1);
+    expect(await listTeams(semester.id, "no-reply")).toHaveLength(1);
+    await step(team.id, "confirmed");
+    expect(await listTeams(semester.id, "no-reply")).toEqual([]);
+  });
+
+  it("start again with a new company after the first one declined", async () => {
+    const team = await approved("a", 0);
+    await step(team.id, "emailed");
+    await step(team.id, "declined");
+    const next = placementSchema.parse({
+      company: { kind: "new", name: "Second Company", website: "", address: "Road 2" }, contactName: "C", contactDesignation: "D",
+      contactEmail: "c@example.test", contactPhone: "01000000002", typeOfWork: "W", startsOn: "2031-02-01", endsOn: "2031-02-28",
+    });
+    await askForCompany(next, team.viewer.userId);
+    const [request] = await listRequests(team.id);
+    await approveRequest(semester.id, team.id, request!.id, true, admin.userId);
+    expect(await placement(team.id)).toMatchObject({ companyName: "Second Company", emailedAt: null, declinedAt: null });
+  });
+
+  it("warn before an approval is undone after the email, and stay inside their semester", async () => {
+    const team = await approved("a", 0);
+    const [other] = await getDb().insert(semesters).values({ name: "Other", courseCode: "OTHER 1" }).returning();
+    await expect(setStep(other!.id, team.id, "emailed", true, admin.userId)).rejects.toThrow("does not exist");
+    await step(team.id, "emailed");
+    await expect(undoApproval(semester.id, team.id, false, admin)).rejects.toThrow("emailed in the meantime");
+    await undoApproval(semester.id, team.id, true, admin);
+    await expect(step(team.id, "confirmed")).rejects.toThrow("changed in the meantime");
+    await archiveSemester(semester.id, admin.userId);
+    await expect(step(team.id, "emailed")).rejects.toThrow("archived");
+  });
+});
+
+describe("printed forms", () => {
+  const letter = makeWord([["{{date}}"], ["{{company}}, {{address}}"], ["I recommend {{stu", "dents}} for training."]]);
+  const marks = makeWord([["Name: {{student}}"], ["ID: ____"]]);
+  const save = (kind: Parameters<typeof saveFormFile>[1], data: Buffer) => saveFormFile(semester.id, kind, { name: `${kind}.docx`, data }, admin.userId);
+
+  it("fill the letter once for a team, and the mark sheet once for each student", async () => {
+    const team = await approved("a", 0, [1, 2], { company: { kind: "new", name: "A & B <Ltd>", website: "", address: "Road 1" } });
+    await save("letter", letter);
+    await save("marks", marks);
+    await savePadMargin(semester.id, 50, admin.userId);
+    const fresh = (await getDb().select().from(semesters))[0]!;
+    const filled = (await fillTeamForm(fresh, "letter", team.id))!;
+    expect(filled.name).toBe("Group 01 - Application letter.docx");
+    const [date, company, text] = readWord(filled.data);
+    expect(date).toMatch(/^\d{2}-\d{2}-\d{4}$/);
+    expect(company).toBe("A &amp; B &lt;Ltd&gt;, Road 1");
+    expect(text).toBe("I recommend O'Invented রহিম (ID 990001), Invented Student 2 (ID 990002), Invented Student 3 (ID 990003) for training.");
+    const sheets = (await fillTeamForm(fresh, "marks", team.id))!;
+    expect(readWord(sheets.data).filter(Boolean)).toEqual([
+      "Name: O'Invented রহিম", "ID: ____", "Name: Invented Student 2", "ID: ____", "Name: Invented Student 3", "ID: ____",
+    ]);
+    expect(readXml(sheets.data).match(/w:top="2835"/g)).toHaveLength(3);
+  });
+
+  it("take the course teacher of the semester and the Head from the settings", async () => {
+    const team = await approved("a", 0);
+    await save("letter", makeWord([["{{students}}"], ["{{teacher}}, {{teacher_title}}"], ["{{head}}, {{head_title}}"]]));
+    const signed = async () => readWord((await fillTeamForm((await getDb().select().from(semesters))[0]!, "letter", team.id))!.data).slice(1);
+    await expect(signed()).rejects.toThrow("the name of the course teacher, the designation of the course teacher, the name of the Head");
+
+    const teacher = await person("teacher", "teacher");
+    await getDb().update(staff).set({ displayName: "Invented Teacher", designation: "Lecturer" }).where(eq(staff.userId, teacher.userId));
+    await getDb().insert(semesterTeachers).values({ semesterId: semester.id, userId: teacher.userId });
+    await expect(signed()).rejects.toThrow("still needs the name of the Head");
+    await saveHead({ name: "Dr. Invented Head", title: "Professor and Head" }, admin.userId);
+    expect(await signed()).toEqual(["Invented Teacher, Lecturer", "Dr. Invented Head, Professor and Head"]);
+
+    await saveLetterTeacher(semester.id, { name: "Another Teacher", title: "Professor" }, admin.userId);
+    expect(await signed()).toEqual(["Another Teacher, Professor", "Dr. Invented Head, Professor and Head"]);
+    await saveLetterTeacher(semester.id, { name: null, title: null }, admin.userId);
+    expect((await signed())[0]).toBe("Invented Teacher, Lecturer");
+  });
+
+  it("exist only for approved teams of this semester", async () => {
+    const team = await approved("a", 0);
+    expect(await fillTeamForm(semester, "letter", team.id)).toBeNull();
+    await save("letter", letter);
+    const [other] = await getDb().insert(semesters).values({ name: "Other", courseCode: "OTHER 1" }).returning();
+    expect(await fillTeamForm(other!, "letter", team.id)).toBeNull();
+    expect(await fillTeamForm(semester, "letter", "not-an-id")).toBeNull();
+    await undoApproval(semester.id, team.id, false, admin);
+    expect(await fillTeamForm(semester, "letter", team.id)).toBeNull();
+  });
+
+  it("refuse a file that the app could not fill in", async () => {
+    await expect(save("letter", makeWord([["No words"]]))).rejects.toThrow("{{students}}");
+    await expect(save("letter", makeWord([["{{students}} {{nonsense}}"]]))).rejects.toThrow("{{nonsense}}");
+    await expect(save("marks", Buffer.from("%PDF-1.7"))).rejects.toThrow("not a Word file");
+    await save("rubrics", Buffer.from("%PDF-1.7 invented"));
+    expect(await readFormFile(semester.id, "rubrics")).toMatchObject({ mimeType: "application/pdf" });
+  });
+
+  it("are copied to a new semester", async () => {
+    await save("letter", letter);
+    await savePadMargin(semester.id, 45, admin.userId);
+    const values = semesterSchema.parse({
+      name: "Next", courseCode: "XYZ 1234", registrationOpensAt: "", registrationClosesAt: "", documentsDueAt: "", registrationSwitch: "closed", registrationsPerHour: "30",
+    });
+    const id = await createSemester(values, admin.userId);
+    expect(await listFormFiles(id)).toMatchObject([{ kind: "letter", name: "letter.docx" }]);
+    expect((await getDb().select().from(semesters).where(eq(semesters.id, id)))[0]!.padTopMargin).toBe(45);
+  });
+});

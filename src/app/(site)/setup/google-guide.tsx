@@ -59,13 +59,9 @@ export function GoogleGuide({ origin }: { origin: string }) {
         <li>Enter your email as the contact, accept the policy and press <strong>Create</strong>.</li>
       </Part>
 
-      <Part title="C. Turn on Drive and Gmail">
+      <Part title="C. Turn on Drive">
         <li>
           Open <External href={`${console_}/apis/library/drive.googleapis.com`}>Google Drive API</External> and press{" "}
-          <strong>Enable</strong>.
-        </li>
-        <li>
-          Open <External href={`${console_}/apis/library/gmail.googleapis.com`}>Gmail API</External> and press{" "}
           <strong>Enable</strong>.
         </li>
       </Part>
@@ -81,7 +77,7 @@ export function GoogleGuide({ origin }: { origin: string }) {
         <li className="list-none">
           <Message tone="warning">
             Don&apos;t skip this. In “Testing” mode, only people on a short list can use the app, and Google ends the
-            Drive and email connections after 7 days.
+            Drive connection after 7 days.
           </Message>
         </li>
       </Part>
@@ -98,8 +94,8 @@ export function GoogleGuide({ origin }: { origin: string }) {
           <Address text={`${origin}${LOGIN_CALLBACK}`} what="the login address" />
         </li>
         <li>
-          Press <strong>Add URI</strong> again and paste this address. Drive and email will use it later:
-          <Address text={`${origin}${CONNECT_CALLBACK}`} what="the Drive and email address" />
+          Press <strong>Add URI</strong> again and paste this address. Drive will use it later:
+          <Address text={`${origin}${CONNECT_CALLBACK}`} what="the Drive address" />
         </li>
         <li>
           Press <strong>Create</strong>. Google shows the <strong>Client ID</strong> and <strong>Client Secret</strong>.

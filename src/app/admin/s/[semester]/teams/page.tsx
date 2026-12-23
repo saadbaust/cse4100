@@ -22,8 +22,7 @@ const filterNames: Record<TeamFilter, string> = {
 
 function missing({ status, companyVerified, steps }: Awaited<ReturnType<typeof listTeams>>[number]) {
   if (status !== "approved") return "–";
-  if (!companyVerified) return "Company check";
-  return steps.emailedAt ? "–" : "Company email";
+  return [!companyVerified && "Company check", !steps.emailedAt && "Company email"].filter(Boolean).join(", ") || "–";
 }
 
 export default async function TeamsPage({ params, searchParams }: PageProps<"/admin/s/[semester]/teams">) {

@@ -5,19 +5,16 @@ import { Details } from "@/components/details";
 import { ActionForm, Checkbox, Field, SelectField, TextArea } from "@/components/form";
 import { RequestDetails } from "@/components/request-details";
 import { TeamStatus } from "@/components/team-status";
-import { buttonClass, Card, Label, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
+import { Card, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
 import { usesFreeEmail } from "@/lib/contact";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { FORM_KINDS, type FormKind, FORMS } from "@/lib/forms";
 import { isReplyLate, progressOf, type Step, stepOptions } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
-import { emailNeeded, listEmails } from "@/server/services/emails";
-import { listFormFiles } from "@/server/services/forms";
-import { isEmailReady } from "@/server/services/google-connections";
+import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
 import { findTeam, groupName } from "@/server/services/teams";
 import { acceptRequest, approve, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
-import { UnclearEmail } from "./unclear-email";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -78,6 +75,7 @@ function Conflicts({ conflicts, semesterId, own }: { conflicts: Team["conflicts"
 }
 
 const stepNames: Record<Step, { button: string; back: string; confirm?: string }> = {
+  emailed: { button: "Email sent to company", back: "Not emailed yet" },
   confirmed: { button: "The company confirmed", back: "Not confirmed yet" },
   "documents-ready": { button: "Documents are ready", back: "Documents are not ready yet" },
   collected: { button: "The team collected them", back: "Not collected yet" },
@@ -89,11 +87,10 @@ const stepNames: Record<Step, { button: string; back: string; confirm?: string }
 };
 
 /** The way from the approval to the collected documents. */
-function CompanySteps({ team, canEdit, ready, semesterId, teamId }: { team: Team; canEdit: boolean; ready: boolean } & Ids) {
+function CompanySteps({ team, canEdit, semesterId, teamId }: { team: Team; canEdit: boolean } & Ids) {
   const { placement } = team;
   const progress = progressOf(team.team.status, placement);
   const { next, back } = stepOptions(progress);
-  const needed = emailNeeded({ status: team.team.status, placement });
   const time = (date: Date | null) => date && formatDateTime(date);
   return (
     <Card className="space-y-4">
@@ -101,7 +98,6 @@ function CompanySteps({ team, canEdit, ready, semesterId, teamId }: { team: Team
       <Details
         rows={[
           ["Company emailed", time(placement.emailedAt)],
-          ["Last reminder", placement.lastEmailAt?.getTime() !== placement.emailedAt?.getTime() && time(placement.lastEmailAt)],
           ["Company confirmed", time(placement.confirmedAt)],
           ["Company declined", time(placement.declinedAt)],
           ["Documents ready", time(placement.documentsReadyAt)],
@@ -109,15 +105,12 @@ function CompanySteps({ team, canEdit, ready, semesterId, teamId }: { team: Team
         ]}
       />
       {progress === "approved" && (
-        <p className="text-muted">{placement.verifiedAt ? "Next: email the company." : "Next: check the company, and mark it as verified below."}</p>
+        <p className="text-muted">
+          Write to the company from your own email: <strong className="break-all">{placement.contactEmail}</strong>. Then press the button.
+        </p>
       )}
-      {isReplyLate(progress, placement) && <Message tone="warning">The company has not replied for 5 days.</Message>}
+      {isReplyLate(progress, placement) && <Message tone="warning">The company has not replied for 5 days. Please ask again.</Message>}
       {progress === "declined" && <Message tone="info">The leader is asked to enter a new company. You get a request then.</Message>}
-      {canEdit && needed && (
-        <Link href={`/admin/s/${semesterId}/teams/${teamId}/email`} className={`${buttonClass} w-full sm:w-auto`}>
-          {needed === "reminder" ? "Send reminder" : ready ? "Write to the company" : "Prepare the email"}
-        </Link>
-      )}
       {canEdit && (next.length > 0 || back) && (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           {next.map((step) => (
@@ -137,7 +130,7 @@ function CompanySteps({ team, canEdit, ready, semesterId, teamId }: { team: Team
 }
 
 /** Finished Word files, made when someone presses the button. */
-function FormsToPrint({ kinds, isSuperAdmin, semesterId, teamId }: { kinds: FormKind[]; isSuperAdmin: boolean } & Ids) {
+function FormsToPrint({ kinds, missing, isSuperAdmin, semesterId, teamId }: { kinds: FormKind[]; missing: string[]; isSuperAdmin: boolean } & Ids) {
   return (
     <Card className="space-y-4">
       <h2 className="text-lg font-semibold">Forms to print</h2>
@@ -149,6 +142,16 @@ function FormsToPrint({ kinds, isSuperAdmin, semesterId, teamId }: { kinds: Form
           </a>
         ))}
       </div>
+      {missing.length > 0 && (
+        <Message tone="warning">
+          The letter still needs {missing.join(", ")}.{" "}
+          {isSuperAdmin && (
+            <Link href={`/admin/s/${semesterId}/settings/forms`} className={linkClass}>
+              Enter it now
+            </Link>
+          )}
+        </Message>
+      )}
       {kinds.length < FORM_KINDS.length && (
         <p className="text-muted">
           Not uploaded yet: {FORM_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => FORMS[kind].title.toLowerCase()).join(", ")}.{" "}
@@ -159,34 +162,6 @@ function FormsToPrint({ kinds, isSuperAdmin, semesterId, teamId }: { kinds: Form
           )}
         </p>
       )}
-    </Card>
-  );
-}
-
-const emailStates = {
-  sending: { tone: "info", text: "Sending" },
-  sent: { tone: "success", text: "Sent" },
-  "by-hand": { tone: "success", text: "Sent by hand" },
-  failed: { tone: "error", text: "Not sent" },
-  unclear: { tone: "warning", text: "Not clear" },
-} as const;
-
-function EmailList({ emails }: { emails: Awaited<ReturnType<typeof listEmails>> }) {
-  if (emails.length === 0) return null;
-  return (
-    <Card className="space-y-4">
-      <h2 className="text-lg font-semibold">Emails</h2>
-      <ul className="space-y-4">
-        {emails.map((email) => (
-          <li key={email.id} className="break-words">
-            <Label tone={emailStates[email.state].tone}>{emailStates[email.state].text}</Label> {email.subject}
-            <span className="block text-sm break-all text-muted">
-              To {email.recipients.join(", ")}, {formatDateTime(email.at)}
-            </span>
-            {email.problem && <span className="block text-sm text-error">{email.problem}</span>}
-          </li>
-        ))}
-      </ul>
     </Card>
   );
 }
@@ -242,13 +217,11 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
   const found = await findTeam(semester.id, (await params).team);
   if (!found) notFound();
   const { team, placement, members, leader, login, idCard, conflicts, notes, history, knownCompany } = found;
-  const [requests, emails, forms, emailReady] = await Promise.all([
+  const [requests, forms, signers] = await Promise.all([
     listRequests(team.id),
-    listEmails(team.id),
     listFormFiles(semester.id),
-    isEmailReady(),
+    getSigners(semester),
   ]);
-  const unclear = emails.find((email) => email.needsAnswer && email.placementId === placement.id);
   const ids = { semesterId: semester.id, teamId: team.id };
   const canEdit = !semester.archivedAt;
   const others = members.filter(({ id }) => id !== leader.id);
@@ -279,11 +252,10 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       {canEdit &&
         requests.filter(({ status }) => status === "open").map((request) => <OpenRequest key={request.id} request={request} {...ids} />)}
 
-      {canEdit && unclear && <UnclearEmail semesterId={semester.id} email={unclear} />}
       {team.status === "approved" && (
         <>
-          <CompanySteps team={found} canEdit={canEdit} ready={emailReady} {...ids} />
-          <FormsToPrint kinds={forms.map(({ kind }) => kind)} isSuperAdmin={viewer.isSuperAdmin} {...ids} />
+          <CompanySteps team={found} canEdit={canEdit} {...ids} />
+          <FormsToPrint kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} isSuperAdmin={viewer.isSuperAdmin} {...ids} />
         </>
       )}
 
@@ -450,8 +422,6 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           />
         </Card>
       )}
-
-      <EmailList emails={emails} />
 
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">History</h2>

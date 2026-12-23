@@ -7,7 +7,7 @@ import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { currentOrigin } from "@/server/auth/origin";
 import { readSetupCookie } from "@/server/auth/setup-cookie";
 import { getViewer } from "@/server/auth/viewer";
-import { isDriveReady, isEmailReady } from "@/server/services/google-connections";
+import { isDriveReady } from "@/server/services/google-connections";
 import { listSemesters } from "@/server/services/semesters";
 import { checkDatabase } from "@/server/services/settings";
 import { getSetupState, isSetupBrowser } from "@/server/services/setup";
@@ -70,7 +70,7 @@ export default async function SetupPage() {
   }
 
   const hasSemester = viewer ? (await listSemesters(viewer)).length > 0 : false;
-  const [driveReady, emailReady] = await Promise.all([isDriveReady(), isEmailReady()]);
+  const driveReady = await isDriveReady();
   const googleReady = setup.google === "ready";
   const isOwner = setup.hasSuperAdmin || (googleReady && (await isSetupBrowser(await readSetupCookie())));
 
@@ -125,14 +125,7 @@ export default async function SetupPage() {
           </Link>
         )}
       </Step>
-      <Step number={5} title="Company email" status={emailReady ? "done" : "later"}>
-        {viewer?.isSuperAdmin && (
-          <Link href="/admin/settings/email" className={linkClass}>
-            Connect and test the email account
-          </Link>
-        )}
-      </Step>
-      <Step number={6} title="App details and first semester" status={hasSemester ? "done" : "later"}>
+      <Step number={5} title="App details and first semester" status={hasSemester ? "done" : "later"}>
         {viewer?.isSuperAdmin && (
           <>
             <p className="text-muted">You can do this now or after setup. Come back to this page to finish.</p>

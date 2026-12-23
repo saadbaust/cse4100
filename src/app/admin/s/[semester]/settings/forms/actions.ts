@@ -2,10 +2,10 @@
 
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
-import { type FormKind, formKindSchema, padMarginSchema } from "@/lib/forms";
+import { type FormKind, formKindSchema, padMarginSchema, signerSchema } from "@/lib/forms";
 import { requireSuperAdmin } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
-import { saveFormFile, savePadMargin } from "@/server/services/forms";
+import { saveFormFile, saveLetterTeacher, savePadMargin } from "@/server/services/forms";
 
 const upload = z.object({
   semesterId: z.uuid(),
@@ -23,4 +23,9 @@ export async function saveFile(semesterId: string, kind: FormKind, _state: FormS
 export async function saveMargin(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {
   const viewer = await requireSuperAdmin();
   return saveForm(padMarginSchema, Object.fromEntries(form), ({ margin }) => savePadMargin(z.uuid().parse(semesterId), margin, viewer.userId));
+}
+
+export async function saveTeacher(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const viewer = await requireSuperAdmin();
+  return saveForm(signerSchema, Object.fromEntries(form), (teacher) => saveLetterTeacher(z.uuid().parse(semesterId), teacher, viewer.userId));
 }

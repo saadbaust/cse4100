@@ -6,8 +6,9 @@ import { GoogleValueFields } from "@/app/(site)/setup/forms";
 import { GoogleGuide } from "@/app/(site)/setup/google-guide";
 import { currentOrigin } from "@/server/auth/origin";
 import { requireSuperAdmin } from "@/server/auth/viewer";
+import { getHead } from "@/server/services/forms";
 import { getAppIdentity } from "@/server/services/settings";
-import { saveDetails, saveGoogle, savePicture } from "./actions";
+import { saveDetails, saveGoogle, saveHeadInfo, savePicture } from "./actions";
 
 export const metadata: Metadata = { title: "App settings" };
 
@@ -18,7 +19,7 @@ const pictures = [
 
 export default async function AppSettingsPage() {
   await requireSuperAdmin();
-  const [app, origin] = await Promise.all([getAppIdentity(), currentOrigin()]);
+  const [app, head, origin] = await Promise.all([getAppIdentity(), getHead(), currentOrigin()]);
   return (
     <div className="max-w-2xl space-y-5">
       <PageHeading title="App settings">These settings are used in all semesters.</PageHeading>
@@ -30,6 +31,16 @@ export default async function AppSettingsPage() {
           <Field label="Department name" name="department" defaultValue={app.department ?? ""} hint="Shown under the title on every page." maxLength={120} />
         </ActionForm>
       </Card>
+
+      <div id="head">
+        <Card>
+          <h2 className="mb-3 text-lg font-semibold">Head of the department</h2>
+          <ActionForm action={saveHeadInfo} submit="Save Head">
+            <Field label="Name of the Head" name="name" defaultValue={head.name ?? ""} hint="Printed on the application letters of all semesters." maxLength={120} />
+            <Field label="Designation of the Head" name="title" defaultValue={head.title ?? ""} maxLength={120} />
+          </ActionForm>
+        </Card>
+      </div>
 
       {pictures.map(({ kind, title, hint }) => (
         <Card key={kind} className="space-y-4">
@@ -47,14 +58,6 @@ export default async function AppSettingsPage() {
         <p className="text-muted">Keeps ID card photos, documents and reports.</p>
         <Link href="/admin/settings/drive" className={linkClass}>
           Connect or test Google Drive
-        </Link>
-      </Card>
-
-      <Card className="space-y-2">
-        <h2 className="text-lg font-semibold">Email account</h2>
-        <p className="text-muted">Sends the emails to companies and team leaders.</p>
-        <Link href="/admin/settings/email" className={linkClass}>
-          Connect or test the email account
         </Link>
       </Card>
 

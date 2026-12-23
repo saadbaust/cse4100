@@ -5,7 +5,7 @@ import { z } from "zod";
 import { sameCode, simplifyCode } from "@/lib/course-code";
 import { fromDhakaInput } from "@/lib/dates";
 import { getDb, type Transaction } from "@/server/db";
-import { courseAccess, emailTemplates, formFiles, importantDates, semesters, semesterTeachers, staff, users } from "@/server/db/schema";
+import { courseAccess, formFiles, importantDates, semesters, semesterTeachers, staff, users } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
@@ -111,10 +111,8 @@ export async function suggestedSettings(): Promise<Pick<Semester, "courseCode" |
   return { courseCode: last?.courseCode ?? "", registrationsPerHour: last?.registrationsPerHour ?? 30 };
 }
 
-/** A new semester starts with the email texts and the printed forms of the last one. */
-async function copyTemplates(tx: Transaction, from: string, to: string) {
-  await tx.execute(sql`INSERT INTO ${emailTemplates} (semester_id, kind, subject, body)
-    SELECT ${to}, kind, subject, body FROM ${emailTemplates} WHERE semester_id = ${from}`);
+/** A new semester starts with the printed forms of the last one. */
+async function copyForms(tx: Transaction, from: string, to: string) {
   await tx.execute(sql`INSERT INTO ${formFiles} (semester_id, kind, name, mime_type, data)
     SELECT ${to}, kind, name, mime_type, data FROM ${formFiles} WHERE semester_id = ${from}`);
 }
@@ -131,7 +129,7 @@ export async function createSemester(values: SemesterValues, userId: string): Pr
         .insert(semesters)
         .values({ ...values, padTopMargin: last?.padTopMargin })
         .returning({ id: semesters.id });
-      if (last) await copyTemplates(tx, last.id, row!.id);
+      if (last) await copyForms(tx, last.id, row!.id);
       await logActivity(tx, "Created a semester", userId, { semesterId: row!.id, detail: values.name });
       return row!.id;
     })
