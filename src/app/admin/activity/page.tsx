@@ -9,7 +9,7 @@ export default async function ActivityPage() {
   return (
     <>
       <PageHeading title="Activity log">Who did what, and when.</PageHeading>
-      <EmptyState title="No activity yet">Actions by admins and leaders will be listed here.</EmptyState>
+      <EmptyState title="Not shown yet">Actions are already being recorded. This page will list them in a later phase.</EmptyState>
     </>
   );
 }

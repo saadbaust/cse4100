@@ -1,13 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const situations = { missing: 3100, ready: 3101, broken: 3102, preview: 3103, setup: 3104, recover: 3105 };
+const situations = { missing: 3100, ready: 3101, broken: 3102, preview: 3103, setup: 3104, recover: 3105, manage: 3106 };
 
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
-  use: { ...devices["Desktop Chrome"] },
+  use: { ...devices["Desktop Chrome"], actionTimeout: 10_000 },
   projects: Object.entries(situations).map(([name, port]) => ({
     name,
     testMatch: `${name}.spec.ts`,

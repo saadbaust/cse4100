@@ -5,7 +5,7 @@ import { encryptSecret } from "../../src/server/crypto/vault.ts";
 import { hashRecoveryCode } from "../../src/server/crypto/recovery-code.ts";
 import { runMigrations } from "../../src/server/db/migrations.ts";
 import { createTestDatabase } from "../support/database.ts";
-import { client, people, RECOVERY_CODE } from "../support/invented.ts";
+import { client, people, RECOVERY_CODE, semesters } from "../support/invented.ts";
 
 const [situation, port = "3100"] = process.argv.slice(2);
 const env = { ...process.env };
@@ -34,12 +34,28 @@ async function finishedSetup(databaseUrl: string, keyUrl = databaseUrl) {
   await db.end();
 }
 
-if (situation === "ready" || situation === "setup" || situation === "recover") {
+/** Two semesters. The teacher is assigned to one of them. */
+async function addSemesters(databaseUrl: string) {
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  for (const { id, name, code } of [semesters.other, semesters.assigned]) {
+    await db.query("INSERT INTO semesters (id, name, course_code) VALUES ($1, $2, $3)", [id, name, code]);
+    await db.query("INSERT INTO students (semester_id, student_id, name) VALUES ($1, $2, $3)", [id, "990001", "Invented Student"]);
+  }
+  await db.query("INSERT INTO semester_teachers SELECT $1, id FROM users WHERE email = $2", [
+    semesters.assigned.id,
+    people.teacher.email,
+  ]);
+  await db.end();
+}
+
+if (["ready", "manage", "setup", "recover"].includes(situation!)) {
   const database = await createTestDatabase();
   drop = database.drop;
   await runMigrations(database.url, "drizzle");
   env.DATABASE_URL = database.url;
-  if (situation === "ready") await finishedSetup(database.url);
+  if (situation === "ready" || situation === "manage") await finishedSetup(database.url);
+  if (situation === "ready") await addSemesters(database.url);
   // The values were saved while the database had another password.
   if (situation === "recover") await finishedSetup(database.url, database.url.replace(/:[^:@]+@/, ":old-password@"));
 } else if (situation === "broken" || situation === "preview") {

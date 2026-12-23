@@ -1,0 +1,206 @@
+import "server-only";
+import { cache } from "react";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { fromDhakaInput } from "@/lib/dates";
+import { getDb, type Transaction } from "@/server/db";
+import { importantDates, semesters, semesterTeachers, staff, users } from "@/server/db/schema";
+import type { Viewer } from "./accounts";
+import { logActivity } from "./activity";
+import { isDuplicate, UserError } from "./errors";
+
+export type Semester = typeof semesters.$inferSelect;
+
+const optionalDate = z
+  .string()
+  .transform((text, context) => {
+    if (!text) return null;
+    const date = fromDhakaInput(text);
+    if (!date) context.addIssue({ code: "custom", message: "One of the dates is not complete." });
+    return date;
+  });
+
+export const semesterSchema = z
+  .object({
+    name: z.string().trim().min(2, "Enter the semester name.").max(60, "The semester name is too long."),
+    courseCode: z
+      .string()
+      .trim()
+      .max(40, "The code is too long.")
+      .refine((code) => code.replace(/[^\p{L}\p{N}]/gu, "").length >= 3, "The code needs at least 3 letters or digits."),
+    registrationOpensAt: optionalDate,
+    registrationClosesAt: optionalDate,
+    documentsDueAt: optionalDate,
+    registrationSwitch: z.enum(["by-date", "open", "closed"]),
+    registrationsPerHour: z.coerce
+      .number("Enter the number of registrations per hour.")
+      .int("Enter a whole number of registrations per hour.")
+      .min(1, "Allow at least 1 registration per hour.")
+      .max(1000, "Allow at most 1000 registrations per hour."),
+  })
+  .refine(
+    ({ registrationOpensAt: opens, registrationClosesAt: closes }) => !opens || !closes || closes > opens,
+    "Registration must close after it opens.",
+  );
+export type SemesterValues = z.output<typeof semesterSchema>;
+
+export type RegistrationState = { open: boolean; label: string };
+
+export function registrationState(semester: Semester, now = new Date()): RegistrationState {
+  const closed = { open: false, label: "Registration is closed" };
+  if (semester.archivedAt || semester.registrationSwitch === "closed") return closed;
+  if (semester.registrationSwitch === "open") return { open: true, label: "Registration is open" };
+  const { registrationOpensAt: opens, registrationClosesAt: closes } = semester;
+  if (!opens || now < opens) return { open: false, label: "Registration is not open yet" };
+  if (closes && now >= closes) return closed;
+  return { open: true, label: "Registration is open" };
+}
+
+/** Super admins see every semester. Teachers see only the ones assigned to them. */
+function visibleTo(viewer: Viewer) {
+  if (!viewer.isStaff) return sql`false`;
+  if (viewer.isSuperAdmin) return undefined;
+  return sql`EXISTS (SELECT 1 FROM ${semesterTeachers} WHERE ${semesterTeachers.semesterId} = ${semesters.id} AND ${semesterTeachers.userId} = ${viewer.userId})`;
+}
+
+export async function listSemesters(viewer: Viewer) {
+  return getDb().select().from(semesters).where(visibleTo(viewer)).orderBy(desc(semesters.createdAt));
+}
+
+export const findSemester = cache(async (viewer: Viewer, id: string): Promise<Semester | null> => {
+  if (!z.uuid().safeParse(id).success) return null;
+  const [row] = await getDb()
+    .select()
+    .from(semesters)
+    .where(and(eq(semesters.id, id), visibleTo(viewer)));
+  return row ?? null;
+});
+
+/**
+ * Every change inside a semester calls this first. The lock stops the semester
+ * from being archived while the change is being saved.
+ */
+export async function requireEditable(tx: Transaction, semesterId: string) {
+  const [row] = await tx.select().from(semesters).where(eq(semesters.id, semesterId)).for("share");
+  if (!row) throw new UserError("This semester does not exist any more.");
+  if (row.archivedAt) throw new UserError("This semester is archived, so it can't be changed.");
+  return row;
+}
+
+const nameTaken = (error: unknown): never => {
+  if (isDuplicate(error)) throw new UserError("Another semester already has this name.");
+  throw error;
+};
+
+/** The settings of the newest semester are the starting point for the next one. */
+export async function suggestedSettings(): Promise<Pick<Semester, "courseCode" | "registrationsPerHour">> {
+  const [last] = await getDb().select().from(semesters).orderBy(desc(semesters.createdAt)).limit(1);
+  return { courseCode: last?.courseCode ?? "", registrationsPerHour: last?.registrationsPerHour ?? 30 };
+}
+
+export async function createSemester(values: SemesterValues, userId: string): Promise<string> {
+  return getDb()
+    .transaction(async (tx) => {
+      const [row] = await tx.insert(semesters).values(values).returning({ id: semesters.id });
+      await logActivity(tx, "Created a semester", userId, { semesterId: row!.id, detail: values.name });
+      return row!.id;
+    })
+    .catch(nameTaken);
+}
+
+export async function updateSemester(id: string, values: SemesterValues, userId: string) {
+  await getDb()
+    .transaction(async (tx) => {
+      await requireEditable(tx, id);
+      await tx.update(semesters).set(values).where(eq(semesters.id, id));
+      await logActivity(tx, "Changed the semester settings", userId, { semesterId: id });
+    })
+    .catch(nameTaken);
+}
+
+export async function archiveSemester(id: string, userId: string) {
+  await getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .update(semesters)
+      .set({ archivedAt: new Date() })
+      .where(and(eq(semesters.id, id), sql`${semesters.archivedAt} IS NULL`))
+      .returning({ id: semesters.id });
+    if (row) await logActivity(tx, "Archived a semester", userId, { semesterId: id });
+  });
+}
+
+export const importantDateSchema = z.object({
+  label: z.string().trim().min(2, "Describe the date.").max(80, "The description is too long."),
+  at: optionalDate.refine((date) => date !== null, "Choose the date and time."),
+});
+
+export async function listImportantDates(semesterId: string) {
+  return getDb()
+    .select()
+    .from(importantDates)
+    .where(eq(importantDates.semesterId, semesterId))
+    .orderBy(asc(importantDates.at));
+}
+
+export async function addImportantDate(semesterId: string, values: z.output<typeof importantDateSchema>, userId: string) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId);
+    await tx.insert(importantDates).values({ semesterId, label: values.label, at: values.at! });
+    await logActivity(tx, "Added an important date", userId, { semesterId, detail: values.label });
+  });
+}
+
+export async function removeImportantDate(semesterId: string, id: string, userId: string) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId);
+    const [row] = await tx
+      .delete(importantDates)
+      .where(and(eq(importantDates.id, id), eq(importantDates.semesterId, semesterId)))
+      .returning();
+    if (row) await logActivity(tx, "Removed an important date", userId, { semesterId, detail: row.label });
+  });
+}
+
+/** What everyone may see on the home page. It must never include the course code. */
+export async function getPublicSemester(now = new Date()) {
+  const active = await getDb()
+    .select()
+    .from(semesters)
+    .where(sql`${semesters.archivedAt} IS NULL`)
+    .orderBy(desc(semesters.createdAt));
+  // A new semester may be prepared while the last one is still open.
+  const semester = active.find((row) => registrationState(row, now).open) ?? active[0];
+  if (!semester) return null;
+
+  const [dates, teachers] = await Promise.all([
+    listImportantDates(semester.id),
+    getDb()
+      .select({
+        name: sql<string>`coalesce(${staff.displayName}, ${users.name})`,
+        designation: staff.designation,
+        email: users.email,
+        phone: sql<string | null>`CASE WHEN ${staff.showPhone} THEN ${staff.phone} END`,
+      })
+      .from(semesterTeachers)
+      .innerJoin(staff, eq(staff.userId, semesterTeachers.userId))
+      .innerJoin(users, eq(users.id, staff.userId))
+      .where(eq(semesterTeachers.semesterId, semester.id))
+      .orderBy(asc(staff.createdAt)),
+  ]);
+
+  const { registrationOpensAt, registrationClosesAt, documentsDueAt } = semester;
+  const allDates = [
+    { label: "Registration opens", at: registrationOpensAt },
+    { label: "Registration closes", at: registrationClosesAt },
+    { label: "Documents due", at: documentsDueAt },
+    ...dates.map(({ label, at }) => ({ label, at })),
+  ].flatMap(({ label, at }) => (at ? [{ label, at }] : []));
+
+  return {
+    name: semester.name,
+    registration: registrationState(semester, now),
+    closesAt: registrationClosesAt,
+    dates: allDates.sort((a, b) => a.at.getTime() - b.at.getTime()),
+    teachers,
+  };
+}

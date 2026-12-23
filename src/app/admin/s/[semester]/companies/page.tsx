@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { EmptyState, PageHeading } from "@/components/ui";
-import { requireStaff } from "@/server/auth/viewer";
+import { requireSemester } from "@/server/auth/viewer";
 
 export const metadata: Metadata = { title: "Companies" };
 
-export default async function CompaniesPage() {
-  await requireStaff();
+export default async function CompaniesPage({ params }: PageProps<"/admin/s/[semester]/companies">) {
+  await requireSemester((await params).semester);
   return (
     <>
       <PageHeading title="Companies">Companies are shared by all semesters.</PageHeading>

@@ -1,15 +1,51 @@
 import type { Metadata } from "next";
-import { EmptyState, PageHeading } from "@/components/ui";
+import Link from "next/link";
+import { buttonClass, Card, EmptyState, Label, PageHeading } from "@/components/ui";
 import { requireStaff } from "@/server/auth/viewer";
+import { listSemesters, registrationState } from "@/server/services/semesters";
 
 export const metadata: Metadata = { title: "Semesters" };
 
 export default async function SemestersPage() {
-  await requireStaff();
+  const viewer = await requireStaff();
+  const semesters = await listSemesters(viewer);
   return (
     <>
       <PageHeading title="Semesters">Choose a semester to manage.</PageHeading>
-      <EmptyState title="No semesters yet">The first semester is created during setup.</EmptyState>
+      {viewer.isSuperAdmin && (
+        <Link href="/admin/semesters/new" className={`${buttonClass} mb-5`}>
+          New semester
+        </Link>
+      )}
+      {semesters.length === 0 ? (
+        <EmptyState title="No semesters yet">
+          {viewer.isSuperAdmin
+            ? "Create the first semester to start."
+            : "A super admin has to assign you to a semester. Then it will appear here."}
+        </EmptyState>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {semesters.map((semester) => {
+            const registration = registrationState(semester);
+            return (
+              <li key={semester.id}>
+                <Card className="relative h-full space-y-2 hover:border-green">
+                  <h2 className="text-lg font-semibold">
+                    <Link href={`/admin/s/${semester.id}/teams`} className="after:absolute after:inset-0">
+                      {semester.name}
+                    </Link>
+                  </h2>
+                  {semester.archivedAt ? (
+                    <Label tone="neutral">Archived</Label>
+                  ) : (
+                    <Label tone={registration.open ? "success" : "neutral"}>{registration.label}</Label>
+                  )}
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }

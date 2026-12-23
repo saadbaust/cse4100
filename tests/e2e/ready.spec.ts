@@ -1,15 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { people } from "../support/invented";
+import { people, semesters } from "../support/invented";
 import { signIn } from "./sign-in";
 
-const semester = "/admin/s/sample";
+const semester = `/admin/s/${semesters.assigned.id}`;
 const publicPages = ["/", "/sign-in-problem", "/no-such-page"];
 const leaderPages = ["/register", "/team", "/team/uploads", "/team/requests"];
 const adminPages = [
-  "/admin", "/admin/settings", "/admin/activity",
+  "/admin", "/admin/settings", "/admin/activity", "/admin/people", "/admin/contact", "/admin/semesters/new",
   `${semester}/teams`, `${semester}/students`, `${semester}/companies`,
-  `${semester}/presentations`, `${semester}/notices`, `${semester}/settings`,
+  `${semester}/presentations`, `${semester}/notices`, `${semester}/settings`, `${semester}/students/upload`,
 ];
 
 for (const path of [...publicPages, ...leaderPages, ...adminPages]) {
@@ -43,7 +43,9 @@ for (const path of [...publicPages, ...leaderPages, ...adminPages]) {
 test("the home page shows the title and never a course code", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Industrial Training" })).toBeVisible();
-  await expect(page.locator("body")).not.toContainText(/cse[\s-]*\d/i);
+  await expect(page.getByText(semesters.assigned.name)).toBeVisible();
+  const html = await page.content();
+  for (const code of [semesters.assigned.code, semesters.other.code]) expect(html).not.toContain(code);
 });
 
 test("the admin menu works by keyboard and marks the current page", async ({ page }) => {
@@ -96,8 +98,24 @@ test("a student can't open admin pages, and signing out ends access", async ({ p
 test("a teacher signs in but can't open the super admin settings", async ({ page }) => {
   await signIn(page, people.teacher);
   await expect(page.getByRole("heading", { level: 1, name: "Semesters" })).toBeVisible();
-  await page.goto("/admin/settings");
-  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  for (const path of ["/admin/settings", "/admin/people", "/admin/semesters/new"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+  }
+});
+
+test("a teacher sees only the assigned semester, also when changing the address", async ({ page }) => {
+  await signIn(page, people.teacher);
+  await expect(page.getByRole("link", { name: semesters.assigned.name })).toBeVisible();
+  await expect(page.getByText(semesters.other.name)).toHaveCount(0);
+  for (const name of ["teams", "students", "students/upload", "companies", "presentations", "notices", "settings"]) {
+    await page.goto(`/admin/s/${semesters.other.id}/${name}`);
+    await expect(page.getByRole("heading", { name: "Page not found" }), name).toBeVisible();
+    await expect(page.getByText(semesters.other.name), name).toHaveCount(0);
+  }
+  await page.goto(`${semester}/settings`);
+  await expect(page.getByText("Only a super admin can change these settings.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /save|archive|add date/i })).toHaveCount(0);
 });
 
 test("an account without a confirmed email is refused", async ({ page }) => {

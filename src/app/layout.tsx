@@ -7,10 +7,10 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { title } = await getAppIdentityOrDefault();
+  const { title, logo } = await getAppIdentityOrDefault();
   return {
     title: { default: title, template: `%s | ${title}` },
-    icons: { icon: "/placeholder/logo.svg" },
+    icons: { icon: logo.url },
     robots: { index: false },
   };
 }

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Vercel refuses requests above 4.5 MB. The forms allow files up to 4 MB.
+  experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
   headers: async () => [
     {
       source: "/:path*",

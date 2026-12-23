@@ -1,0 +1,202 @@
+import { expect, test, type Page } from "@playwright/test";
+import sharp from "sharp";
+import { people } from "../support/invented";
+import { makeXlsx } from "../support/xlsx";
+import { signIn } from "./sign-in";
+
+test.describe.configure({ mode: "serial" });
+
+let owner: Page;
+let teacher: Page;
+let base: string;
+
+test.beforeAll(async ({ browser, baseURL }) => {
+  owner = await (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
+  teacher = await (await browser.newContext({ baseURL })).newPage();
+  owner.on("dialog", (dialog) => dialog.accept());
+  teacher.on("dialog", (dialog) => dialog.accept());
+});
+
+const saved = (page: Page) => page.getByText("Saved.", { exact: true });
+
+test("the super admin creates a semester, and mistakes keep the typed text", async () => {
+  await signIn(owner, people.owner);
+  await owner.getByRole("link", { name: "New semester" }).click();
+  await owner.getByLabel("Semester name").fill("Invented Winter");
+  await owner.getByLabel("Code").fill("SAMPLE 1234");
+  await owner.getByLabel("Registration opens").fill("2031-01-20T09:00");
+  await owner.getByLabel("Registration closes").fill("2031-01-10T17:00");
+  await owner.getByRole("button", { name: "Create semester" }).click();
+  await expect(owner.getByText("Registration must close after it opens.")).toBeVisible();
+  await expect(owner.getByLabel("Semester name")).toHaveValue("Invented Winter");
+  await owner.getByLabel("Registration opens").fill("2031-01-01T09:00");
+  await owner.getByRole("button", { name: "Create semester" }).click();
+  await expect(owner.getByRole("heading", { level: 1, name: "Students" })).toBeVisible();
+  base = new URL(owner.url()).pathname.replace("/students", "");
+});
+
+test("the student list is uploaded with errors, repeats and unusual columns", async () => {
+  await owner.getByRole("link", { name: "Upload a list" }).click();
+  const file = owner.getByLabel("Student list");
+  await file.setInputFiles({ name: "photo.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("not excel") });
+  await owner.getByRole("button", { name: "Read the file" }).click();
+  await expect(owner.getByText("not a real Excel file")).toBeVisible();
+
+  const students = Array.from({ length: 60 }, (_, i) => [990001 + i, `Invented Student ${i + 1}`, "A"]);
+  const rows = [["Invented list"], ["Matric", "Person", "Group"], ...students, [990001, "Invented Student 1", "A"], ["", "No ID", ""]];
+  const buffer = Buffer.from(makeXlsx(rows));
+  await file.setInputFiles({ name: "list.xlsx", mimeType: "application/octet-stream", buffer });
+  await owner.getByRole("button", { name: "Read the file" }).click();
+  await expect(owner.getByText("Choose the columns that hold the student ID and the name.")).toBeVisible();
+  await owner.getByLabel("Row with the column titles").selectOption("1");
+  await owner.getByLabel("Student ID", { exact: true }).selectOption({ label: "A: Matric" });
+  await owner.getByLabel("Name", { exact: true }).selectOption({ label: "B: Person" });
+  await owner.getByLabel("Section (optional)").selectOption({ label: "C: Group" });
+  await expect(owner.getByText("Row 63: 990001 is repeated.")).toBeVisible();
+  await expect(owner.getByText("Row 64: The student ID is missing.")).toBeVisible();
+  expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await expect(owner.getByText("60 new students will be added.")).toBeVisible();
+  await owner.getByRole("button", { name: "Save 60 students" }).click();
+  await owner.getByRole("link", { name: "See the student list" }).click();
+  await expect(owner.getByText("60 students in this semester.")).toBeVisible();
+});
+
+test("a teacher is added and assigned", async () => {
+  await owner.goto("/admin/people");
+  await owner.getByLabel("Google account email").fill("NEW.teacher@example.test");
+  await owner.getByLabel("Name").fill("New Teacher");
+  await owner.getByLabel("Invented Winter").check();
+  await owner.getByRole("button", { name: "Add person" }).click();
+  await expect(saved(owner)).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "New Teacher" })).toBeVisible();
+  await expect(owner.getByLabel("Google account email")).toHaveValue("");
+});
+
+test("the teacher edits students and chooses to show a phone number", async () => {
+  await signIn(teacher, { ...people.teacher, sub: "google-new", email: "new.teacher@example.test" });
+  await expect(teacher).toHaveURL("/admin");
+  await teacher.goto(`${base}/students`);
+  await teacher.getByText("Add one student by hand").click();
+  await teacher.getByLabel("Student ID").fill("990001");
+  await teacher.getByLabel("Name", { exact: true }).fill("Someone Else");
+  await teacher.getByRole("button", { name: "Add student" }).click();
+  await expect(teacher.getByText("This student ID is already in the list.")).toBeVisible();
+  await teacher.getByLabel("Student ID").fill("990999");
+  await teacher.getByRole("button", { name: "Add student" }).click();
+  await expect(saved(teacher)).toBeVisible();
+
+  await teacher.getByLabel("Search by ID or name").fill("someone");
+  await teacher.getByRole("button", { name: "Search" }).click();
+  await teacher.getByRole("link", { name: "Edit 990999" }).click();
+  await teacher.getByLabel("Name", { exact: true }).fill("Corrected Name");
+  await teacher.getByRole("button", { name: "Save student" }).click();
+  await expect(teacher.getByRole("cell", { name: "Corrected Name" })).toBeVisible();
+  await teacher.getByRole("link", { name: "Edit 990999" }).click();
+  await teacher.getByRole("button", { name: "Remove this student" }).click();
+  await expect(teacher.getByText("60 students in this semester.")).toBeVisible();
+
+  await teacher.goto("/admin/contact");
+  await teacher.getByLabel("Designation (optional)").fill("Lecturer");
+  await teacher.getByLabel("Phone (optional)").fill("+880 1000 000000");
+  await teacher.getByRole("button", { name: "Save details" }).click();
+  await expect(saved(teacher)).toBeVisible();
+  await owner.goto("/");
+  await expect(owner.getByRole("link", { name: "new.teacher@example.test" })).toBeVisible();
+  await expect(owner.getByText("1000 000000")).toHaveCount(0);
+  await teacher.getByLabel("Show my phone number").check();
+  await teacher.getByRole("button", { name: "Save details" }).click();
+  await expect(async () => {
+    await owner.reload();
+    await expect(owner.getByRole("link", { name: "+880 1000 000000" })).toBeVisible({ timeout: 500 });
+  }).toPass();
+});
+
+test("app details, pictures and dates appear on the home page", async ({ request }) => {
+  await owner.goto("/admin/settings");
+  await owner.getByLabel("App title").fill("Invented Training");
+  await owner.getByLabel("Department name").fill("Invented Department");
+  await owner.getByRole("button", { name: "Save details" }).click();
+  await expect(owner.getByRole("banner").getByText("Invented Department")).toBeVisible();
+
+  await owner.getByLabel("New logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+  await owner.getByRole("button", { name: "Save logo" }).click();
+  await expect(owner.getByText("not a picture that can be used")).toBeVisible();
+  const picture = await sharp({ create: { width: 1200, height: 300, channels: 3, background: "#0a7a3b" } }).png().toBuffer();
+  await owner.getByLabel("New banner").setInputFiles({ name: "banner.png", mimeType: "image/png", buffer: picture });
+  await owner.getByRole("button", { name: "Save banner" }).click();
+  await expect(owner.getByAltText("Current banner")).toHaveAttribute("src", /^\/api\/assets\//);
+
+  await owner.goto(`${base}/settings`);
+  await owner.getByLabel("What happens").fill("Presentation day");
+  await owner.getByLabel("Date and time").fill("2031-02-01T10:00");
+  await owner.getByRole("button", { name: "Add date" }).click();
+  await expect(owner.getByText("1 Feb 2031, 10:00 am")).toBeVisible();
+
+  await owner.goto("/");
+  await expect(owner.getByRole("heading", { level: 1, name: "Invented Training" })).toBeVisible();
+  await expect(owner.getByText("Registration is not open yet")).toBeVisible();
+  await expect(owner.getByText("1 Jan 2031, 9:00 am")).toBeVisible();
+  await expect(owner.getByText("Presentation day")).toBeVisible();
+  const banner = owner.locator('main img[src^="/api/assets/"]');
+  expect(await banner.evaluate((image: HTMLImageElement) => image.naturalWidth / image.naturalHeight)).toBe(4);
+  const response = await request.get((await banner.getAttribute("src"))!);
+  expect(response.headers()["cache-control"]).toContain("immutable");
+  expect((await request.get("/api/assets/33333333-3333-4333-8333-333333333333")).status()).toBe(404);
+});
+
+test("the manual switch opens registration", async () => {
+  await owner.goto(`${base}/settings`);
+  await owner.getByLabel("Registration", { exact: true }).selectOption("open");
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(saved(owner)).toBeVisible();
+  await owner.goto("/");
+  await expect(owner.getByText("Registration is open", { exact: true })).toBeVisible();
+  await expect(owner.getByText("Closes on 10 Jan 2031, 5:00 pm")).toBeVisible();
+});
+
+test("new Google values must be accepted by Google", async () => {
+  await owner.goto("/admin/settings");
+  await owner.getByText("Change the Google values").click();
+  await owner.getByLabel("Client ID").fill("987654321-wrong.apps.googleusercontent.com");
+  await owner.getByLabel("Client Secret").fill("wrong-wrong-wrong-wrong");
+  await owner.getByRole("button", { name: "Test and save" }).click();
+  await expect(owner.getByText("Google does not accept this Client ID")).toBeVisible();
+});
+
+test("a removed teacher loses access at once, and the last super admin stays", async () => {
+  await teacher.goto(`${base}/students`);
+  await expect(teacher.getByRole("heading", { level: 1, name: "Students" })).toBeVisible();
+  await owner.goto("/admin/people");
+  await owner.getByRole("link", { name: "Edit New Teacher" }).click();
+  await owner.getByRole("button", { name: "Remove this person" }).click();
+  await expect(owner.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  await expect(owner.getByText("New Teacher")).toHaveCount(0);
+
+  // The page is still open on the teacher's screen: sending its form must not work either.
+  await teacher.getByText("Add one student by hand").click();
+  await teacher.getByLabel("Student ID").fill("995555");
+  await teacher.getByLabel("Name", { exact: true }).fill("Not Allowed");
+  await teacher.getByRole("button", { name: "Add student" }).click();
+  await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await owner.goto(`${base}/students?q=995555`);
+  await expect(owner.getByText("No student found")).toBeVisible();
+
+  await owner.goto("/admin/people");
+  await owner.getByRole("link", { name: `Edit ${people.owner.name}` }).click();
+  await owner.getByRole("button", { name: "Remove this person" }).click();
+  await expect(owner.getByText("This is the last super admin.")).toBeVisible();
+});
+
+test("an archived semester can be searched but not changed", async () => {
+  await owner.goto(`${base}/settings`);
+  await owner.getByRole("button", { name: "Archive semester" }).click();
+  await expect(owner.getByText("This semester is archived.")).toBeVisible();
+  await expect(owner.getByRole("button", { name: /save|add date|archive/i })).toHaveCount(0);
+  await owner.goto(`${base}/students?q=990001`);
+  await expect(owner.getByRole("cell", { name: "990001" })).toBeVisible();
+  await expect(owner.getByRole("link", { name: /upload|edit/i })).toHaveCount(0);
+  await owner.goto(`${base}/students/upload`);
+  await expect(owner.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});

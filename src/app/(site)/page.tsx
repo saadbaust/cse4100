@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { GoogleSignInButton } from "@/components/account-buttons";
-import { buttonClass, Card, Label, Message } from "@/components/ui";
+import { buttonClass, Card, Label, linkClass, Message } from "@/components/ui";
+import { formatDateTime } from "@/lib/dates";
 import { getViewer } from "@/server/auth/viewer";
+import { getPublicSemester } from "@/server/services/semesters";
 import { getAppIdentity } from "@/server/services/settings";
 import { getSetupState } from "@/server/services/setup";
 
@@ -44,15 +46,23 @@ async function SignInArea() {
 }
 
 export default async function HomePage() {
-  const { title } = await getAppIdentity();
+  const [{ title, banner }, semester] = await Promise.all([getAppIdentity(), getPublicSemester()]);
   return (
     <div className="space-y-8">
       <Card className="mx-auto max-w-md overflow-hidden p-0!">
-        {/* eslint-disable-next-line @next/next/no-img-element -- served from the database later */}
-        <img src="/placeholder/banner.svg" alt="" width={960} height={240} className="h-auto w-full" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- served from the database */}
+        <img src={banner.url} alt="" width={banner.width} height={banner.height} className="h-auto w-full" />
         <div className="space-y-4 p-5 text-center sm:p-6">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <Label tone="neutral">Registration is closed</Label>
+          <div className="space-y-2">
+            {semester && <p className="font-medium">{semester.name}</p>}
+            <Label tone={semester?.registration.open ? "success" : "neutral"}>
+              {semester?.registration.label ?? "Registration is closed"}
+            </Label>
+            {semester?.registration.open && semester.closesAt && semester.closesAt > new Date() && (
+              <p className="text-muted">Closes on {formatDateTime(semester.closesAt)}</p>
+            )}
+          </div>
           <SignInArea />
         </div>
       </Card>
@@ -79,11 +89,43 @@ export default async function HomePage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <h2 className="text-lg font-semibold">Course teachers</h2>
-          <p className="mt-1 text-muted">Contact details will appear here when a semester starts.</p>
+          {semester?.teachers.length ? (
+            <ul className="mt-3 space-y-4">
+              {semester.teachers.map((teacher) => (
+                <li key={teacher.email}>
+                  <p className="font-medium">{teacher.name}</p>
+                  {teacher.designation && <p className="text-muted">{teacher.designation}</p>}
+                  <a href={`mailto:${teacher.email}`} className={`${linkClass} break-all`}>
+                    {teacher.email}
+                  </a>
+                  {teacher.phone && (
+                    <p>
+                      <a href={`tel:${teacher.phone.replace(/[^+\d]/g, "")}`} className={linkClass}>
+                        {teacher.phone}
+                      </a>
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-muted">Contact details will appear here when a semester starts.</p>
+          )}
         </Card>
         <Card>
           <h2 className="text-lg font-semibold">Important dates</h2>
-          <p className="mt-1 text-muted">Dates will appear here when a semester starts.</p>
+          {semester?.dates.length ? (
+            <dl className="mt-3 space-y-3">
+              {semester.dates.map(({ label, at }) => (
+                <div key={`${label} ${at.toISOString()}`}>
+                  <dt className="font-medium">{label}</dt>
+                  <dd className="text-muted">{formatDateTime(at)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-1 text-muted">Dates will appear here when a semester starts.</p>
+          )}
         </Card>
       </div>
     </div>
