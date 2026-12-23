@@ -91,7 +91,7 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 73 | There are three downloads for each approved team: one letter for the team, mark sheets with one page for each student, and the rubrics page, which is the same for everyone. This replaces "one form per student" in the spec. | Owner's choice. The letter and the mark sheets go on the pad, the rubrics on normal paper. |
 | 74 | On the mark sheet, only the student's name is filled in. Other words are available if the owner wants more later. | Owner's choice. |
 | 75 | The app makes Word files, not PDF. | Word files print directly and can still be corrected. A PDF would need a large extra program that the free hosting can't run. |
-| 76 | The space for the letterhead is one number for each semester. It is used for the letter and the mark sheets. | Asked for in the spec as an adjustable top margin. |
+| 76 | Replaced by 97. The space for the letterhead is one number for each semester. It is used for the letter and the mark sheets. | Asked for in the spec as an adjustable top margin. |
 | 77 | Replaced by 84. Email uses its own Google connection. It may be another account than Drive. The app asks only for the right to send. | It can't read any email. |
 | 78 | Replaced by 84. When Google does not answer, an email is marked "Not clear" and is never repeated by itself. A teacher looks in the Sent folder and answers. | A company must not get the same email twice. |
 | 79 | The steps belong to the team's company. A new company starts again from "Approved". | The new company has to be asked too. |
@@ -112,3 +112,4 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 94 | The home page shows only the card with banner, semester and sign-in. The teachers' contact details and the dates moved to the leader's pages. | Same as the owner's other app. |
 | 95 | The sign-in button is green with the Google logo on a white circle. This replaces Google's standard white button. | Same as the owner's other app. |
 | 96 | Pages that are not built yet are not in the menu. | They made the admin area confusing. |
+| 97 | The pad is A4. The Word files hold the space for the letterhead, 5 cm at the top. There is no margin setting. | Owner's choice on 23 Dec 2026. |

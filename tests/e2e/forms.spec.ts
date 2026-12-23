@@ -89,9 +89,6 @@ test("forms are uploaded once and filled in for each team", async () => {
   await files.nth(2).setInputFiles(word("rubrics.docx", ["Rubrics for everyone"]));
   await save(2);
   await expect(owner.getByRole("link", { name: "rubrics.docx" })).toBeVisible();
-  await owner.getByLabel("Empty space at the top, in cm").fill("4.5");
-  await owner.getByRole("button", { name: "Save space" }).click();
-  await expect(owner.getByText("Saved.").last()).toBeVisible();
   await noProblems(owner);
 
   await openTeam("990101");

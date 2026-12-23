@@ -122,13 +122,13 @@ export async function createSemester(values: SemesterValues, { userId, isAdmin }
   return getDb()
     .transaction(async (tx) => {
       const [last] = await tx
-        .select({ id: semesters.id, padTopMargin: semesters.padTopMargin })
+        .select({ id: semesters.id })
         .from(semesters)
         .orderBy(desc(semesters.createdAt))
         .limit(1);
       const [row] = await tx
         .insert(semesters)
-        .values({ ...values, padTopMargin: last?.padTopMargin })
+        .values(values)
         .returning({ id: semesters.id });
       if (last) await copyForms(tx, last.id, row!.id);
       if (!isAdmin) await tx.insert(semesterTeachers).values({ semesterId: row!.id, userId });

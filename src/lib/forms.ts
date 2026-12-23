@@ -42,12 +42,3 @@ export const signerSchema = z.object({
   title: optional(120, "The designation is too long."),
 });
 export type Signer = z.output<typeof signerSchema>;
-
-/** Centimetres on the page, millimetres in the database. */
-export const padMarginSchema = z.object({
-  margin: z
-    .string()
-    .trim()
-    .transform((text) => (text === "" ? null : Math.round(Number(text.replace(",", ".")) * 10)))
-    .refine((mm) => mm === null || (mm >= 0 && mm <= 150), "Enter the space at the top in centimetres, from 0 to 15."),
-});

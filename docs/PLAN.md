@@ -105,7 +105,7 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin/s/[semester]/teams/[team]` | Approval, details, files, notes, history |
 | `/admin/s/[semester]/students` | Student list and upload |
 | `/admin/s/[semester]/settings` | Dates, course code, files, ID card deletion |
-| `/admin/s/[semester]/settings/forms` | Printed forms, who signs the letter, and the space for the letterhead |
+| `/admin/s/[semester]/settings/forms` | Printed forms and who signs the letter |
 | `/admin/people` | Admins and course teachers (admins only) |
 | `/admin/settings` | App details, Head, pictures, Google login (admins only) |
 | `/admin/settings/drive` | Google Drive (admins only) |

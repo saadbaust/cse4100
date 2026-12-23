@@ -109,19 +109,15 @@ function repeat(xml: string, copies: Values[]) {
   return renumber(`${before}${pages}${section}</w:body>${after}`);
 }
 
-type Options = { values: Values; copies?: Values[]; topMargin: number | null };
+type Options = { values: Values; copies?: Values[] };
 
-/** Fills the file once, or once for each of the copies. The top margin is in millimetres. */
-export function fillWordFile(file: Uint8Array, { values, copies, topMargin }: Options) {
+/** Fills the file once, or once for each of the copies. */
+export function fillWordFile(file: Uint8Array, { values, copies }: Options) {
   const parts = unpack(file);
   for (const name of textParts(parts)) {
-    let xml = strFromU8(parts[name]!);
-    if (name === MAIN && topMargin !== null) {
-      const twips = Math.round((topMargin / 25.4) * 1440);
-      xml = xml.replace(/<w:pgMar [^>]*>/g, (margins) => margins.replace(/ w:top="[^"]*"/, ` w:top="${twips}"`));
-    }
-    xml = name === MAIN && copies ? repeat(xml, copies.map((copy) => ({ ...values, ...copy }))) : fillXml(xml, values);
-    parts[name] = strToU8(xml);
+    const xml = strFromU8(parts[name]!);
+    const filled = name === MAIN && copies ? repeat(xml, copies.map((copy) => ({ ...values, ...copy }))) : fillXml(xml, values);
+    parts[name] = strToU8(filled);
   }
   return zipSync(parts);
 }

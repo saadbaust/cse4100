@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/dates";
 import { FORM_KINDS, FORMS } from "@/lib/forms";
 import { requireSemester } from "@/server/auth/viewer";
 import { getSigners, listFormFiles } from "@/server/services/forms";
-import { saveFile, saveMargin, saveTeacher } from "./actions";
+import { saveFile, saveTeacher } from "./actions";
 
 export const metadata: Metadata = { title: "Printed forms" };
 
@@ -16,7 +16,6 @@ export default async function PrintedFormsPage({ params }: PageProps<"/admin/s/[
   const { viewer, semester } = await requireSemester((await params).semester);
   const [files, { teacher, head }] = await Promise.all([listFormFiles(semester.id), getSigners(semester)]);
   const canEdit = !semester.archivedAt;
-  const margin = semester.padTopMargin;
 
   return (
     <div className="space-y-5">
@@ -92,21 +91,6 @@ export default async function PrintedFormsPage({ params }: PageProps<"/admin/s/[
           </>
         )}
       </Card>
-      {canEdit && (
-        <Card className="space-y-4">
-          <h2 className="text-base font-semibold">Space for the letterhead</h2>
-          <ActionForm action={saveMargin.bind(null, semester.id)} submit="Save space" look="quiet">
-            <Field
-              label="Empty space at the top, in cm"
-              name="margin"
-              inputMode="decimal"
-              defaultValue={margin === null ? "" : margin / 10}
-              hint="Measure from the top edge of the pad to the end of its printed part. Used for the letter and the mark sheets. Leave it empty to keep the space of your Word file."
-              maxLength={5}
-            />
-          </ActionForm>
-        </Card>
-      )}
       </div>
     </div>
   );
