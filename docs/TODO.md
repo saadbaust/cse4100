@@ -26,8 +26,7 @@ The app works today up to the moment when a team has collected its printed forms
 - [ ] Print list of teams and companies.
 - [ ] Page for the activity log. Actions are already recorded.
 - [ ] One button that deletes all ID card photos at the end of a semester, and a file export without them.
-- [ ] Daily job: remove uploads that were never finished and ID cards that belong to no team, and back up the database.
-- [ ] Leave `session_secret`, `google_credentials`, the Google connection and all hashes out of backups.
+- [ ] Remove uploads that were never finished and ID cards that belong to no team.
 
 ## Phases 10 to 13
 
@@ -42,5 +41,5 @@ The app works today up to the moment when a team has collected its printed forms
 
 ## Good to know until then
 
-- **There is no backup made by the app yet.** Neon keeps its own short history.
+- Backups are made only when an admin presses the button.
 - When too many teams register within an hour, the warning appears only on the admin pages.

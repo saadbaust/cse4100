@@ -5,13 +5,14 @@ import { getDb } from "@/server/db";
 import { semesters, semesterTeachers, staff, teamPlacements } from "@/server/db/schema";
 import type { Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, listRequests } from "@/server/services/change-requests";
-import { fillTeamForm, listFormFiles, readFormFile, saveFormFile, saveHead, saveLetterTeacher } from "@/server/services/forms";
+import { asPdf, fillForms, listFormFiles, readFormFile, saveFormFile, saveHead, saveLetterTeacher } from "@/server/services/forms";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
 import { setLocked, createSemester, semesterSchema } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
 import { approveTeam, listTeams, undoApproval } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
 import { makeWord, readWord, readXml } from "../support/docx";
+import { drive } from "../support/fake-drive";
 import "../support/fake-google";
 import { form, leader, person, prepareSemester, quickPhoto, semester } from "../support/registration";
 
@@ -110,13 +111,13 @@ describe("printed forms", () => {
     await save("letter", letter);
     await save("marks", marks);
     const fresh = (await getDb().select().from(semesters))[0]!;
-    const filled = (await fillTeamForm(fresh, "letter", team.id))!;
+    const filled = (await fillForms(fresh, "letter", team.id))!;
     expect(filled.name).toBe("Group 01 - Application letter.docx");
     const [date, company, text] = readWord(filled.data);
     expect(date).toMatch(/^\d{2}-\d{2}-\d{4}$/);
     expect(company).toBe("A &amp; B &lt;Ltd&gt;, Road 1");
     expect(text).toBe("I recommend O'Invented রহিম (ID 990001), Invented Student 2 (ID 990002), Invented Student 3 (ID 990003) for training.");
-    const sheets = (await fillTeamForm(fresh, "marks", team.id))!;
+    const sheets = (await fillForms(fresh, "marks", team.id))!;
     expect(readWord(sheets.data).filter(Boolean)).toEqual([
       "Name: O'Invented রহিম", "ID: ____", "Name: Invented Student 2", "ID: ____", "Name: Invented Student 3", "ID: ____",
     ]);
@@ -126,7 +127,7 @@ describe("printed forms", () => {
   it("take the course teacher of the semester and the Head from the settings", async () => {
     const team = await approved("a", 0);
     await save("letter", makeWord([["{{students}}"], ["{{teacher}}, {{teacher_title}}"], ["{{head}}, {{head_title}}"]]));
-    const signed = async () => readWord((await fillTeamForm((await getDb().select().from(semesters))[0]!, "letter", team.id))!.data).slice(1);
+    const signed = async () => readWord((await fillForms((await getDb().select().from(semesters))[0]!, "letter", team.id))!.data).slice(1);
     await expect(signed()).rejects.toThrow("the name of the course teacher, the designation of the course teacher, the name of the Head");
 
     const teacher = await person("teacher", "teacher");
@@ -142,15 +143,36 @@ describe("printed forms", () => {
     expect((await signed())[0]).toBe("Invented Teacher, Lecturer");
   });
 
+  it("fill one file for all groups, and become a PDF without leaving anything in Drive", async () => {
+    await save("letter", letter);
+    await save("marks", marks);
+    await approved("a", 0, [1]);
+    await approved("b", 2, [], { company: { kind: "new", name: "Blue Labs", website: "", address: "R" } });
+    const all = (await fillForms(semester, "letter", "all"))!;
+    expect(all.name).toBe("All groups - Application letter.docx");
+    const text = readWord(all.data).join("|");
+    expect(text).toContain("O'Invented রহিম (ID 990001), Invented Student 2 (ID 990002)");
+    expect(text.indexOf("Blue Labs")).toBeGreaterThan(text.indexOf("Invented Company"));
+    expect(readWord((await fillForms(semester, "marks", "all"))!.data).filter((row) => row.startsWith("Name:"))).toHaveLength(3);
+
+    const before = drive.items.size;
+    const pdf = await asPdf(all);
+    expect(pdf).toMatchObject({ name: "All groups - Application letter.pdf", mimeType: "application/pdf" });
+    expect(Buffer.from(pdf.data).toString()).toMatch(/^%PDF/);
+    expect(drive.items.size).toBe(before);
+    drive.revoked = true;
+    await expect(asPdf(all)).rejects.toThrow("not connected");
+  });
+
   it("exist only for approved teams of this semester", async () => {
     const team = await approved("a", 0);
-    expect(await fillTeamForm(semester, "letter", team.id)).toBeNull();
+    expect(await fillForms(semester, "letter", team.id)).toBeNull();
     await save("letter", letter);
     const [other] = await getDb().insert(semesters).values({ name: "Other", courseCode: "OTHER 1" }).returning();
-    expect(await fillTeamForm(other!, "letter", team.id)).toBeNull();
-    expect(await fillTeamForm(semester, "letter", "not-an-id")).toBeNull();
+    expect(await fillForms(other!, "letter", team.id)).toBeNull();
+    expect(await fillForms(semester, "letter", "not-an-id")).toBeNull();
     await undoApproval(semester.id, team.id, false, admin);
-    expect(await fillTeamForm(semester, "letter", team.id)).toBeNull();
+    expect(await fillForms(semester, "letter", team.id)).toBeNull();
   });
 
   it("refuse a file that the app could not fill in", async () => {

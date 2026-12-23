@@ -68,7 +68,7 @@ describe("connection", () => {
 describe("folders", () => {
   it("makes each folder once, even for requests at the same moment", async () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => ensureSemesterFolders(semester)));
-    expect(names()).toEqual(["XYZ 1234 - Winter 2031", "_Backups", "_Pending"]);
+    expect(names()).toEqual(["XYZ 1234 - Winter 2031", "_Pending"]);
     expect(new Set(results.map(({ pending }) => pending)).size).toBe(1);
     expect(drive.items.get(results[0]!.pending)!.parents).toEqual([results[0]!.root]);
   });
@@ -84,7 +84,7 @@ describe("folders", () => {
   it("tries again when Google is busy, and explains a longer problem", async () => {
     drive.failures.push({ status: 503, reason: "backendError" }, { status: 403, reason: "userRateLimitExceeded" });
     await ensureSemesterFolders(semester);
-    expect(names()).toHaveLength(3);
+    expect(names()).toHaveLength(2);
     drive.failures.push(...Array.from({ length: 9 }, () => ({ status: 503, reason: "backendError" })));
     await expect(ensureSemesterFolders(semester)).rejects.toThrow("Nothing was lost");
   });
@@ -120,7 +120,7 @@ describe("uploads", () => {
       await send(uploadUrl, content);
       await expect(finishUpload(fileId, owner.userId)).rejects.toThrow(message);
     }
-    expect(names()).toEqual(["XYZ 1234 - Winter 2031", "_Backups", "_Pending"]);
+    expect(names()).toEqual(["XYZ 1234 - Winter 2031", "_Pending"]);
     expect(await getDb().select().from(files)).toEqual([]);
   });
 
@@ -130,7 +130,7 @@ describe("uploads", () => {
     const cancelled = await start();
     await send(cancelled.uploadUrl, PNG);
     await cancelUpload(cancelled.fileId, owner.userId);
-    expect(names()).toHaveLength(3);
+    expect(names()).toHaveLength(2);
     expect(await getDb().select().from(files)).toEqual([]);
   });
 

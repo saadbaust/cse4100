@@ -50,9 +50,5 @@ export async function trashFolder(key: string) {
 export async function ensureSemesterFolders(semester: Pick<Semester, "id" | "name" | "courseCode">) {
   const key = `semester:${semester.id}`;
   const root = await ensureFolder(key, `${semester.courseCode} - ${semester.name}`, null);
-  const [pending, backups] = await Promise.all([
-    ensureFolder(`${key}:pending`, "_Pending", root),
-    ensureFolder(`${key}:backups`, "_Backups", root),
-  ]);
-  return { root, pending, backups };
+  return { root, pending: await ensureFolder(`${key}:pending`, "_Pending", root) };
 }

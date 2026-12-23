@@ -6,6 +6,7 @@ const tabs = [
   { label: "People", href: "/admin/people" },
   { label: "App details", href: "/admin/settings" },
   { label: "Google Drive", href: "/admin/settings/drive" },
+  { label: "Backup", href: "/admin/backup" },
 ];
 
 /** Everything that belongs to the whole app and not to one semester. */

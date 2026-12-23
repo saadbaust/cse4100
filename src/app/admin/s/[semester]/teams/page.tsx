@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Field, SelectField } from "@/components/form";
+import { FormDownloads } from "@/components/form-downloads";
+import { groupColour, Sheet, sheetLink } from "@/components/sheet";
 import { TeamStatus } from "@/components/team-status";
-import { Card, EmptyState, Label, linkClass, Numbers, PageHeading, quietButtonClass, TableBox } from "@/components/ui";
-import { formatDateTime } from "@/lib/dates";
+import { Card, EmptyState, Label, Numbers, PageHeading, quietButtonClass } from "@/components/ui";
+import { formatDate, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
+import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
 import { countAssigned, groupName, listTeams, TEAM_FILTERS, type TeamFilter } from "@/server/services/teams";
 import { reject } from "./actions";
 
@@ -26,12 +29,14 @@ function missing({ status, companyVerified, steps }: Awaited<ReturnType<typeof l
 }
 
 export default async function TeamsPage({ params, searchParams }: PageProps<"/admin/s/[semester]/teams">) {
-  const { semester } = await requireSemester((await params).semester);
+  const { viewer, semester } = await requireSemester((await params).semester);
   const query = await searchParams;
   const search = typeof query.q === "string" ? query.q.trim() : "";
   const filter = TEAM_FILTERS.find((name) => name === query.show) ?? "all";
-  const [teams, count] = await Promise.all([listTeams(semester.id, filter, search), countAssigned(semester.id)]);
-  const canReject = !semester.archivedAt && teams.some((team) => team.status === "pending");
+  const [teams, count, forms, signers] = await Promise.all([
+    listTeams(semester.id, filter, search), countAssigned(semester.id), listFormFiles(semester.id), getSigners(semester)]);
+  const canEdit = !semester.archivedAt;
+  const canReject = canEdit && teams.some((team) => team.status === "pending");
 
   return (
     <div className="space-y-5">
@@ -65,7 +70,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
           <EmptyState title="No teams yet">Teams will appear here when leaders register.</EmptyState>
         )
       ) : (
-        <TableBox label="Teams">
+        <Sheet label="Teams">
           <thead>
             <tr>
               {canReject && (
@@ -73,17 +78,21 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                   <span className="sr-only">Choose</span>
                 </th>
               )}
-              <th scope="col">Group</th>
-              <th scope="col">Leader</th>
-              <th scope="col">Company</th>
-              <th scope="col">Status</th>
-              <th scope="col">Missing</th>
-              <th scope="col">Sent</th>
+              {["Group", "Leader", "Students", "Leader phone", "Company", "Dates", "Status", "Missing", "Sent"].map((heading) => (
+                <th key={heading} scope="col">
+                  {heading}
+                </th>
+              ))}
+              {canEdit && (
+                <th scope="col">
+                  <span className="sr-only">Change</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {teams.map((team) => (
-              <tr key={team.id}>
+              <tr key={team.id} className={team.status === "approved" ? groupColour(team.groupNumber) : undefined}>
                 {canReject && (
                   <td>
                     {team.status === "pending" && (
@@ -98,14 +107,18 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                     )}
                   </td>
                 )}
-                <td className="whitespace-nowrap">{team.groupNumber === null ? "None yet" : groupName(team.groupNumber)}</td>
+                <td className="font-medium whitespace-nowrap">{team.groupNumber === null ? "None yet" : groupName(team.groupNumber)}</td>
                 <td className="min-w-52">
-                  <Link href={`/admin/s/${semester.id}/teams/${team.id}`} className={linkClass}>
+                  <Link href={`/admin/s/${semester.id}/teams/${team.id}`} className={sheetLink}>
                     {team.leader.studentId} {team.leader.name}
                   </Link>
-                  <span className="block text-xs text-muted">{team.members === 1 ? "1 student" : `${team.members} students`}</span>
                 </td>
+                <td className="text-right">{team.members}</td>
+                <td className="whitespace-nowrap">{team.phone}</td>
                 <td className="min-w-40">{team.companyName}</td>
+                <td className="whitespace-nowrap">
+                  {formatDay(team.startsOn)} to {formatDay(team.endsOn)}
+                </td>
                 <td>
                   <span className="flex flex-wrap gap-1">
                     <TeamStatus status={progressOf(team.status, team.steps)} />
@@ -115,11 +128,26 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                   </span>
                 </td>
                 <td className="whitespace-nowrap">{missing(team)}</td>
-                <td className="whitespace-nowrap">{formatDateTime(team.submittedAt)}</td>
+                <td className="whitespace-nowrap">{formatDate(team.submittedAt)}</td>
+                {canEdit && (
+                  <td>
+                    <Link href={`/admin/s/${semester.id}/teams/${team.id}/edit`} className={sheetLink}>
+                      Edit<span className="sr-only">&nbsp;the team of {team.leader.studentId}</span>
+                    </Link>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
-        </TableBox>
+        </Sheet>
+      )}
+
+      {teams.some(({ status }) => status === "approved") && (
+        <Card className="space-y-4">
+          <h2 className="text-base font-semibold">Print for all approved groups</h2>
+          <p className="text-muted">One file with all pages, ordered by group. A PDF can take half a minute.</p>
+          <FormDownloads semesterId={semester.id} team="all" kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} canUpload={viewer.isAdmin} />
+        </Card>
       )}
 
       {canReject && (

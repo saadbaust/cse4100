@@ -10,7 +10,7 @@ import { deleteSemester, setLocked } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
 import { listWithTeams } from "@/server/services/students";
 import {
-  addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editMembers, editPlacement, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
+  addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editMembers, editPlacement, moveStudent, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
 } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
@@ -340,6 +340,24 @@ describe("changes by a teacher", () => {
     await editPlacement(semester.id, team.id, newPlacement("Another Company"), admin);
     expect(await active()).toMatchObject({ companyName: "Another Company", emailedAt: null, verifiedAt: null });
     expect(await getDb().select().from(teamPlacements)).toHaveLength(2);
+  });
+
+  it("moves a student between groups, or out of a group, but never the leader", async () => {
+    const [a, b] = [await register("a", 0, [1]), await register("b", 2)];
+    await approve(a);
+    await approve(b);
+    const ids = async (team: string) => (await listMembers(team)).map(({ studentId }) => studentId);
+    await moveStudent(semester.id, people[1]!.id, b.id, admin);
+    expect([await ids(a.id), await ids(b.id)]).toEqual([["990001"], ["990002", "990003"]]);
+    await moveStudent(semester.id, people[1]!.id, null, admin);
+    expect(await ids(b.id)).toEqual(["990003"]);
+    await moveStudent(semester.id, people[9]!.id, a.id, admin);
+    expect(await ids(a.id)).toEqual(["990001", "990010"]);
+    expect(await locks()).toBe(3);
+    await expect(moveStudent(semester.id, people[0]!.id, b.id, admin)).rejects.toThrow("leads Group 01");
+    await expect(moveStudent(semester.id, people[9]!.id, crypto.randomUUID(), admin)).rejects.toThrow("does not exist");
+    expect(await ids(a.id)).toEqual(["990001", "990010"]);
+    await expect(moveStudent(crypto.randomUUID(), people[9]!.id, null, admin)).rejects.toThrow("does not exist");
   });
 
   it("changes a group number, but never to one that is taken", async () => {

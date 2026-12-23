@@ -57,7 +57,12 @@ function answer(request: IncomingMessage, url: URL, body: Buffer): { status: num
   if (path === "/drive/v3/files/generateIds") return { status: 200, body: { ids: [randomUUID()] } };
 
   if (request.method === "POST") {
-    const { id, name, mimeType, parents = ["root"] } = JSON.parse(body.toString()) as Partial<Item>;
+    const asked = JSON.parse(body.toString()) as Partial<Item>;
+    const { name, mimeType, parents = ["root"] } = asked;
+    const isDocument = mimeType === "application/vnd.google-apps.document";
+    // Google refuses a chosen ID for its own documents.
+    if (asked.id && isDocument) return failure(400, "invalid");
+    const id = isDocument ? randomUUID() : asked.id;
     if (!id || !name || !mimeType) return failure(400, "required");
     if (drive.items.has(id)) return failure(409, "fileIdInUse");
     if (parents[0] !== "root" && !drive.items.has(parents[0]!)) return failure(404, "notFound");
@@ -72,6 +77,10 @@ function answer(request: IncomingMessage, url: URL, body: Buffer): { status: num
     return { status: 200, headers: { location } };
   }
 
+  if (path.endsWith("/export")) {
+    const document = drive.items.get(path.split("/").at(-2)!);
+    return document?.mimeType.includes("google-apps") ? { status: 200, body: Buffer.from("%PDF-1.7 made by Google") } : failure(403, "fileNotExportable");
+  }
   const item = drive.items.get(path.split("/").pop()!);
   if (!item) return failure(404, "notFound");
   if (request.method === "DELETE") {

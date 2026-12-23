@@ -5,15 +5,16 @@ import { formatDay, toDhakaInput } from "@/lib/dates";
 import { cleanName, realFileType } from "@/lib/files";
 import { FORMS, type FormKind, type Signer } from "@/lib/forms";
 import { getDb } from "@/server/db";
-import { appSettings, formFiles, semesters, semesterTeachers, staff, teamPlacements, teams, users } from "@/server/db/schema";
+import { appSettings, formFiles, semesters, semesterTeachers, staff, students, teamMembers, teamPlacements, teams, users } from "@/server/db/schema";
 import { fillWordFile, wordsInWordFile } from "@/server/docx";
+import { convertToPdf } from "@/server/google/drive";
 import { logActivity } from "./activity";
 import { UserError } from "./errors";
-import { listMembers } from "./registration";
 import { requireEditable, type Semester } from "./semesters";
 import { lockSettings } from "./setup";
 import { groupName } from "./teams";
 
+const PDF = "application/pdf";
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export async function listFormFiles(semesterId: string) {
@@ -107,46 +108,65 @@ export async function readFormFile(semesterId: string, kind: FormKind): Promise<
 /** 23-12-2026, the way letters are dated. */
 const letterDate = (now = new Date()) => toDhakaInput(now).slice(0, 10).split("-").reverse().join("-");
 
-/** The form of one approved team, ready to print. */
-export async function fillTeamForm(semester: Semester, kind: "letter" | "marks", teamId: string): Promise<Download | null> {
-  if (!z.uuid().safeParse(teamId).success) return null;
-  const [[row], file, members, signers] = await Promise.all([
-    getDb()
-      .select({ groupNumber: teams.groupNumber, placement: teamPlacements })
+/** One file for one approved team, or for all of them in the order of their numbers. */
+export async function fillForms(semester: Semester, kind: "letter" | "marks", teamId: string): Promise<Download | null> {
+  if (teamId !== "all" && !z.uuid().safeParse(teamId).success) return null;
+  const isApproved = and(eq(teams.semesterId, semester.id), eq(teams.status, "approved"), teamId === "all" ? undefined : eq(teams.id, teamId));
+  const db = getDb();
+  const [rows, file, members, signers] = await Promise.all([
+    db
+      .select({ id: teams.id, groupNumber: teams.groupNumber, placement: teamPlacements })
       .from(teams)
       .innerJoin(teamPlacements, and(eq(teamPlacements.teamId, teams.id), teamPlacements.isActive))
-      .where(and(eq(teams.id, teamId), eq(teams.semesterId, semester.id), eq(teams.status, "approved")))
-      .orderBy(asc(teams.id)),
+      .where(isApproved)
+      .orderBy(asc(teams.groupNumber)),
     readFormFile(semester.id, kind),
-    listMembers(teamId),
+    db
+      .select({ teamId: teamMembers.teamId, name: students.name, studentId: students.studentId })
+      .from(teamMembers)
+      .innerJoin(students, eq(students.id, teamMembers.studentId))
+      .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+      .where(isApproved)
+      .orderBy(asc(students.studentId)),
     getSigners(semester),
   ]);
-  if (!row || !file) return null;
+  if (rows.length === 0 || !file) return null;
   const usesSigners = kind === "letter" && wordsInWordFile(file.data).some((word) => /^(teacher|head)(_title)?$/.test(word));
   const missing = usesSigners ? missingSigners(signers) : [];
   // A letter with an empty signature must not be printed by accident.
   if (missing.length > 0) throw new UserError(`The letter still needs ${missing.join(", ")}. Enter it in the settings, then try again.`);
-  const { placement } = row;
-  const group = groupName(row.groupNumber!);
-  const values = {
+
+  const common = {
     date: letterDate(),
-    group,
-    company: placement.companyName,
-    address: placement.address,
-    contact: placement.contactName,
-    designation: placement.contactDesignation,
-    start: formatDay(placement.startsOn),
-    end: formatDay(placement.endsOn),
     teacher: signers.teacher.name ?? "",
     teacher_title: signers.teacher.title ?? "",
     head: signers.head.name ?? "",
     head_title: signers.head.title ?? "",
-    students: members.map(({ name, studentId }) => `${name} (ID ${studentId})`).join(", "),
   };
-  const copies = kind === "marks" ? members.map(({ name, studentId }) => ({ student: name, student_id: studentId })) : undefined;
+  const copies = rows.flatMap(({ id, groupNumber, placement }) => {
+    const own = members.filter((member) => member.teamId === id);
+    const values = {
+      group: groupName(groupNumber!),
+      company: placement.companyName,
+      address: placement.address,
+      contact: placement.contactName,
+      designation: placement.contactDesignation,
+      start: formatDay(placement.startsOn),
+      end: formatDay(placement.endsOn),
+      students: own.map(({ name, studentId }) => `${name} (ID ${studentId})`).join(", "),
+    };
+    return kind === "letter" ? [values] : own.map(({ name, studentId }) => ({ ...values, student: name, student_id: studentId }));
+  });
+  const who = teamId === "all" ? "All groups" : groupName(rows[0]!.groupNumber!);
   return {
-    name: cleanName(`${group} - ${FORMS[kind].title}`) + ".docx",
+    name: cleanName(`${who} - ${FORMS[kind].title}`) + ".docx",
     mimeType: WORD,
-    data: fillWordFile(file.data, { values, copies }),
+    data: fillWordFile(file.data, { values: { ...common, ...(rows.length === 1 ? copies[0] : {}) }, copies }),
   };
+}
+
+/** The same pages as PDF. Google makes it from the Word file in the connected Drive. */
+export async function asPdf(file: Download): Promise<Download> {
+  if (file.mimeType === PDF) return file;
+  return { name: file.name.replace(/\.docx$/i, "") + ".pdf", mimeType: PDF, data: await convertToPdf(file.data) };
 }

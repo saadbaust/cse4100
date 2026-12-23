@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Details } from "@/components/details";
 import { ActionForm, Checkbox, Field, SelectField, TextArea } from "@/components/form";
+import { FormDownloads } from "@/components/form-downloads";
 import { RequestDetails } from "@/components/request-details";
 import { TeamStatus } from "@/components/team-status";
 import { Card, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
 import { usesFreeEmail } from "@/lib/contact";
 import { formatDateTime, formatDay } from "@/lib/dates";
-import { FORM_KINDS, type FormKind, FORMS } from "@/lib/forms";
 import { isReplyLate, progressOf, type Step, stepOptions } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
@@ -129,43 +129,6 @@ function CompanySteps({ team, canEdit, semesterId, teamId }: { team: Team; canEd
   );
 }
 
-/** Finished Word files, made when someone presses the button. */
-function FormsToPrint({ kinds, missing, isAdmin, semesterId, teamId }: { kinds: FormKind[]; missing: string[]; isAdmin: boolean } & Ids) {
-  return (
-    <Card className="space-y-4">
-      <h2 className="text-base font-semibold">Forms to print</h2>
-      <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        {FORM_KINDS.filter((kind) => kinds.includes(kind)).map((kind) => (
-          <a key={kind} href={`/api/forms/${semesterId}/${kind}?team=${teamId}`} className={quietButtonClass}>
-            {FORMS[kind].button}
-          </a>
-        ))}
-      </div>
-      {missing.length > 0 && (
-        <Message tone="warning">
-          The letter still needs {missing.join(", ")}.{" "}
-          {isAdmin && (
-            <Link href={`/admin/semesters/${semesterId}/forms`} className={linkClass}>
-              Enter it now
-            </Link>
-          )}
-        </Message>
-      )}
-      {kinds.length < FORM_KINDS.length && (
-        <p className="text-muted">
-          Not uploaded yet: {FORM_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => FORMS[kind].title.toLowerCase()).join(", ")}.{" "}
-          {isAdmin && (
-            <Link href={`/admin/semesters/${semesterId}/forms`} className={linkClass}>
-              Upload the files
-            </Link>
-          )}
-        </p>
-      )}
-    </Card>
-  );
-}
-
 function Decision({ team, semesterId, teamId }: { team: Team } & Ids) {
   return (
     <>
@@ -236,7 +199,11 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       {team.status === "approved" && (
         <>
           <CompanySteps team={found} canEdit={canEdit} {...ids} />
-          <FormsToPrint kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} isAdmin={viewer.isAdmin} {...ids} />
+          <Card className="space-y-4">
+            <h2 className="text-base font-semibold">Forms to print</h2>
+            <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>
+            <FormDownloads semesterId={semester.id} team={team.id} kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} canUpload={viewer.isAdmin} />
+          </Card>
         </>
       )}
 

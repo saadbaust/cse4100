@@ -64,6 +64,9 @@ export async function listTeams(semesterId: string, filter: TeamFilter = "all", 
       submittedAt: teams.submittedAt,
       leader: { studentId: students.studentId, name: students.name },
       members: sql<number>`(SELECT count(*)::int FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${teams.id})`,
+      phone: teams.phone,
+      startsOn: teamPlacements.startsOn,
+      endsOn: teamPlacements.endsOn,
       companyName: teamPlacements.companyName,
       companyVerified: sql<boolean>`${teamPlacements.verifiedAt} IS NOT NULL`,
       steps: {
@@ -413,6 +416,39 @@ export async function replacePlacement(tx: Transaction, teamId: string, details:
   await tx.update(teamPlacements).set({ isActive: false }).where(and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive));
   await tx.insert(teamPlacements).values({ teamId, ...details });
   await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, teamId));
+}
+
+/** The groups a student can be moved to. */
+export async function listGroups(semesterId: string) {
+  const rows = await getDb()
+    .select({ id: teams.id, groupNumber: teams.groupNumber })
+    .from(teams)
+    .where(and(eq(teams.semesterId, semesterId), eq(teams.status, "approved")))
+    .orderBy(asc(teams.groupNumber));
+  return rows.map(({ id, groupNumber }) => ({ id, groupNumber: groupNumber! }));
+}
+
+/** Moves a student to another approved group, or out of the group. Both happen, or nothing. */
+export async function moveStudent(semesterId: string, studentId: string, teamId: string | null, { userId }: Actor) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId, "update");
+    const [student] = await tx.select().from(students).where(and(eq(students.id, studentId), eq(students.semesterId, semesterId)));
+    if (!student) throw new UserError("This student is not in the list any more. Reload the page.");
+    const [now] = await tx.select().from(studentLocks).where(eq(studentLocks.studentId, studentId));
+    if ((now?.teamId ?? null) === teamId) return;
+    if (now) {
+      const from = await lockTeam(tx, semesterId, now.teamId);
+      if (from.leaderStudentId === studentId) throw new UserError(`This student leads ${groupName(from.groupNumber!)}. Choose another leader there first.`);
+      await changeMembers(tx, from, { add: [], remove: [studentId] });
+      await logActivity(tx, "Changed a team", userId, { semesterId, teamId: from.id, detail: `${student.studentId} left ${groupName(from.groupNumber!)}` });
+    }
+    if (teamId) {
+      const to = await lockTeam(tx, semesterId, teamId);
+      if (to.status !== "approved") throw new UserError("This group is not approved any more. Reload the page.");
+      await changeMembers(tx, to, { add: [studentId], remove: [] });
+      await logActivity(tx, "Changed a team", userId, { semesterId, teamId, detail: `${student.studentId} joined ${groupName(to.groupNumber!)}` });
+    }
+  });
 }
 
 export async function editMembers(semesterId: string, id: string, change: MemberChange, { userId }: Actor) {
