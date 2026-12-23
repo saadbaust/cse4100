@@ -31,14 +31,14 @@ it("checks that the person may see the semester on every page inside a semester"
   for (const { file, text } of pages) expect(text, file).toContain("await requireSemester(");
 });
 
-it("starts every admin action with a permission check", () => {
+it("starts every admin and leader action with a permission check", () => {
   const actions = sources
-    .filter(({ file }) => /^app\/admin\/.*actions\.ts$/.test(file))
+    .filter(({ file }) => /^app\/(admin|\(site\)\/register)\/.*actions\.ts$/.test(file))
     .flatMap(({ file, text }) => text.split("export async function ").slice(1).map((body) => ({ file, body })));
   expect(actions.length).toBeGreaterThan(12);
   for (const { file, body } of actions) {
     const [name, firstLine] = [body.split("(")[0], body.slice(body.indexOf("{\n") + 2).split("\n")[0]];
-    expect(firstLine, `${file} ${name}`).toMatch(/await require(Staff|SuperAdmin|Semester)\(/);
+    expect(firstLine, `${file} ${name}`).toMatch(file.startsWith("app/admin/") ? /await require(Staff|SuperAdmin|Semester)\(/ : /await requireUser\(/);
   }
 });
 

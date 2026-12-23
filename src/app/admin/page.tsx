@@ -49,7 +49,7 @@ export default async function SemestersPage() {
                   {semester.archivedAt ? (
                     <Label tone="neutral">Archived</Label>
                   ) : (
-                    <Label tone={registration.open ? "success" : "neutral"}>{registration.label}</Label>
+                    <Label tone={semester.registrationPausedAt ? "warning" : registration.open ? "success" : "neutral"}>{registration.label}</Label>
                   )}
                 </Card>
               </li>

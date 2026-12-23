@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { PHONE } from "@/lib/contact";
 import { getDb, type Transaction } from "@/server/db";
 import { semesters, semesterTeachers, staff, users } from "@/server/db/schema";
 import { logActivity } from "./activity";
@@ -24,7 +25,7 @@ export const contactSchema = z
     phone: z
       .string()
       .trim()
-      .regex(/^(\+?[0-9][0-9 ()-]{5,24})?$/, "Enter the phone number with digits only, such as +880 1XXX XXXXXX."),
+      .refine((text) => !text || PHONE.test(text), "Enter the phone number with digits only, such as +880 1XXX XXXXXX."),
     showPhone: z.boolean(),
   })
   .refine(({ phone, showPhone }) => phone || !showPhone, "Enter a phone number, or turn off “Show my phone number”.");

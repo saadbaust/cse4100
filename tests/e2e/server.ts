@@ -51,13 +51,32 @@ async function addSemesters(databaseUrl: string) {
   await db.end();
 }
 
-if (["ready", "manage", "setup", "recover"].includes(situation!)) {
+/** Google Drive is connected and registration is open in the teacher's semester. */
+async function openRegistration(databaseUrl: string) {
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  await db.query("INSERT INTO google_connections (purpose, account_id, email, encrypted_token) VALUES ('drive', $1, $2, $3)", [
+    "id-of-drive@example.test",
+    "drive@example.test",
+    encryptSecret("drive-refresh", "google-drive-token", databaseUrl),
+  ]);
+  await db.query("UPDATE semesters SET registration_switch = 'open', registrations_per_hour = 2 WHERE id = $1", [semesters.assigned.id]);
+  await db.query(
+    "INSERT INTO students (semester_id, student_id, name) SELECT $1, (990100 + n)::text, 'Invented Member ' || n FROM generate_series(1, 15) n",
+    [semesters.assigned.id],
+  );
+  await db.query("INSERT INTO companies (name, address, website) VALUES ('Saved Invented Company', 'Saved Road 5', 'https://saved.example/')");
+  await db.end();
+}
+
+if (["ready", "manage", "register", "setup", "recover"].includes(situation!)) {
   const database = await createTestDatabase();
   drop = database.drop;
   await runMigrations(database.url, "drizzle");
   env.DATABASE_URL = database.url;
-  if (situation === "ready" || situation === "manage") await finishedSetup(database.url);
-  if (situation === "ready") await addSemesters(database.url);
+  if (["ready", "manage", "register"].includes(situation!)) await finishedSetup(database.url);
+  if (situation === "ready" || situation === "register") await addSemesters(database.url);
+  if (situation === "register") await openRegistration(database.url);
   // The values were saved while the database had another password.
   if (situation === "recover") await finishedSetup(database.url, database.url.replace(/:[^:@]+@/, ":old-password@"));
 } else if (situation === "broken" || situation === "preview") {

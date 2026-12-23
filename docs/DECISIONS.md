@@ -69,3 +69,12 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 51 | A file whose content does not match its type is refused, also a JPG that is named PNG. | A wrong type often means a broken or renamed file. |
 | 52 | If Google takes the permission back, registration closes by itself until Drive is connected again. | Leaders could not send the ID card photo. |
 | 53 | Drive has its own page under App settings, with a connection test and an upload test. | Problems can be found without a student. |
+| 54 | Leaders can pick only companies of approved teams. They type the contact person themselves. | A company from a fake request must not appear in the list, and students should not see other people's contact details. |
+| 55 | A registration keeps its own copy of the company details. There is no separate table for contact persons. | Old records stay as they were, and one table less has to agree with the others. |
+| 56 | When the hourly limit is reached, the next team is refused and registration pauses until a super admin resumes it. The form stays filled in. The alert appears on every page of that semester. | Fake requests stop at once, and real leaders can send the same form later. |
+| 57 | After the code is changed, every leader who has not registered has to enter the new one. | A code is mostly changed because strangers know it. |
+| 58 | The ID card must be a JPG or PNG picture. It is uploaded when the form is sent. Choosing another photo deletes the unused one. | Nothing private is stored before the leader decides to send it. |
+| 59 | A leader can't change a registration after sending it. A teacher can reject it for correction from Phase 6. | The teacher always checks exactly what was sent. |
+| 60 | A registration can name at most 20 other members. | It stops a fake request from naming a whole class. |
+| 61 | A student who is named in a team can't be removed from the student list. | The registration would lose a member. |
+| 62 | The company website is optional. | Small companies may not have one. |

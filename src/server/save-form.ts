@@ -21,3 +21,13 @@ export async function saveForm<Schema extends z.ZodType>(
   revalidatePath("/", "layout");
   return { saved: "Saved." };
 }
+
+/** For actions that return something other than "Saved." */
+export async function withMessage<Result>(work: () => Promise<Result>): Promise<Result | { error: string }> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    throw error;
+  }
+}

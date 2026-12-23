@@ -83,6 +83,19 @@ export async function cancelUpload(id: string, userId: string) {
   if (file) await discard(file);
 }
 
+/** A leader may choose another photo before sending the form. The photos that were not used are deleted. */
+export async function discardUnusedFiles(kind: StoredFile["kind"], semesterId: string, userId: string) {
+  const unused = and(
+    eq(files.kind, kind),
+    eq(files.semesterId, semesterId),
+    eq(files.uploadedBy, userId),
+    isNull(files.teamId),
+  );
+  // From now on the file counts as unfinished, so a form sent at this moment can't use it.
+  const rows = await getDb().update(files).set({ checkedAt: null }).where(unused).returning();
+  await Promise.all(rows.map(discard));
+}
+
 export async function listTestFiles() {
   return getDb()
     .select()

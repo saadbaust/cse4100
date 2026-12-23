@@ -9,22 +9,13 @@ import { createConnectState } from "@/server/auth/connect-cookie";
 import { currentOrigin } from "@/server/auth/origin";
 import { requireSuperAdmin } from "@/server/auth/viewer";
 import { createEmptyFile, deleteFile, newDriveId } from "@/server/google/drive";
-import { saveForm } from "@/server/save-form";
+import { saveForm, withMessage } from "@/server/save-form";
 import { ensureSemesterFolders } from "@/server/services/drive-folders";
 import { UserError } from "@/server/services/errors";
 import { cancelUpload, deleteTestFile, finishUpload, startUpload, uploadSchema } from "@/server/services/files";
 import { connectAddress, getDriveAccess, readAbout } from "@/server/services/google-connections";
 import { CONNECT_CALLBACK, getGoogleCredentials, testGoogleValues } from "@/server/services/google-login";
 import { listSemesters } from "@/server/services/semesters";
-
-async function withMessage<Result>(work: () => Promise<Result>): Promise<Result | { error: string }> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof UserError) return { error: error.message };
-    throw error;
-  }
-}
 
 export async function connect(): Promise<FormState> {
   await requireSuperAdmin();
