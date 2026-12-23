@@ -158,3 +158,10 @@ test("the login cookie can't be read by scripts, and sign-in returns only to thi
   await page.goto("/api/auth/signin?callbackUrl=https://evil.example");
   expect(new URL(page.url()).host).not.toContain("evil");
 });
+
+test("a click right after signing in is not lost on a slow computer", async ({ page, context }) => {
+  await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await signIn(page, people.owner);
+  await page.getByRole("link", { name: "Admin settings" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible({ timeout: 10_000 });
+});
