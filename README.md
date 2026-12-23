@@ -8,3 +8,14 @@ This repository holds **code only**. A new deployment starts empty, and all data
 - [Plan: tables, pages, folders](docs/PLAN.md)
 - [Decisions](docs/DECISIONS.md)
 - [Progress](docs/PROGRESS.md)
+
+## Development
+
+Needs Node.js 24 and PostgreSQL. Tests create and delete their own databases on `postgres://postgres:postgres@127.0.0.1:5432`; set `TEST_DATABASE_SERVER` to use another server.
+
+```
+npm ci
+npm test              # unit and integration tests
+npm run build
+npm run test:e2e      # browser tests, needs a build
+```

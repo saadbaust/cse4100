@@ -10,9 +10,10 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 2 | The owner imports the repo into Vercel by hand, once. Work arrives by pull request, and merging to `main` deploys. | Owner's choice. |
 | 3 | The owner does the Google Cloud Console steps, guided in Phase 2. | Only the owner can. |
 | 4 | When setup finishes, a lock is saved in the database and `/setup` stops opening. | An app can't delete its own code on Vercel. |
+| 25 | Claude may merge its own pull requests in this repository after their checks pass. It still stops after each phase. | Owner gave permission on 23 Dec 2026. |
 | 5 | The owner tests on the live site after each phase. | The live site can't be opened from the build environment. |
 | 14 | The home page shows only the title **"Industrial Training"**. It never shows the course code. The title is typed in Settings, not written in the code. | Owner's choice. |
-| 24 | Leaders enter the course code in any common style. Capital letters, spaces and hyphens are ignored, so `CSE 4100`, `cse-4100` and `cse4100` all match. The code itself is stored in Settings and can be changed at any time. | Owner's choice. It is easy to guess, so approval, the ID card photo and the limits remain the real protection. |
+| 24 | Leaders enter the course code in any common style. Capital letters, spaces and hyphens are ignored, so `CSE 4100`, `cse-4100` and `cse4100` all match. The code itself is stored in Settings and can be changed at any time, for example each semester. In the admin area the field is named **Code**. | Owner's choice. It is easy to guess, so approval, the ID card photo and the limits remain the real protection. |
 
 ## Told to the owner, no objection so far
 
@@ -40,3 +41,8 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 21 | TypeScript 6 rather than 7. | The lint tools for Next.js don't support version 7 yet. |
 | 22 | If registration closes while a leader is filling in the form, the submission is refused. The typed text stays on the screen. | The closing date must be fair to everyone. |
 | 23 | A team's status is worked out from completed steps, not typed in separately. | The status and the history can't disagree. |
+| 26 | Migrations run **after** a successful build. | A failed build then leaves both the live site and the database untouched. |
+| 27 | Migrations use a small runner of our own instead of the Drizzle one. | Drizzle's runner has no lock. Ours also refuses a migration that was edited after it was applied. |
+| 28 | Failed queries are logged without their values. | The library prints them by default, and they can be phone numbers. |
+| 29 | Every page is rendered on request. | The security policy needs a new random value each time. |
+| 30 | The admin pages for one semester share one menu, so Companies opens inside a semester. The list itself is shared. | Simpler to move around. |

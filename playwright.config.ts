@@ -1,0 +1,21 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const situations = { missing: 3100, ready: 3101, broken: 3102, preview: 3103 };
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
+  use: { ...devices["Desktop Chrome"] },
+  projects: Object.entries(situations).map(([name, port]) => ({
+    name,
+    testMatch: `${name}.spec.ts`,
+    use: { baseURL: `http://localhost:${port}` },
+  })),
+  webServer: Object.entries(situations).map(([name, port]) => ({
+    command: `node tests/e2e/server.ts ${name} ${port}`,
+    url: `http://localhost:${port}/placeholder/logo.svg`,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
+  })),
+});
