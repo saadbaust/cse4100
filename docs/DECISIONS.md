@@ -69,7 +69,7 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 51 | A file whose content does not match its type is refused, also a JPG that is named PNG. | A wrong type often means a broken or renamed file. |
 | 52 | If Google takes the permission back, registration closes by itself until Drive is connected again. | Leaders could not send the ID card photo. |
 | 53 | Drive has its own page under App settings, with a connection test and an upload test. | Problems can be found without a student. |
-| 54 | Leaders can pick only companies that a teacher has verified. They type the contact person themselves. | A company from a fake request must not appear in the list, and students should not see other people's contact details. |
+| 54 | Replaced by 114. Leaders can pick only companies that a teacher has verified. They type the contact person themselves. | A company from a fake request must not appear in the list, and students should not see other people's contact details. |
 | 55 | A registration keeps its own copy of the company details. There is no separate table for contact persons. | Old records stay as they were, and one table less has to agree with the others. |
 | 56 | When the hourly limit is reached, the next team is refused and registration pauses until a super admin resumes it. The form stays filled in. The alert appears on every page of that semester. | Fake requests stop at once, and real leaders can send the same form later. |
 | 57 | After the code is changed, every leader who has not registered has to enter the new one. | A code is mostly changed because strangers know it. |
@@ -129,3 +129,4 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 111 | "+ New group" in the student list makes an approved group with the next number. The student leads it. The company and the leader's Google account are entered later. Until then, the group is left out of the letters, and its steps can't start. | Owner's choice. A letter without a company must not be printed. |
 | 112 | Students are added to groups and taken out only in the student list, not on the page of a group. A whole group can still be deleted there. | Owner's choice. |
 | 113 | An uploaded list shows the new students and every change (now, and after saving) first. Only these are saved. Other students are not touched. | Owner's choice. |
+| 114 | Leaders and teachers always type the company. No earlier companies are shown. A teacher who verifies a company still sees if it was used before. | Owner's choice. |

@@ -5,7 +5,6 @@ import { ActionForm, Field } from "@/components/form";
 import { CompanyForm } from "@/components/team-forms";
 import { Card, linkClass, PageHeading } from "@/components/ui";
 import { requireSemester } from "@/server/auth/viewer";
-import { listCompanies } from "@/server/services/registration";
 import { findTeam, groupName } from "@/server/services/teams";
 import { deleteGroup, saveCompany, saveNumber } from "../../actions";
 
@@ -13,7 +12,7 @@ export const metadata: Metadata = { title: "Edit group" };
 
 export default async function EditTeamPage({ params }: PageProps<"/admin/s/[semester]/teams/[team]/edit">) {
   const { semester } = await requireSemester((await params).semester);
-  const [found, companies] = await Promise.all([findTeam(semester.id, (await params).team), listCompanies()]);
+  const found = await findTeam(semester.id, (await params).team);
   if (!found || semester.archivedAt) notFound();
   const { team, placement } = found;
   const name = team.groupNumber === null ? "this team" : groupName(team.groupNumber);
@@ -47,7 +46,6 @@ export default async function EditTeamPage({ params }: PageProps<"/admin/s/[seme
           </Card>
       </div>
       <CompanyForm
-        companies={companies}
         values={placement}
         titles={["Company", "Dates"]}
         send={saveCompany.bind(null, semester.id, team.id)}

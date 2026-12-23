@@ -5,7 +5,7 @@ import { getDb } from "@/server/db";
 import { activityLog, changeRequests, companies, files, semesters, studentLocks, teamPlacements, teams, users } from "@/server/db/schema";
 import { findViewer, recordSignIn, type Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, askForMembers, listRequests, refuseRequest } from "@/server/services/change-requests";
-import { findOwnTeam, getRegistration, listCompanies, listMembers, registerTeam, searchStudents } from "@/server/services/registration";
+import { findOwnTeam, getRegistration, listMembers, registerTeam, searchStudents } from "@/server/services/registration";
 import { deleteSemester, setLocked } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
 import { listWithTeams } from "@/server/services/students";
@@ -41,6 +41,7 @@ const approve = ({ id, submittedAt }: Registered, companyVerified?: "on") =>
 const reject = (ids: string[], reason = "Wrong dates") => rejectTeams(semester.id, { ids, reason }, admin);
 const read = async (id: string) => (await getDb().select().from(teams).where(eq(teams.id, id)))[0]!;
 const locks = async () => (await getDb().select({ n: count() }).from(studentLocks))[0]!.n;
+const listCompanies = () => getDb().select().from(companies);
 const newPlacement = (name = "Second Company") =>
   placementSchema.parse({
     company: { kind: "new", name, website: "", address: "Road 2" }, contactName: "C", contactDesignation: "D",

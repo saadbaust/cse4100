@@ -152,16 +152,16 @@ test("the team is sent, and only the teachers can open the ID card", async () =>
   expect((await leader.request.get(card)).status()).toBe(404);
 });
 
-test("a saved company can be picked, and too many teams pause registration", async ({ browser }) => {
+test("no earlier companies are shown, and too many teams pause registration", async ({ browser }) => {
   for (const [name, own] of [["second", "990104"], ["third", "990105"]] as const) {
     const page = await newPage(browser);
     await passUploads(page, 4107);
     await signIn(page, { ...people.student, sub: `google-${name}`, email: `${name}@example.test` });
     await enterCode(page, semesters.assigned.code);
     await fillIn(page, own);
-    await page.getByLabel("Company", { exact: true }).selectOption("Saved Invented Company");
-    await expect(page.getByText("Saved Road 5")).toBeVisible();
-    await expect(page.getByLabel("Company name")).toHaveCount(0);
+    await expect(page.getByText("Saved Invented Company")).toHaveCount(0);
+    await page.getByLabel("Company name").fill("Invented Company");
+    await page.getByLabel("Company address").fill("Invented Road 1");
     await send(page);
     if (name === "second") await expect(page.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
     else await expect(page.getByText("registration is paused")).toBeVisible();

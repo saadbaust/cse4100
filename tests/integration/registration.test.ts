@@ -150,13 +150,6 @@ describe("registration", () => {
     await registerTeam(values, viewer, "x");
   });
 
-  it("uses the saved details of a chosen company", async () => {
-    const [company] = await getDb().insert(companies).values({ name: "Saved Company", address: "Saved Road" }).returning();
-    const viewer = await leader("a");
-    await registerTeam(form(await quickPhoto(viewer), 0, [], { company: { kind: "saved", id: company!.id } }), viewer, "x");
-    expect(await getDb().select().from(teamPlacements)).toMatchObject([{ companyId: company!.id, companyName: "Saved Company", address: "Saved Road" }]);
-  });
-
   it("pauses when too many teams arrive together, and continues after a super admin resumes", async () => {
     await getDb().update(semesters).set({ registrationsPerHour: 3 });
     const leaders = await Promise.all([0, 1, 2, 3, 4].map((i) => leader(`l${i}`)));

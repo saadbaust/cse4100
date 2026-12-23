@@ -105,7 +105,6 @@ function RegisterContent({ registration, email }: { registration: Awaited<Return
           earlier photo was deleted.
         </p>
         <RegistrationForm
-          companies={registration.companies}
           email={email}
           previous={{
             leader,
@@ -143,7 +142,7 @@ function RegisterContent({ registration, email }: { registration: Awaited<Return
           </ActionForm>
         </Card>
       )}
-      {registration.step === "form" && <RegistrationForm companies={registration.companies} email={email} previous={null} />}
+      {registration.step === "form" && <RegistrationForm email={email} previous={null} />}
     </div>
   );
 }

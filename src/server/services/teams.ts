@@ -491,12 +491,12 @@ export async function editPlacement(semesterId: string, id: string, values: Plac
     const team = await lockTeam(tx, semesterId, id);
     const active = and(eq(teamPlacements.teamId, id), teamPlacements.isActive);
     const [before] = await tx.select().from(teamPlacements).where(active);
-    const details = await readPlacement(tx, values);
+    const details = readPlacement(values);
     const isFirst = before!.companyName === "";
     const same = before!.companyName.toLowerCase() === details.companyName.toLowerCase();
     if (same || isFirst || team.status !== "approved") {
       const checked = same ? {} : { verifiedAt: null };
-      await tx.update(teamPlacements).set({ ...details, companyId: details.companyId ?? (same ? before!.companyId : null), ...checked }).where(active);
+      await tx.update(teamPlacements).set({ ...details, companyId: same ? before!.companyId : null, ...checked }).where(active);
       if (isFirst) await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, id));
     } else await replacePlacement(tx, id, details);
     await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: "Company" });

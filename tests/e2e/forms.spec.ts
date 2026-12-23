@@ -210,7 +210,8 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await expect(owner.getByText("This group has no company yet.")).toBeVisible();
   await noProblems(owner);
   await owner.getByRole("link", { name: "Enter the company" }).click();
-  await owner.getByLabel("Company", { exact: true }).selectOption("Saved Invented Company");
+  await owner.getByLabel("Company name").fill("Invented New Company");
+  await owner.getByLabel("Company address").fill("New Road 9");
   await owner.getByLabel("HR or contact person").fill("Invented Contact");
   await owner.getByLabel("Designation").fill("HR");
   await owner.getByLabel("Official email").fill("hr@example.test");

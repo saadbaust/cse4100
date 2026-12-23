@@ -5,7 +5,7 @@ import { RequestDetails } from "@/components/request-details";
 import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { requireUser } from "@/server/auth/viewer";
 import { listRequests } from "@/server/services/change-requests";
-import { findOwnTeam, listCompanies, listMembers } from "@/server/services/registration";
+import { findOwnTeam, listMembers } from "@/server/services/registration";
 import { CompanyForm, MembersForm } from "@/components/team-forms";
 
 import { sendCompany, sendMembers } from "./actions";
@@ -22,7 +22,7 @@ export default async function RequestsPage() {
   const viewer = await requireUser();
   const own = await findOwnTeam(viewer.userId);
   if (own?.team.status !== "approved") redirect("/register");
-  const [members, companies, requests] = await Promise.all([listMembers(own.team.id), listCompanies(), listRequests(own.team.id)]);
+  const [members, requests] = await Promise.all([listMembers(own.team.id), listRequests(own.team.id)]);
   const isOpen = (kind: string) => requests.some((request) => request.kind === kind && request.status === "open");
   const replaces = <Message tone="info">You already sent such a request. A new one replaces it.</Message>;
 
@@ -62,7 +62,7 @@ export default async function RequestsPage() {
           <summary className={`${linkClass} cursor-pointer`}>Go to another company</summary>
           <div className="space-y-4 pt-3">
             {isOpen("company") && replaces}
-            <CompanyForm companies={companies} send={sendCompany} titles={["New company", "Dates"]} submit="Send request" saved="Your request was sent." />
+            <CompanyForm send={sendCompany} titles={["New company", "Dates"]} submit="Send request" saved="Your request was sent." />
           </div>
         </details>
       </Card>

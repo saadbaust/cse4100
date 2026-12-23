@@ -57,7 +57,7 @@ export async function askForCompany(placement: Placement, userId: string) {
   const team = await requireApproved(userId);
   await getDb().transaction(async (tx) => {
     await requireEditable(tx, team.semesterId);
-    await save(tx, team, "company", await readPlacement(tx, placement), userId);
+    await save(tx, team, "company", readPlacement(placement), userId);
   });
 }
 
