@@ -1,9 +1,9 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like, or } from "drizzle-orm";
 import { cleanName } from "@/lib/files";
 import { getDb } from "@/server/db";
 import { driveFolders } from "@/server/db/schema";
-import { createFolder, driveAccountId, DriveError, newDriveId, readDetails } from "@/server/google/drive";
+import { createFolder, driveAccountId, DriveError, moveToTrash, newDriveId, readDetails } from "@/server/google/drive";
 import type { Semester } from "./semesters";
 
 const exists = async (id: string) => (await readDetails(id))?.trashed === false;
@@ -35,6 +35,16 @@ export async function ensureFolder(key: string, name: string, parentId: string |
     await db.update(driveFolders).set({ driveId: await newDriveId() }).where(and(place, eq(driveFolders.driveId, id)));
   }
   throw new DriveError("busy");
+}
+
+/** Moves a folder with everything in it to the trash, and forgets it. */
+export async function trashFolder(key: string) {
+  const db = getDb();
+  const place = and(eq(driveFolders.accountId, await driveAccountId()), eq(driveFolders.key, key));
+  const [row] = await db.select().from(driveFolders).where(place);
+  if (!row) return;
+  await moveToTrash(row.driveId);
+  await db.delete(driveFolders).where(or(eq(driveFolders.key, key), like(driveFolders.key, `${key}:%`)));
 }
 
 export async function ensureSemesterFolders(semester: Pick<Semester, "id" | "name" | "courseCode">) {

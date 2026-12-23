@@ -6,9 +6,10 @@ import { signIn } from "./sign-in";
 const semester = `/admin/s/${semesters.assigned.id}`;
 const publicPages = ["/", "/sign-in-problem", "/no-such-page"];
 const leaderPages = ["/register", "/team", "/team/requests"];
-const manage = ["/admin/people", "/admin/settings", "/admin/settings/drive"];
-const semesterPages = ["", "/teams", "/students", "/students/upload", "/settings", "/settings/forms"];
-const adminPages = ["/admin", "/admin/contact", "/admin/semesters/new", ...manage, ...semesterPages.map((page) => `${semester}${page}`)];
+const settings = `/admin/semesters/${semesters.assigned.id}`;
+const manage = ["/admin/semesters", settings, `${settings}/forms`, "/admin/people", "/admin/settings", "/admin/settings/drive"];
+const semesterPages = ["", "/teams", "/students", "/students/upload"];
+const adminPages = ["/admin", "/admin/contact", ...manage, ...semesterPages.map((page) => `${semester}${page}`)];
 
 for (const path of [...publicPages, ...leaderPages, ...adminPages]) {
   test(`${path} is accessible, fits a phone and breaks no security rule`, async ({ page }) => {
@@ -122,10 +123,6 @@ test("a teacher sees only the assigned semester, also when changing the address"
     await expect(page.getByRole("heading", { name: "Page not found" }), name).toBeVisible();
     await expect(page.getByText(semesters.other.name), name).toHaveCount(0);
   }
-  await page.goto(`${semester}/settings`);
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeVisible();
-  // Who teaches a semester is a decision of the admins.
-  await expect(page.getByRole("button", { name: /assign|remove/i })).toHaveCount(0);
 });
 
 test("an account without a confirmed email is refused", async ({ page }) => {
@@ -163,5 +160,34 @@ test("a click right after signing in is not lost on a slow computer", async ({ p
   await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await signIn(page, people.owner);
   await page.getByRole("link", { name: "Admin settings" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Manage semesters" })).toBeVisible({ timeout: 10_000 });
+});
+
+test("a super admin sees the app like an admin or a teacher, and the server refuses the rest", async ({ page }) => {
+  await signIn(page, people.owner);
+  const view = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(view("Super admin")).toHaveAttribute("aria-pressed", "true");
+  await view("Teacher").click();
+  await expect(view("Teacher")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: "Admin settings" })).toHaveCount(0);
+  await expect(page.getByText(semesters.assigned.name)).toHaveCount(0);
+  await page.goto("/admin/people");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await view("Admin").click();
+  await expect(view("Admin")).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/admin/people");
+  await expect(page.getByLabel("Role").getByRole("option")).toHaveText(["Admin"]);
+  await view("Super admin").click();
+  await expect(page.getByRole("link", { name: `Open ${semesters.other.name}` })).toBeVisible();
+  await page.goto("/admin/people");
+  await expect(page.getByLabel("Role").getByRole("option")).toHaveText(["Admin", "Super admin"]);
+});
+
+test("the view can never give rights to someone else", async ({ page, context, baseURL }) => {
+  await signIn(page, people.teacher);
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("button", { name: "Super admin" })).toHaveCount(0);
+  await context.addCookies([{ name: "view-as", value: "admin", url: baseURL! }]);
+  await page.goto("/admin/people");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

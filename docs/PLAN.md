@@ -102,10 +102,12 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin` | List of semesters |
 | `/admin/s/[semester]` | Dashboard of a semester |
 | `/admin/s/[semester]/teams` | Summary, search, filters, table, copy for CR |
+| `/admin/s/[semester]/teams/[team]/edit` | Change or delete a group |
 | `/admin/s/[semester]/teams/[team]` | Approval, details, files, notes, history |
 | `/admin/s/[semester]/students` | Student list and upload |
-| `/admin/s/[semester]/settings` | Dates, course code, files, ID card deletion |
-| `/admin/s/[semester]/settings/forms` | Printed forms and who signs the letter |
+| `/admin/semesters` | Create, lock and delete semesters (admins only) |
+| `/admin/semesters/[semester]` | Dates, course code, teachers (admins only) |
+| `/admin/semesters/[semester]/forms` | Printed forms and who signs the letter (admins only) |
 | `/admin/people` | Admins and course teachers (admins only) |
 | `/admin/settings` | App details, Head, pictures, Google login (admins only) |
 | `/admin/settings/drive` | Google Drive (admins only) |

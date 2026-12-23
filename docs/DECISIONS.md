@@ -56,7 +56,7 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 38 | The Google test sends the app's real login address. | Google rejects an invented address before it looks at the Client ID. It also lets the wizard say when the address is missing in Google. |
 | 39 | Replaced by 90. Only super admins change semester settings and dates. Assigned teachers can read them. Teachers manage the student list. | The roles table gives opening and closing a semester to super admins only. |
 | 40 | An upload adds new students and updates known ones. It never removes anyone. Rows with the same ID but different names are refused. | A short or wrong file must not delete students. |
-| 41 | An archived semester can't be opened again. The app asks for confirmation first. | Archived records should stay as they were. |
+| 41 | Replaced by 100. An archived semester can't be opened again. The app asks for confirmation first. | Archived records should stay as they were. |
 | 42 | The home page shows the semester whose registration is open, or else the newest one that is not archived. | The next semester can be prepared while the last one is still open. |
 | 43 | Teachers type their own name, designation and phone number on "My contact details". The email shown is their Google email. | Each teacher decides what is public. |
 | 44 | Logos and banners are redrawn as WebP before they are saved. The logo fits in 512 x 256 and the banner is at most 1600 pixels wide. SVG files are refused. | Small files, no hidden photo details, and no scripts inside pictures. |
@@ -105,8 +105,8 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 87 | The letter is signed by the course teacher of the semester and the Head. The course teacher is entered for each semester. Without an entry, it is the first teacher assigned to it. The Head is entered once in App settings. | Owner's choice. |
 | 88 | A letter is not made while a name or designation is missing. | An unsigned letter must not be printed by accident. |
 | 89 | Work stops after Phase 7. The remaining phases are listed in `TODO.md`. | Owner's choice on 23 Dec 2026. |
-| 90 | There are three roles. **Super admins** can do everything. **Admins** can do the same, except choosing or removing super admins. **Course teachers** create semesters and manage everything inside their own semesters, but not people and app settings. | Owner's choice on 23 Dec 2026. It replaces the roles table of the spec. |
-| 91 | A teacher who creates a semester is assigned to it. Only admins assign teachers to semesters. | Otherwise the teacher could not see the new semester. |
+| 90 | There are three roles. **Super admins** can do everything. **Admins** can do the same, except choosing or removing super admins. **Course teachers** work with students and teams in their own semesters. See also 99. | Owner's choice on 23 Dec 2026. It replaces the roles table of the spec. |
+| 91 | Only admins assign teachers to semesters. | Owner's choice. |
 | 92 | The look follows the owner's "Course Choice" app: 14 px text, small labels, green tabs, white cards and pill labels. On a phone, buttons and fields stay 44 px high. | Owner's choice. Small targets are hard to press on a phone. |
 | 93 | After signing in, people never see the home page. Staff see their list of semesters, and each semester has its own dashboard, teams, students and settings. Settings for the whole app are under "Admin settings". | Owner's choice. |
 | 94 | The home page shows only the card with banner, semester and sign-in. The teachers' contact details and the dates moved to the leader's pages. | Same as the owner's other app. |
@@ -114,3 +114,9 @@ Later agreements and small choices. Where this file and `SPEC.md` differ, this f
 | 96 | Pages that are not built yet are not in the menu. | They made the admin area confusing. |
 | 97 | The pad is A4. The Word files hold the space for the letterhead, 5 cm at the top. There is no margin setting. | Owner's choice on 23 Dec 2026. |
 | 98 | The banner on the home page is cut to a wide 16:9 shape around its middle. This replaces "shown whole, never cropped" in the spec. | Same as the owner's other app. A square banner pushed the sign-in button off the screen. |
+| 99 | Everything about a semester itself (create, dates, code, teachers, printed forms, lock, delete) is under Admin settings, for admins only. Inside a semester there are only Dashboard, Teams and Students. | Owner's choice on 23 Dec 2026. |
+| 100 | "Archive" is now "Lock", and a locked semester can be unlocked. | Owner's choice. |
+| 101 | A semester can be deleted only when it is locked and its name is typed. Its Drive folder goes to Google's trash first, where it stays 30 days. If Google Drive does not answer, nothing is deleted. | It can't be undone in the app. |
+| 102 | Teachers can change the members, company and number of a group directly, and delete a group. A correction keeps the finished steps. Another company starts again. | Owner's choice. |
+| 103 | A super admin can view the app as an admin or a teacher. The server then really refuses everything else, so the view is true. The setting can only take rights away. | Owner's choice. |
+| 104 | The activity log keeps its entries when a team or a semester is deleted. | It must stay clear who deleted something. |

@@ -71,6 +71,13 @@
       "when": 1798043414245,
       "tag": "0009_no_pad_margin",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798044996906,
+      "tag": "0010_keep_log",
+      "breakpoints": true
     }
   ]
 }

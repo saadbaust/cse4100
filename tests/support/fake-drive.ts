@@ -84,7 +84,9 @@ function answer(request: IncomingMessage, url: URL, body: Buffer): { status: num
     // A file can be in one folder only.
     if (add!.length > 0 && item.parents.some((id) => !remove!.includes(id))) return failure(403, "cannotAddParent");
     if (add!.length > 0) item.parents = add!;
-    item.name = (JSON.parse(body.toString()) as Partial<Item>).name ?? item.name;
+    const change = JSON.parse(body.toString()) as Partial<Item>;
+    item.name = change.name ?? item.name;
+    item.trashed = change.trashed ?? item.trashed;
     return { status: 200, body: { id: item.id } };
   }
   if (url.searchParams.get("alt") === "media") {

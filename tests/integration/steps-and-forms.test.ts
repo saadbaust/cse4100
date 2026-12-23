@@ -7,7 +7,7 @@ import type { Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, listRequests } from "@/server/services/change-requests";
 import { fillTeamForm, listFormFiles, readFormFile, saveFormFile, saveHead, saveLetterTeacher } from "@/server/services/forms";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
-import { archiveSemester, createSemester, semesterSchema } from "@/server/services/semesters";
+import { setLocked, createSemester, semesterSchema } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
 import { approveTeam, listTeams, undoApproval } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
@@ -95,8 +95,8 @@ describe("steps", () => {
     await expect(undoApproval(semester.id, team.id, false, admin)).rejects.toThrow("emailed in the meantime");
     await undoApproval(semester.id, team.id, true, admin);
     await expect(step(team.id, "confirmed")).rejects.toThrow("changed in the meantime");
-    await archiveSemester(semester.id, admin.userId);
-    await expect(step(team.id, "emailed")).rejects.toThrow("archived");
+    await setLocked(semester.id, true, admin.userId);
+    await expect(step(team.id, "emailed")).rejects.toThrow("locked");
   });
 });
 
@@ -166,7 +166,7 @@ describe("printed forms", () => {
     const values = semesterSchema.parse({
       name: "Next", courseCode: "XYZ 1234", registrationOpensAt: "", registrationClosesAt: "", documentsDueAt: "", registrationSwitch: "closed", registrationsPerHour: "30",
     });
-    const id = await createSemester(values, admin);
+    const id = await createSemester(values, admin.userId);
     expect(await listFormFiles(id)).toMatchObject([{ kind: "letter", name: "letter.docx" }]);
   });
 });

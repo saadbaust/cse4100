@@ -61,7 +61,7 @@ export async function findUserIdByGoogleId(googleId: string): Promise<string | u
   return row?.id;
 }
 
-export type Viewer = { userId: string; email: string; name: string; isStaff: boolean; isAdmin: boolean; isSuperAdmin: boolean };
+export type Viewer = { userId: string; email: string; name: string; isStaff: boolean; isAdmin: boolean; isSuperAdmin: boolean; /** Only for super admins: the role they look at the app with. */ view?: "super-admin" | "admin" | "teacher" };
 
 export async function findViewer(userId: string): Promise<Viewer | null> {
   const [row] = await getDb()

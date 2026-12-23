@@ -1,13 +1,14 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { sameCode, simplifyCode } from "@/lib/course-code";
 import { fromDhakaInput } from "@/lib/dates";
 import { getDb, type Transaction } from "@/server/db";
-import { courseAccess, formFiles, importantDates, semesters, semesterTeachers, staff, users } from "@/server/db/schema";
+import { courseAccess, driveFolders, files, formFiles, importantDates, semesters, semesterTeachers, staff, studentLocks, students, teams, users } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
+import { trashFolder } from "./drive-folders";
 import { isDuplicate, UserError } from "./errors";
 import { isDriveReady } from "./google-connections";
 
@@ -90,13 +91,13 @@ export const findSemester = cache(async (viewer: Viewer, id: string): Promise<Se
 
 /**
  * Every change inside a semester calls this first. The lock stops the semester
- * from being archived while the change is being saved. With "update", changes that
+ * from being locked while the change is being saved. With "update", changes that
  * assign students wait for each other.
  */
 export async function requireEditable(tx: Transaction, semesterId: string, lock: "share" | "update" = "share") {
   const [row] = await tx.select().from(semesters).where(eq(semesters.id, semesterId)).for(lock);
   if (!row) throw new UserError("This semester does not exist any more.");
-  if (row.archivedAt) throw new UserError("This semester is archived, so it can't be changed.");
+  if (row.archivedAt) throw new UserError("This semester is locked, so it can't be changed.");
   return row;
 }
 
@@ -117,8 +118,7 @@ async function copyForms(tx: Transaction, from: string, to: string) {
     SELECT ${to}, kind, name, mime_type, data FROM ${formFiles} WHERE semester_id = ${from}`);
 }
 
-/** A teacher who creates a semester becomes its course teacher. */
-export async function createSemester(values: SemesterValues, { userId, isAdmin }: Pick<Viewer, "userId" | "isAdmin">): Promise<string> {
+export async function createSemester(values: SemesterValues, userId: string): Promise<string> {
   return getDb()
     .transaction(async (tx) => {
       const [last] = await tx
@@ -131,7 +131,6 @@ export async function createSemester(values: SemesterValues, { userId, isAdmin }
         .values(values)
         .returning({ id: semesters.id });
       if (last) await copyForms(tx, last.id, row!.id);
-      if (!isAdmin) await tx.insert(semesterTeachers).values({ semesterId: row!.id, userId });
       await logActivity(tx, "Created a semester", userId, { semesterId: row!.id, detail: values.name });
       return row!.id;
     })
@@ -152,14 +151,38 @@ export async function updateSemester(id: string, values: SemesterValues, userId:
     .catch(nameTaken);
 }
 
-export async function archiveSemester(id: string, userId: string) {
+/** A locked semester can be read and searched, but nothing in it can be changed. */
+export async function setLocked(id: string, locked: boolean, userId: string) {
   await getDb().transaction(async (tx) => {
     const [row] = await tx
       .update(semesters)
-      .set({ archivedAt: new Date() })
-      .where(and(eq(semesters.id, id), sql`${semesters.archivedAt} IS NULL`))
+      .set({ archivedAt: locked ? new Date() : null })
+      .where(and(eq(semesters.id, id), locked ? isNull(semesters.archivedAt) : isNotNull(semesters.archivedAt)))
       .returning({ id: semesters.id });
-    if (row) await logActivity(tx, "Archived a semester", userId, { semesterId: id });
+    if (row) await logActivity(tx, locked ? "Locked a semester" : "Unlocked a semester", userId, { semesterId: id });
+  });
+}
+
+/** Deletes a locked semester with its students and teams. Its Drive folder goes to the trash first, so nothing is left behind. */
+export async function deleteSemester(id: string, typedName: string, userId: string) {
+  const [semester] = await getDb().select().from(semesters).where(eq(semesters.id, id));
+  if (!semester) throw new UserError("This semester was already deleted.");
+  if (!semester.archivedAt) throw new UserError("Lock the semester first.");
+  if (typedName.trim() !== semester.name) throw new UserError(`Type the name exactly: ${semester.name}`);
+  const teamIds = await getDb().select({ id: teams.id }).from(teams).where(eq(teams.semesterId, id));
+  if (await isDriveReady()) await trashFolder(`semester:${id}`);
+  await getDb().transaction(async (tx) => {
+    const [row] = await tx.select().from(semesters).where(eq(semesters.id, id)).for("update");
+    if (!row?.archivedAt) throw new UserError("This semester has changed in the meantime. Reload the page.");
+    await tx.delete(files).where(eq(files.semesterId, id));
+    await tx.delete(studentLocks).where(eq(studentLocks.semesterId, id));
+    await tx.delete(teams).where(eq(teams.semesterId, id));
+    await tx.delete(students).where(eq(students.semesterId, id));
+    await tx.delete(courseAccess).where(eq(courseAccess.semesterId, id));
+    // Its folder is in the trash together with the folders of its teams.
+    for (const team of teamIds) await tx.delete(driveFolders).where(like(driveFolders.key, `team:${team.id}%`));
+    await tx.delete(semesters).where(eq(semesters.id, id));
+    await logActivity(tx, "Deleted a semester", userId, { detail: row.name });
   });
 }
 

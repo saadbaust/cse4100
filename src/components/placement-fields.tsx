@@ -58,6 +58,7 @@ export function PlacementFields({ companies, values, titles }: Props) {
             <Field label="Company address" name="address" defaultValue={values?.address ?? ""} autoComplete="off" required maxLength={300} />
           </>
         )}
+        <div className="grid gap-4 sm:grid-cols-2">
         <Field label="HR or contact person" name="contactName" defaultValue={values?.contactName ?? ""} autoComplete="off" required maxLength={120} />
         <Field label="Designation" name="contactDesignation" defaultValue={values?.contactDesignation ?? ""} autoComplete="off" required maxLength={120} />
         <Field
@@ -70,6 +71,7 @@ export function PlacementFields({ companies, values, titles }: Props) {
           maxLength={200}
         />
         <Field label="Company phone" name="contactPhone" defaultValue={values?.contactPhone ?? ""} type="tel" autoComplete="off" required maxLength={25} />
+        </div>
         <Field label="Type of work" hint="For example: web development or networking." name="typeOfWork" defaultValue={values?.typeOfWork ?? ""} required maxLength={200} />
       </FormPart>
 

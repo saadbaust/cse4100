@@ -125,6 +125,15 @@ export async function deleteFile(id: string) {
   }
 }
 
+/** Google keeps a folder in the trash for 30 days, so a mistake can be repaired there. */
+export async function moveToTrash(id: string) {
+  try {
+    await send(`${API}/${encodeURIComponent(id)}`, { method: "PATCH", ...json({ trashed: true }) });
+  } catch (error) {
+    if (!(error instanceof DriveError && error.reason === "missing")) throw error;
+  }
+}
+
 /** Renames a file or folder, and moves it when it is not in the wanted folder yet. */
 export async function placeFile(id: string, name: string, folderId?: string) {
   const query = new URLSearchParams();

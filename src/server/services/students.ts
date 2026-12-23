@@ -1,9 +1,9 @@
 import "server-only";
-import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Student, studentSchema } from "@/lib/student-list";
 import { getDb } from "@/server/db";
-import { students, teamMembers } from "@/server/db/schema";
+import { students, teamMembers, teamPlacements, teams } from "@/server/db/schema";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
 import { requireEditable } from "./semesters";
@@ -17,18 +17,41 @@ export const studentListSchema = z
 /** The special characters of a search pattern are searched for as they are. */
 export const pattern = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
-export async function listStudents(semesterId: string, search = "") {
+export const STUDENT_FILTERS = ["all", "in-team", "without"] as const;
+export type StudentFilter = (typeof STUDENT_FILTERS)[number];
+
+/** Every student with the team, for the table. An approved team comes before the ones that still wait. */
+export async function listWithTeams(semesterId: string, { search = "", show = "all" as StudentFilter, byGroup = false }) {
   const text = search.trim().slice(0, 100);
+  const team = getDb()
+    .select({
+      id: teams.id,
+      status: teams.status,
+      groupNumber: teams.groupNumber,
+      isLeader: sql<boolean>`${teams.leaderStudentId} = ${students.id}`.as("is_leader"),
+      companyName: teamPlacements.companyName,
+    })
+    .from(teamMembers)
+    .innerJoin(teams, and(eq(teams.id, teamMembers.teamId), ne(teams.status, "rejected")))
+    .innerJoin(teamPlacements, and(eq(teamPlacements.teamId, teams.id), teamPlacements.isActive))
+    .where(eq(teamMembers.studentId, students.id))
+    .orderBy(sql`${teams.status} = 'approved' DESC`, asc(teams.submittedAt))
+    .limit(1)
+    .as("team");
   return getDb()
-    .select({ id: students.id, studentId: students.studentId, name: students.name, section: students.section })
+    .select({ id: students.id, studentId: students.studentId, name: students.name, section: students.section,
+      team: { id: team.id, status: team.status, groupNumber: team.groupNumber, isLeader: team.isLeader, companyName: team.companyName },
+    })
     .from(students)
+    .leftJoinLateral(team, sql`true`)
     .where(
       and(
         eq(students.semesterId, semesterId),
-        text ? or(ilike(students.studentId, pattern(text)), ilike(students.name, pattern(text))) : undefined,
+        text ? or(ilike(students.studentId, pattern(text)), ilike(students.name, pattern(text)), ilike(team.companyName, pattern(text))) : undefined,
+        show === "in-team" ? isNotNull(team.id) : show === "without" ? isNull(team.id) : undefined,
       ),
     )
-    .orderBy(asc(students.studentId));
+    .orderBy(...(byGroup ? [sql`${team.groupNumber} ASC NULLS LAST`, sql`${team.id} NULLS LAST`] : []), asc(students.studentId));
 }
 
 export async function countStudents(semesterId: string) {

@@ -6,14 +6,15 @@ import { Card, Label, linkClass, PageHeading } from "@/components/ui";
 import { WordList } from "@/components/word-list";
 import { formatDateTime } from "@/lib/dates";
 import { FORM_KINDS, FORMS } from "@/lib/forms";
-import { requireSemester } from "@/server/auth/viewer";
+import { requireAdmin, requireSemester } from "@/server/auth/viewer";
 import { getSigners, listFormFiles } from "@/server/services/forms";
 import { saveFile, saveTeacher } from "./actions";
 
 export const metadata: Metadata = { title: "Printed forms" };
 
-export default async function PrintedFormsPage({ params }: PageProps<"/admin/s/[semester]/settings/forms">) {
-  const { viewer, semester } = await requireSemester((await params).semester);
+export default async function PrintedFormsPage({ params }: PageProps<"/admin/semesters/[semester]/forms">) {
+  await requireAdmin();
+  const { semester } = await requireSemester((await params).semester);
   const [files, { teacher, head }] = await Promise.all([listFormFiles(semester.id), getSigners(semester)]);
   const canEdit = !semester.archivedAt;
 
@@ -81,13 +82,9 @@ export default async function PrintedFormsPage({ params }: PageProps<"/admin/s/[
               />
               <Field label="Designation" name="title" defaultValue={semester.letterTeacherTitle ?? ""} maxLength={120} />
             </ActionForm>
-            {viewer.isAdmin ? (
-              <Link href="/admin/settings#head" className={linkClass}>
+                          <Link href="/admin/settings#head" className={linkClass}>
                 Change the Head
               </Link>
-            ) : (
-              <p className="text-xs text-muted">An admin enters the Head.</p>
-            )}
           </>
         )}
       </Card>

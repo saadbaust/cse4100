@@ -3,6 +3,7 @@ import { SignOutButton } from "@/components/account-buttons";
 import { Label } from "@/components/ui";
 import type { Viewer } from "@/server/services/accounts";
 import { getViewerOrNull } from "@/server/auth/viewer";
+import { ViewBar } from "@/components/view-bar";
 import { getAppIdentityOrDefault } from "@/server/services/settings";
 
 const navClass = "inline-flex min-h-11 items-center hover:text-green sm:min-h-8.5";
@@ -15,6 +16,7 @@ function RoleLabel({ viewer }: { viewer: Viewer }) {
 export async function SiteHeader() {
   const [{ title, department, logo }, viewer] = await Promise.all([getAppIdentityOrDefault(), getViewerOrNull()]);
   return (
+    <>
     <header className="border-t-4 border-b border-t-green border-b-line bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4">
         <Link href="/" className="inline-flex min-h-16 items-center gap-2.5 py-2">
@@ -33,7 +35,7 @@ export async function SiteHeader() {
                   Semesters
                 </Link>
                 {viewer.isAdmin && (
-                  <Link href="/admin/people" className={navClass}>
+                  <Link href="/admin/semesters" className={navClass}>
                     Admin settings
                   </Link>
                 )}
@@ -55,5 +57,7 @@ export async function SiteHeader() {
         )}
       </div>
     </header>
+    {viewer?.view && <ViewBar view={viewer.view} />}
+    </>
   );
 }

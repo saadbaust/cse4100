@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
@@ -8,12 +9,21 @@ import { findViewer, type Viewer } from "@/server/services/accounts";
 import { findSemester } from "@/server/services/semesters";
 import { sessionOptions } from "./options";
 
+export const VIEW_COOKIE = "view-as";
+
+/** A super admin can look at the app with fewer rights. The server then really refuses the rest, so the view is true. */
+function applyView(viewer: Viewer, view: string | undefined): Viewer {
+  if (view !== "admin" && view !== "teacher") return { ...viewer, view: "super-admin" };
+  return { ...viewer, isSuperAdmin: false, isAdmin: view === "admin", view };
+}
+
 /** The signed-in person with their current rights, read from the database on every request. */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (databaseState(process.env) !== "available") return null;
   const session: unknown = await getServerSession(await sessionOptions());
   const userId = z.object({ userId: z.uuid() }).safeParse(session).data?.userId;
-  return userId ? findViewer(userId) : null;
+  const viewer = userId ? await findViewer(userId) : null;
+  return viewer?.isSuperAdmin ? applyView(viewer, (await cookies()).get(VIEW_COOKIE)?.value) : viewer;
 });
 
 /** For the header, which must still appear when the database is down. */

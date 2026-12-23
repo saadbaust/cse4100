@@ -3,13 +3,13 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type MemberChange, memberChangeSchema, type Placement } from "@/lib/registration";
 import { getDb } from "@/server/db";
-import { changeRequests, studentLocks, students, teamMembers, teamPlacements, teams } from "@/server/db/schema";
+import { changeRequests, students, teamMembers, teams } from "@/server/db/schema";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
 import { takeAttempt } from "./rate-limits";
 import { checkMembers, findOwnTeam, readPlacement } from "./registration";
 import { requireEditable } from "./semesters";
-import { lockTeam, markVerified, tryToFile } from "./teams";
+import { changeMembers, lockTeam, markVerified, replacePlacement, tryToFile } from "./teams";
 
 /** The company details with everything that is saved for a team. */
 const savedPlacement = z.object({
@@ -103,22 +103,9 @@ export async function approveRequest(semesterId: string, teamId: string, request
       if (team.status !== "approved") throw new UserError("Approve the team first.");
       const request = await close(tx, teamId, requestId, { status: "approved" });
       if (request.kind === "members") {
-        const { add, remove } = memberChangeSchema.parse(request.details);
-        if (remove.includes(team.leaderStudentId)) throw new UserError("One of these students leads the team now. Refuse the request.");
-        if (add.length > 0) {
-          await checkMembers(tx, semesterId, add);
-          await tx.insert(studentLocks).values(add.map((studentId) => ({ semesterId, studentId, teamId })));
-          await tx.insert(teamMembers).values(add.map((studentId) => ({ studentId, teamId })));
-        }
-        if (remove.length > 0) {
-          await tx.delete(studentLocks).where(and(eq(studentLocks.teamId, teamId), inArray(studentLocks.studentId, remove)));
-          await tx.delete(teamMembers).where(and(eq(teamMembers.teamId, teamId), inArray(teamMembers.studentId, remove)));
-        }
+        await changeMembers(tx, team, memberChangeSchema.parse(request.details));
       } else {
-        // The old company stays as history.
-        await tx.update(teamPlacements).set({ isActive: false }).where(and(eq(teamPlacements.teamId, teamId), teamPlacements.isActive));
-        await tx.insert(teamPlacements).values({ teamId, ...savedPlacement.parse(request.details) });
-        await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, teamId));
+        await replacePlacement(tx, teamId, savedPlacement.parse(request.details));
         if (companyVerified) await markVerified(tx, semesterId, teamId, userId);
       }
       await logActivity(tx, "Approved a change", userId, { semesterId, teamId, detail: labels[request.kind] });

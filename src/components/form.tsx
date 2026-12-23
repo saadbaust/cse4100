@@ -45,7 +45,7 @@ export function SubmitButton({ children, busy = "Please wait…" }: { children: 
 
 /** Screen readers announce the text when it appears. */
 export function FormError({ message }: { message: string | undefined }) {
-  return <div role="alert">{message && <Message tone="error">{message}</Message>}</div>;
+  return <div role="alert" className="empty:mb-0">{message && <Message tone="error">{message}</Message>}</div>;
 }
 
 /** Refuses files that are too large before they are sent. */
@@ -162,12 +162,12 @@ export function ActionForm({ action, submit, busy = "Saving…", children, confi
         startTransition(() => send(form));
       }}
     >
-      <div className={inline ? "space-y-4 sm:flex sm:flex-wrap sm:items-start sm:gap-3 sm:space-y-0 sm:[&>div:not(:last-child)]:min-w-56" : "space-y-4"}>
+      <div className={inline ? "space-y-4 sm:flex sm:flex-wrap sm:items-start sm:gap-3 sm:space-y-0 sm:[&>div:not(:last-child)]:min-w-56" : "space-y-4 empty:mb-0"}>
         {children}
         {inline && <div className="sm:pt-5">{button}</div>}
       </div>
       <FormError message={state.error} />
-      <div role="status">{state.saved && !pending && <Message tone="success">{state.saved}</Message>}</div>
+      <div role="status" className="empty:mb-0">{state.saved && !pending && <Message tone="success">{state.saved}</Message>}</div>
       {!inline && button}
     </form>
   );

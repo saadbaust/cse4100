@@ -1,8 +1,10 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { type Step, STEPS } from "@/lib/progress";
+import { memberChangeSchema, placementSchema } from "@/lib/registration";
 import { requireSemester } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
 import { approveRequest, refuseRequest } from "@/server/services/change-requests";
@@ -11,8 +13,13 @@ import {
   addNote,
   approvalSchema,
   approveTeam,
+  changeGroupNumber,
   changeLeader,
+  deleteTeam,
+  editMembers,
+  editPlacement,
   fileTeam,
+  groupNumberSchema,
   leaderSchema,
   noteSchema,
   reasonSchema,
@@ -104,4 +111,26 @@ export async function declineRequest(
   return saveForm(idsAnd({ requestId: id, reason: reasonSchema }), { teamId, requestId, reason: form.get("reason") }, (values) =>
     refuseRequest(semester.id, values.teamId, values.requestId, values.reason, viewer.userId),
   );
+}
+
+export async function saveMembers(semesterId: string, teamId: string, input: unknown): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(memberChangeSchema, input, (change) => editMembers(semester.id, id.parse(teamId), change, viewer));
+}
+
+export async function saveCompany(semesterId: string, teamId: string, input: unknown): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(placementSchema, input, (placement) => editPlacement(semester.id, id.parse(teamId), placement, viewer));
+}
+
+export async function saveNumber(semesterId: string, teamId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(groupNumberSchema, Object.fromEntries(form), ({ number }) => changeGroupNumber(semester.id, id.parse(teamId), number, viewer));
+}
+
+export async function deleteGroup(semesterId: string, teamId: string): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  const state = await saveForm(id, teamId, (team) => deleteTeam(semester.id, team, viewer));
+  if (state.error) return state;
+  redirect(`/admin/s/${semester.id}/teams`);
 }

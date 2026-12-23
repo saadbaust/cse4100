@@ -368,8 +368,9 @@ export const activityLog = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     at: time("at").notNull().defaultNow(),
     userId: uuid("user_id").references(() => users.id),
-    semesterId: uuid("semester_id").references(() => semesters.id),
-    teamId: uuid("team_id").references(() => teams.id),
+    /** The entry stays when the semester or the team is deleted. */
+    semesterId: uuid("semester_id").references(() => semesters.id, { onDelete: "set null" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
     action: text("action").notNull(),
     /** What it was about, such as a student ID or a person's name. */
     detail: text("detail"),

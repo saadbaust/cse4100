@@ -3,22 +3,23 @@ import Link from "next/link";
 import { ActionForm, Field, SelectField } from "@/components/form";
 import { Card, linkClass, Message, PageHeading } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
-import { requireSemester } from "@/server/auth/viewer";
+import { requireAdmin, requireSemester } from "@/server/auth/viewer";
 import { isDriveReady } from "@/server/services/google-connections";
 import { listImportantDates, registrationState } from "@/server/services/semesters";
 import { listPeople } from "@/server/services/staff";
-import { SemesterFields } from "../../../semesters/semester-fields";
-import { addDate, archive, assignTeacher, removeDate, resume, saveSemester, unassignTeacher } from "./actions";
+import { SemesterFields } from "../semester-fields";
+import { addDate, assignTeacher, removeDate, resume, saveSemester, unassignTeacher } from "./actions";
 
 export const metadata: Metadata = { title: "Semester settings" };
 
-export default async function SemesterSettingsPage({ params }: PageProps<"/admin/s/[semester]/settings">) {
-  const { viewer, semester } = await requireSemester((await params).semester);
+export default async function SemesterSettingsPage({ params }: PageProps<"/admin/semesters/[semester]">) {
+  await requireAdmin();
+  const { semester } = await requireSemester((await params).semester);
   const [dates, people, driveReady] = await Promise.all([listImportantDates(semester.id), listPeople(), isDriveReady()]);
   const teachers = people.filter((person) => person.semesters.some(({ id }) => id === semester.id));
   const canEdit = !semester.archivedAt;
   const others = people.filter((person) => !teachers.includes(person));
-  const canAssign = canEdit && viewer.isAdmin;
+  const canAssign = canEdit;
   const show = (date: Date | null) => (date ? formatDateTime(date) : "Not set");
 
   return (
@@ -30,13 +31,9 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
       {canEdit && !driveReady && (
         <Message tone="warning">
           Registration stays closed until Google Drive is connected, whatever you choose here.{" "}
-          {viewer.isAdmin ? (
-            <Link href="/admin/settings/drive" className={linkClass}>
+                      <Link href="/admin/settings/drive" className={linkClass}>
               Connect Google Drive
             </Link>
-          ) : (
-            "Please ask an admin."
-          )}
         </Message>
       )}
 
@@ -140,20 +137,6 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
         )}
       </Card>
       </div>
-
-      {canEdit && (
-        <Card className="space-y-4">
-          <h2 className="text-base font-semibold">Archive this semester</h2>
-          <p className="text-muted">Do this when everything is finished. It becomes read-only and can&apos;t be opened again.</p>
-          <ActionForm
-            action={archive.bind(null, semester.id)}
-            submit="Archive semester"
-            busy="Archiving…"
-            confirm={`Archive “${semester.name}” permanently? Nothing in it can be changed afterwards.`}
-            look="danger"
-          />
-        </Card>
-      )}
     </div>
   );
 }
