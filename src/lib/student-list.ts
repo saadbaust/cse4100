@@ -4,8 +4,8 @@ import { z } from "zod";
 export type RawTable = string[][];
 export type Columns = { headerRow: number; studentId: number | null; name: number | null; section: number | null };
 
-const clean = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim();
-const latinDigits = (text: string) => text.replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6));
+export const cleanLine = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim();
+export const latinDigits = (text: string) => text.replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6));
 
 export const studentSchema = z.object({
   studentId: z
@@ -19,11 +19,11 @@ export const studentSchema = z.object({
     ),
   name: z
     .string()
-    .transform(clean)
+    .transform(cleanLine)
     .pipe(z.string().min(1, "The name is missing.").max(120, "The name is longer than 120 characters.")),
   section: z
     .string()
-    .transform(clean)
+    .transform(cleanLine)
     .pipe(z.string().max(20, "The section is longer than 20 characters."))
     .transform((text) => text || null),
 });
@@ -36,7 +36,7 @@ const HEADERS = {
 };
 
 function findColumn(row: string[], patterns: RegExp[]) {
-  const titles = row.map((cell) => clean(cell).toLowerCase().replaceAll("’", "'"));
+  const titles = row.map((cell) => cleanLine(cell).toLowerCase().replaceAll("’", "'"));
   for (const pattern of patterns) {
     const index = titles.findIndex((title) => pattern.test(title));
     if (index >= 0) return index;

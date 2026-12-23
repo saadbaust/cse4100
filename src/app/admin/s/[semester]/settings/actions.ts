@@ -9,6 +9,7 @@ import {
   archiveSemester,
   importantDateSchema,
   removeImportantDate,
+  resumeRegistration,
   semesterSchema,
   updateSemester,
 } from "@/server/services/semesters";
@@ -33,6 +34,11 @@ export async function addDate(semesterId: string, _state: FormState, form: FormD
 export async function removeDate(semesterId: string, dateId: string): Promise<FormState> {
   const viewer = await requireSuperAdmin();
   return saveForm(twoIds, { semesterId, dateId }, (ids) => removeImportantDate(ids.semesterId, ids.dateId, viewer.userId));
+}
+
+export async function resume(semesterId: string): Promise<FormState> {
+  const viewer = await requireSuperAdmin();
+  return saveForm(id, semesterId, (value) => resumeRegistration(value, viewer.userId));
 }
 
 export async function archive(semesterId: string): Promise<FormState> {

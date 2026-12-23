@@ -8,7 +8,7 @@ import { isDriveReady } from "@/server/services/google-connections";
 import { listImportantDates, registrationState } from "@/server/services/semesters";
 import { listPeople } from "@/server/services/staff";
 import { SemesterFields } from "../../../semesters/semester-fields";
-import { addDate, archive, removeDate, saveSemester } from "./actions";
+import { addDate, archive, removeDate, resume, saveSemester } from "./actions";
 
 export const metadata: Metadata = { title: "Semester settings" };
 
@@ -32,6 +32,14 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
             Connect Google Drive
           </Link>
         </Message>
+      )}
+
+      {canEdit && semester.registrationPausedAt && (
+        <Card className="space-y-4">
+          <h2 className="text-lg font-semibold">Registration is paused</h2>
+          <p className="text-muted">After you resume, another {semester.registrationsPerHour} teams can register within an hour.</p>
+          <ActionForm action={resume.bind(null, semester.id)} submit="Resume registration" busy="Resuming…" />
+        </Card>
       )}
 
       <Card>

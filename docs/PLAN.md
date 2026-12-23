@@ -47,12 +47,11 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 
 | Table | Holds | Important rules |
 |---|---|---|
-| `companies` | Name, website, address, type of work | Shared by all semesters |
-| `company_contacts` | Contact person, designation, email, phone | |
+| `companies` | Name, website, address of companies from approved teams | Shared by all semesters |
 | `teams` | Group number, leader, phone, "can take more members", decision, submission email, time and IP, approval checklist | Group number is unique in a semester; one active registration per account and semester |
 | `team_members` | Students named in a registration | Pending teams may overlap |
 | `student_locks` | Students in **approved** teams | **Unique by semester and student.** This stops two approvals from taking the same student |
-| `team_placements` | Company, contact, dates, declined or active | Old companies stay as history; one active per team |
+| `team_placements` | Copy of the company details, contact person, type of work, dates, declined or active | Old companies stay as history; one active per team |
 | `team_steps` | Emailed, confirmed, documents ready, collected, photos, documents, rubric received, complete | One row per team and step |
 | `team_notes` | Private admin notes | Never sent to the leader |
 | `change_requests` | Requested member or company changes | Applied only when approved |
@@ -131,7 +130,6 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/api/auth/*` | Google login |
 | `/api/google/callback` | Connect Drive and email |
 | `/api/students/search` | Searchable dropdown |
-| `/api/uploads/start`, `/api/uploads/finish` | Direct upload to Drive, then checks |
 | `/api/files/[file]` | View a file after a permission check |
 | `/api/assets/[asset]` | Logo and banner |
 | `/api/jobs/daily` | Daily job, at most once a day |

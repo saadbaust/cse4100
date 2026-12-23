@@ -3,7 +3,7 @@ import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Student, studentSchema } from "@/lib/student-list";
 import { getDb } from "@/server/db";
-import { students } from "@/server/db/schema";
+import { students, teamMembers } from "@/server/db/schema";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
 import { requireEditable } from "./semesters";
@@ -15,7 +15,7 @@ export const studentListSchema = z
   .refine((list) => new Set(list.map((row) => row.studentId)).size === list.length, "A student ID is repeated.");
 
 /** The special characters of a search pattern are searched for as they are. */
-const pattern = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+export const pattern = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
 export async function listStudents(semesterId: string, search = "") {
   const text = search.trim().slice(0, 100);
@@ -78,6 +78,8 @@ export async function updateStudent(semesterId: string, id: string, student: Stu
 export async function removeStudent(semesterId: string, id: string, userId: string) {
   await getDb().transaction(async (tx) => {
     await requireEditable(tx, semesterId);
+    const inTeam = tx.select().from(teamMembers).where(eq(teamMembers.studentId, id));
+    if ((await inTeam.limit(1)).length > 0) throw new UserError("This student is named in a team, so the student can't be removed.");
     const [removed] = await tx
       .delete(students)
       .where(and(eq(students.id, id), eq(students.semesterId, semesterId)))

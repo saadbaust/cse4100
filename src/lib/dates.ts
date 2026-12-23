@@ -34,3 +34,6 @@ export function fromDhakaInput(text: string): Date | null {
   const date = new Date(`${text}:00${OFFSET}`);
   return !Number.isNaN(date.getTime()) && toDhakaInput(date) === text ? date : null;
 }
+
+/** Shows a plain date such as 2027-01-10, which has no time. */
+export const formatDay = (day: string) => formatDate(new Date(`${day}T00:00:00${OFFSET}`));

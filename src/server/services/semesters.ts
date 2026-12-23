@@ -1,10 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { sameCode, simplifyCode } from "@/lib/course-code";
 import { fromDhakaInput } from "@/lib/dates";
 import { getDb, type Transaction } from "@/server/db";
-import { importantDates, semesters, semesterTeachers, staff, users } from "@/server/db/schema";
+import { courseAccess, importantDates, semesters, semesterTeachers, staff, users } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
@@ -28,7 +29,7 @@ export const semesterSchema = z
       .string()
       .trim()
       .max(40, "The code is too long.")
-      .refine((code) => code.replace(/[^\p{L}\p{N}]/gu, "").length >= 3, "The code needs at least 3 letters or digits."),
+      .refine((code) => simplifyCode(code).length >= 3, "The code needs at least 3 letters or digits."),
     registrationOpensAt: optionalDate,
     registrationClosesAt: optionalDate,
     documentsDueAt: optionalDate,
@@ -58,10 +59,12 @@ const NOT_YET = { open: false, label: "Registration is not open yet" };
 function plannedState(semester: Semester, now: Date): RegistrationState {
   const closed = { open: false, label: "Registration is closed" };
   if (semester.archivedAt || semester.registrationSwitch === "closed") return closed;
-  if (semester.registrationSwitch === "open") return { open: true, label: "Registration is open" };
-  const { registrationOpensAt: opens, registrationClosesAt: closes } = semester;
-  if (!opens || now < opens) return NOT_YET;
-  if (closes && now >= closes) return closed;
+  if (semester.registrationSwitch === "by-date") {
+    const { registrationOpensAt: opens, registrationClosesAt: closes } = semester;
+    if (!opens || now < opens) return NOT_YET;
+    if (closes && now >= closes) return closed;
+  }
+  if (semester.registrationPausedAt) return { open: false, label: "Registration is paused" };
   return { open: true, label: "Registration is open" };
 }
 
@@ -120,8 +123,12 @@ export async function createSemester(values: SemesterValues, userId: string): Pr
 export async function updateSemester(id: string, values: SemesterValues, userId: string) {
   await getDb()
     .transaction(async (tx) => {
-      await requireEditable(tx, id);
+      const before = await requireEditable(tx, id);
       await tx.update(semesters).set(values).where(eq(semesters.id, id));
+      // A code is often changed because strangers know it, so everyone has to enter the new one.
+      if (!sameCode(before.courseCode, values.courseCode)) {
+        await tx.delete(courseAccess).where(eq(courseAccess.semesterId, id));
+      }
       await logActivity(tx, "Changed the semester settings", userId, { semesterId: id });
     })
     .catch(nameTaken);
@@ -135,6 +142,18 @@ export async function archiveSemester(id: string, userId: string) {
       .where(and(eq(semesters.id, id), sql`${semesters.archivedAt} IS NULL`))
       .returning({ id: semesters.id });
     if (row) await logActivity(tx, "Archived a semester", userId, { semesterId: id });
+  });
+}
+
+export async function resumeRegistration(id: string, userId: string) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, id);
+    const [row] = await tx
+      .update(semesters)
+      .set({ registrationPausedAt: null, registrationResumedAt: new Date() })
+      .where(and(eq(semesters.id, id), isNotNull(semesters.registrationPausedAt)))
+      .returning({ id: semesters.id });
+    if (row) await logActivity(tx, "Resumed registration", userId, { semesterId: id });
   });
 }
 

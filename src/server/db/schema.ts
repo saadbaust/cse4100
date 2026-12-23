@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   index,
   integer,
   pgEnum,
@@ -11,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -106,6 +108,10 @@ export const semesters = pgTable(
     registrationClosesAt: time("registration_closes_at"),
     registrationSwitch: registrationSwitch("registration_switch").notNull().default("by-date"),
     registrationsPerHour: integer("registrations_per_hour").notNull().default(30),
+    /** Set when too many registrations arrive in an hour. A super admin has to look and resume. */
+    registrationPausedAt: time("registration_paused_at"),
+    /** Registrations before this moment do not count towards the hourly limit. */
+    registrationResumedAt: time("registration_resumed_at"),
     documentsDueAt: time("documents_due_at"),
     archivedAt: time("archived_at"),
     createdAt: createdAt(),
@@ -166,6 +172,123 @@ export const rateLimits = pgTable("rate_limits", {
   startedAt: time("started_at").notNull().defaultNow(),
 });
 
+/** Accounts that entered the correct course code. */
+export const courseAccess = pgTable(
+  "course_access",
+  {
+    semesterId: uuid("semester_id")
+      .notNull()
+      .references(() => semesters.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.semesterId, table.userId] })],
+);
+
+/** Companies of approved teams. Leaders can pick them, so unchecked companies must not get in here. */
+export const companies = pgTable("companies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  website: text("website"),
+  address: text("address").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const teamStatus = pgEnum("team_status", ["pending", "approved", "rejected"]);
+
+export const teams = pgTable(
+  "teams",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    semesterId: uuid("semester_id")
+      .notNull()
+      .references(() => semesters.id),
+    /** The Google account that manages the team. */
+    leaderUserId: uuid("leader_user_id")
+      .notNull()
+      .references(() => users.id),
+    leaderStudentId: uuid("leader_student_id")
+      .notNull()
+      .references(() => students.id),
+    phone: text("phone").notNull(),
+    canTakeMore: boolean("can_take_more").notNull(),
+    status: teamStatus("status").notNull().default("pending"),
+    submittedEmail: text("submitted_email").notNull(),
+    submittedIp: text("submitted_ip"),
+    submittedAt: time("submitted_at").notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    unique("teams_one_per_account").on(table.semesterId, table.leaderUserId),
+    index("teams_semester").on(table.semesterId, table.createdAt),
+  ],
+);
+
+/** Everyone named in a registration, with the leader. Teams that wait for approval may overlap. */
+export const teamMembers = pgTable(
+  "team_members",
+  {
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id),
+  },
+  (table) => [primaryKey({ columns: [table.teamId, table.studentId] }), index("team_members_student").on(table.studentId)],
+);
+
+/** Students in approved teams. The primary key stops two teams from getting the same student. */
+export const studentLocks = pgTable(
+  "student_locks",
+  {
+    semesterId: uuid("semester_id")
+      .notNull()
+      .references(() => semesters.id),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id),
+  },
+  (table) => [primaryKey({ columns: [table.semesterId, table.studentId] })],
+);
+
+/** Where a team goes. The company details are kept as they were sent. */
+export const teamPlacements = pgTable(
+  "team_placements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    /** Empty until the company is checked, unless the leader picked a saved one. */
+    companyId: uuid("company_id").references(() => companies.id),
+    companyName: text("company_name").notNull(),
+    website: text("website"),
+    address: text("address").notNull(),
+    contactName: text("contact_name").notNull(),
+    contactDesignation: text("contact_designation").notNull(),
+    contactEmail: text("contact_email").notNull(),
+    contactPhone: text("contact_phone").notNull(),
+    typeOfWork: text("type_of_work").notNull(),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on").notNull(),
+    /** A company that declined stays as history. */
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("team_placements_one_active").on(table.teamId).where(sql`${table.isActive}`),
+    check("team_placements_dates_in_order", sql`${table.endsOn} >= ${table.startsOn}`),
+  ],
+);
+
 /** Never put phone numbers, secrets or file addresses in here. */
 export const activityLog = pgTable(
   "activity_log",
@@ -208,7 +331,7 @@ export const files = pgTable(
   "files",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    kind: text("kind", { enum: ["test"] }).notNull(),
+    kind: text("kind", { enum: ["test", "id-card"] }).notNull(),
     semesterId: uuid("semester_id")
       .notNull()
       .references(() => semesters.id),
@@ -221,9 +344,14 @@ export const files = pgTable(
     name: text("name").notNull(),
     mimeType: text("mime_type").notNull(),
     size: integer("size").notNull(),
+    /** Empty until the form that belongs to the file is sent. */
+    teamId: uuid("team_id").references(() => teams.id),
     /** Empty while the browser is still sending the file. */
     checkedAt: time("checked_at"),
     createdAt: createdAt(),
   },
-  (table) => [index("files_semester").on(table.semesterId, table.kind)],
+  (table) => [
+    index("files_semester").on(table.semesterId, table.kind),
+    uniqueIndex("files_one_id_card_per_team").on(table.teamId).where(sql`${table.kind} = 'id-card'`),
+  ],
 );
