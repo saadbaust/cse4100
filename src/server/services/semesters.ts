@@ -109,7 +109,7 @@ const nameTaken = (error: unknown): never => {
 /** The settings of the newest semester are the starting point for the next one. */
 export async function suggestedSettings(): Promise<Pick<Semester, "courseCode" | "registrationsPerHour">> {
   const [last] = await getDb().select().from(semesters).orderBy(desc(semesters.createdAt)).limit(1);
-  return { courseCode: last?.courseCode ?? "", registrationsPerHour: last?.registrationsPerHour ?? 30 };
+  return { courseCode: last?.courseCode ?? "", registrationsPerHour: last?.registrationsPerHour ?? 100 };
 }
 
 /** A new semester starts with the printed forms of the last one. */
