@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Sends the title inside the page. Next.js would otherwise add it a moment later.
+  htmlLimitedBots: /.*/,
   // Vercel refuses requests above 4.5 MB. The forms allow files up to 4 MB.
   experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
   headers: async () => [
