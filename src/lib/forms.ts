@@ -17,7 +17,7 @@ export const FORMS = {
     title: "Mark sheet",
     hint: "One for each student, printed on the pad. Word file with {{student}} where the name belongs.",
     button: "Mark sheets, one for each student",
-    words: ["student", "student_id", ...teamWords],
+    words: ["student", "student_id", "semester", "course_title", "course_code", "coordinator", "coordinator_title", ...teamWords],
     needs: "student",
   },
   rubrics: {
