@@ -23,6 +23,7 @@ import {
   leaderSchema,
   noteSchema,
   reasonSchema,
+  rejectedApprovalSchema,
   rejectionSchema,
   rejectTeams,
   setBlocked,
@@ -36,6 +37,12 @@ const idsAnd = <Schema extends z.ZodRawShape>(shape: Schema) => z.object({ teamI
 export async function approve(semesterId: string, teamId: string, _state: FormState, form: FormData): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
   return saveForm(approvalSchema, Object.fromEntries(form), (values) => approveTeam(semester.id, id.parse(teamId), values, viewer));
+}
+
+/** Without a new form from the leader. */
+export async function approveRejected(semesterId: string, teamId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(rejectedApprovalSchema, Object.fromEntries(form), (values) => approveTeam(semester.id, id.parse(teamId), values, viewer));
 }
 
 /** For one team or for several at once. */

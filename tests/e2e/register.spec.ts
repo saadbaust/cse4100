@@ -271,3 +271,20 @@ test("several teams are rejected at once, and an approval can be undone", async 
   await leader.goto("/team");
   await expect(leader.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
 });
+
+test("a teacher approves a rejected team, and the leader has nothing to send again", async () => {
+  await openTeam("990103");
+  await owner.getByLabel("Reason").fill("Rejected by mistake.");
+  await owner.getByRole("button", { name: "Reject this team" }).click();
+  await expect(owner.getByRole("heading", { name: "Approve anyway" })).toBeVisible();
+  await noProblems(owner);
+  await owner.getByRole("button", { name: "Approve this rejected team" }).click();
+  await expect(owner.getByText("Tick that you checked the students yourself.")).toBeVisible();
+  await owner.getByLabel("I checked the students myself").check();
+  await owner.getByLabel("The class group has no objection").check();
+  await owner.getByRole("button", { name: "Approve this rejected team" }).click();
+  await expect(owner.getByRole("heading", { level: 1, name: "Group 01" })).toBeVisible();
+  await expect(owner.getByText("Rejected by mistake.")).toHaveCount(0);
+  await leader.goto("/continue");
+  await expect(leader.getByRole("heading", { level: 1, name: "Group 01" })).toBeVisible();
+});
