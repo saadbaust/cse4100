@@ -2,13 +2,15 @@ import { count, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { placementSchema } from "@/lib/registration";
 import { getDb } from "@/server/db";
-import { activityLog, changeRequests, companies, files, semesters, studentLocks, teamPlacements, teams, users } from "@/server/db/schema";
+import { activityLog, changeRequests, companies, files, semesters, studentLocks, students, teamNotes, teamPlacements, teams, users } from "@/server/db/schema";
 import { findViewer, recordSignIn, type Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, askForMembers, listRequests, refuseRequest } from "@/server/services/change-requests";
 import { findOwnTeam, getRegistration, listMembers, registerTeam, searchStudents } from "@/server/services/registration";
-import { deleteSemester, setLocked } from "@/server/services/semesters";
+import { saveEmailText } from "@/server/services/company-email";
+import { saveLetterTeacher } from "@/server/services/forms";
+import { addImportantDate, deleteSemester, resumeRegistration, semesterSchema, setLocked, updateSemester } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
-import { listWithTeams } from "@/server/services/students";
+import { addStudent, listWithTeams, removeStudent, saveStudentList, updateStudent } from "@/server/services/students";
 import {
   addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editPlacement, listGroups, moveStudent, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
 } from "@/server/services/teams";
@@ -279,6 +281,29 @@ describe("access", () => {
     await expect(approveRequest(wrong, team.id, request!.id, false, admin.userId)).rejects.toThrow("does not exist");
     await expect(undoApproval(wrong, team.id, false, admin)).rejects.toThrow("does not exist");
     await expect(fileTeam(wrong, team.id)).rejects.toThrow("does not exist");
+  });
+
+  it("refuses every kind of change in a locked semester, also from a super admin", async () => {
+    const [a, b] = [await register("a", 0, [1]), await register("b", 2)];
+    await approve(a);
+    await setLocked(semester.id, true, admin.userId);
+    const all = async () => JSON.stringify(await Promise.all([teams, teamPlacements, studentLocks, students, semesters, changeRequests, teamNotes].map((table) => getDb().select().from(table))));
+    const before = await all();
+    const id = semester.id;
+    const settings = semesterSchema.parse({ name: "Changed", courseCode: "NEW 1", registrationOpensAt: "", registrationClosesAt: "", documentsDueAt: "", registrationSwitch: "open", registrationsPerHour: 5 });
+    const student = { studentId: "990999", name: "Late", section: null };
+    const changes: Record<string, () => Promise<unknown>> = {
+      approve: () => approve(b), reject: () => reject([b.id]), undo: () => undoApproval(id, a.id, false, admin), verify: () => verifyCompany(id, a.id, admin),
+      step: () => setStep(id, a.id, "emailed", true, admin.userId), leader: () => changeLeader(id, a.id, { leaderId: people[1]!.id, phone: "01000000000", email: "x@example.test" }, admin),
+      note: () => addNote(id, a.id, "note", admin), company: () => editPlacement(id, a.id, newPlacement(), admin), number: () => changeGroupNumber(id, a.id, 9, admin),
+      move: () => moveStudent(id, people[1]!.id, null, admin), newGroup: () => moveStudent(id, people[9]!.id, "new", admin), deleteGroup: () => deleteTeam(id, a.id, admin),
+      block: () => setBlocked(id, b.id, true, admin), folder: () => fileTeam(id, a.id), addStudent: () => addStudent(id, student, admin.userId),
+      changeStudent: () => updateStudent(id, people[9]!.id, student, admin.userId), removeStudent: () => removeStudent(id, people[9]!.id, admin.userId),
+      list: () => saveStudentList(id, [student], admin.userId), settings: () => updateSemester(id, settings, admin.userId), signer: () => saveLetterTeacher(id, null, admin.userId),
+      email: () => saveEmailText(id, null, admin.userId), date: () => addImportantDate(id, { label: "Day", at: new Date() }, admin.userId), resume: () => resumeRegistration(id, admin.userId),
+    };
+    for (const [name, change] of Object.entries(changes)) await expect(change(), name).rejects.toThrow("locked");
+    expect(await all()).toBe(before);
   });
 
   it("changes nothing in an archived semester", async () => {

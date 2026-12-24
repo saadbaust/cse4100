@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClass, EmptyState, Label, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
+import { semesterPath } from "@/lib/semester-address";
 import { requireStaff } from "@/server/auth/viewer";
 import { isDriveReady } from "@/server/services/google-connections";
 import { listSemesters, registrationState } from "@/server/services/semesters";
@@ -83,7 +84,7 @@ export default async function SemestersPage() {
                     </div>
                   ))}
                 </dl>
-                <Link href={`/admin/s/${semester.id}`} className={`${isCurrent ? buttonClass : quietButtonClass} mt-auto`}>
+                <Link href={semesterPath(semester)} className={`${isCurrent ? buttonClass : quietButtonClass} mt-auto`}>
                   Open<span className="sr-only">&nbsp;{semester.name}</span>
                 </Link>
               </li>

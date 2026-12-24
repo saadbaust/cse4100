@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { type Step, STEPS } from "@/lib/progress";
 import { placementSchema } from "@/lib/registration";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
 import { approveRequest, refuseRequest } from "@/server/services/change-requests";
@@ -126,5 +127,5 @@ export async function deleteGroup(semesterId: string, teamId: string): Promise<F
   const { viewer, semester } = await requireSemester(semesterId);
   const state = await saveForm(id, teamId, (team) => deleteTeam(semester.id, team, viewer));
   if (state.error) return state;
-  redirect(`/admin/s/${semester.id}/teams`);
+  redirect(`${semesterPath(semester)}/teams`);
 }

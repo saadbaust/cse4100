@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, desc, eq, isNotNull, isNull, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, like, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { sameCode, simplifyCode } from "@/lib/course-code";
 import { fromDhakaInput } from "@/lib/dates";
+import { semesterAddress } from "@/lib/semester-address";
 import { getDb, type Transaction } from "@/server/db";
 import { courseAccess, driveFolders, files, importantDates, semesters, semesterTeachers, staff, studentLocks, students, teams, users } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
@@ -11,6 +12,7 @@ import { logActivity } from "./activity";
 import { trashFolder } from "./drive-folders";
 import { isDuplicate, UserError } from "./errors";
 import { isDriveReady } from "./google-connections";
+import { lockSettings } from "./setup";
 
 export type Semester = typeof semesters.$inferSelect;
 
@@ -80,14 +82,26 @@ export async function listSemesters(viewer: Viewer) {
   return getDb().select().from(semesters).where(visibleTo(viewer)).orderBy(desc(semesters.createdAt));
 }
 
-export const findSemester = cache(async (viewer: Viewer, id: string): Promise<Semester | null> => {
-  if (!z.uuid().safeParse(id).success) return null;
-  const [row] = await getDb()
-    .select()
-    .from(semesters)
-    .where(and(eq(semesters.id, id), visibleTo(viewer)));
-  return row ?? null;
+/** Takes the short address, such as "winter-2027", or the ID. */
+export const findSemester = cache(async (viewer: Viewer, address: string): Promise<Semester | null> => {
+  if (z.uuid().safeParse(address).success) {
+    const [row] = await getDb()
+      .select()
+      .from(semesters)
+      .where(and(eq(semesters.id, address), visibleTo(viewer)));
+    return row ?? null;
+  }
+  return (await listSemesters(viewer)).find((semester) => semesterAddress(semester) === address.toLowerCase()) ?? null;
 });
+
+/** Two names such as "Winter 2027" and "Winter-2027" would lead to the same address. Call it only after lockSettings. */
+async function requireFreeAddress(tx: Transaction, name: string, ownId?: string) {
+  const short = (text: string) => semesterAddress({ id: "", name: text });
+  const others = await tx.select({ name: semesters.name }).from(semesters).where(ownId ? ne(semesters.id, ownId) : undefined);
+  if (short(name) && others.some((other) => short(other.name) === short(name))) {
+    throw new UserError("Another semester already has this name, or nearly the same one.");
+  }
+}
 
 /**
  * Every change inside a semester calls this first. The lock stops the semester
@@ -115,6 +129,8 @@ export async function suggestedSettings(): Promise<Pick<Semester, "courseCode" |
 export async function createSemester(values: SemesterValues, userId: string): Promise<string> {
   return getDb()
     .transaction(async (tx) => {
+      await lockSettings(tx);
+      await requireFreeAddress(tx, values.name);
       const [last] = await tx
         .select({ emailSubject: semesters.emailSubject, emailBody: semesters.emailBody })
         .from(semesters)
@@ -133,7 +149,9 @@ export async function createSemester(values: SemesterValues, userId: string): Pr
 export async function updateSemester(id: string, values: SemesterValues, userId: string) {
   await getDb()
     .transaction(async (tx) => {
+      await lockSettings(tx);
       const before = await requireEditable(tx, id, "update");
+      await requireFreeAddress(tx, values.name, id);
       await tx.update(semesters).set(values).where(eq(semesters.id, id));
       // A code is often changed because strangers know it, so everyone has to enter the new one.
       if (!sameCode(before.courseCode, values.courseCode)) {

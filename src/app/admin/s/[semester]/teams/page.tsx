@@ -8,6 +8,7 @@ import { Card, EmptyState, Label, Message, Numbers, PageHeading, quietButtonClas
 import { formatDate, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
 import { missingFiles, TEAM_FILE_KINDS } from "@/lib/team-files";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { getSigners, missingSigners } from "@/server/services/forms";
 import { countAssigned, groupName, listTeams, NO_COMPANY, TEAM_FILTERS, type TeamFilter } from "@/server/services/teams";
@@ -116,7 +117,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                 )}
                 <td className="font-medium whitespace-nowrap">{team.groupNumber === null ? "None yet" : groupName(team.groupNumber)}</td>
                 <td className="min-w-52">
-                  <Link href={`/admin/s/${semester.id}/teams/${team.id}`} className={sheetLink}>
+                  <Link href={`${semesterPath(semester)}/teams/${team.id}`} className={sheetLink}>
                     {team.leader.studentId} {team.leader.name}
                   </Link>
                 </td>
@@ -142,7 +143,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                 <td className="whitespace-nowrap">{formatDate(team.submittedAt)}</td>
                 {canEdit && (
                   <td>
-                    <Link href={`/admin/s/${semester.id}/teams/${team.id}/edit`} className={sheetLink}>
+                    <Link href={`${semesterPath(semester)}/teams/${team.id}/edit`} className={sheetLink}>
                       Edit<span className="sr-only">&nbsp;the team of {team.leader.studentId}</span>
                     </Link>
                   </td>
@@ -160,7 +161,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
           {withoutCompany.length > 0 && (
             <Message tone="warning">Not in the letters, because the company is missing: {withoutCompany.join(", ")}.</Message>
           )}
-          <FormDownloads semesterId={semester.id} team="all" missing={missingSigners(signers)} canEnter={viewer.isAdmin} />
+          <FormDownloads semester={semester} team="all" missing={missingSigners(signers)} canEnter={viewer.isAdmin} />
         </Card>
       )}
 

@@ -7,9 +7,11 @@ import { isDriveReady } from "@/server/services/google-connections";
 import { registrationState } from "@/server/services/semesters";
 
 export default async function SemesterLayout({ children, params }: LayoutProps<"/admin/s/[semester]">) {
-  const { semester } = await requireSemester((await params).semester);
+  const { semester: address } = await params;
+  const { semester } = await requireSemester(address);
   const registration = registrationState(semester, await isDriveReady());
-  const base = `/admin/s/${semester.id}`;
+  // An older, longer address still works. The tabs stay with the one that is open.
+  const base = `/admin/s/${address}`;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">

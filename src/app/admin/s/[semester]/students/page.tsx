@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Field, SelectField } from "@/components/form";
 import { buttonClass, Card, EmptyState, PageHeading, quietButtonClass } from "@/components/ui";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { countStudents, listWithTeams, STUDENT_FILTERS } from "@/server/services/students";
 import { listGroups } from "@/server/services/teams";
@@ -19,7 +20,7 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
   const search = typeof q === "string" ? q.trim() : "";
   const [students, total, groups] = await Promise.all([
     listWithTeams(semester.id, { search, show, byGroup: sort === "group" }), countStudents(semester.id), listGroups(semester.id)]);
-  const base = `/admin/s/${semester.id}/students`;
+  const base = `${semesterPath(semester)}/students`;
   const canEdit = !semester.archivedAt;
 
   return (
@@ -68,7 +69,7 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
           ) : (
             <>
               {canEdit && <p className="text-xs text-muted">Choose another group, “No group” or “+ New group” in the column “Group” and press Save. The first student of a new group leads it.</p>}
-              <StudentTable students={students} groups={groups} semesterId={semester.id} canEdit={canEdit} />
+              <StudentTable students={students} groups={groups} semesterId={semester.id} path={semesterPath(semester)} canEdit={canEdit} />
             </>
           )}
         </>

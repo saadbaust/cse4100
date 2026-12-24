@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ActionForm, Field } from "@/components/form";
 import { CompanyForm } from "@/components/team-forms";
 import { Card, linkClass, PageHeading } from "@/components/ui";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { findTeam, groupName } from "@/server/services/teams";
 import { deleteGroup, saveCompany, saveNumber } from "../../actions";
@@ -18,7 +19,7 @@ export default async function EditTeamPage({ params }: PageProps<"/admin/s/[seme
   const name = team.groupNumber === null ? "this team" : groupName(team.groupNumber);
   return (
     <div className="space-y-5">
-      <Link href={`/admin/s/${semester.id}/teams/${team.id}`} className={linkClass}>
+      <Link href={`${semesterPath(semester)}/teams/${team.id}`} className={linkClass}>
         Back to the team
       </Link>
       <PageHeading title={`Edit ${name}`}>Changes are saved at once. To add, move or remove students, use the student list.</PageHeading>

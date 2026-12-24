@@ -16,7 +16,7 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 const columnLetter = (index: number) =>
   (index >= 26 ? String.fromCharCode(64 + Math.floor(index / 26)) : "") + String.fromCharCode(65 + (index % 26));
 
-export function StudentUpload({ semesterId }: { semesterId: string }) {
+export function StudentUpload({ semesterId, path }: { semesterId: string; path: string }) {
   const [table, setTable] = useState<RawTable>();
   const [columns, setColumns] = useState<Columns>();
   const [comparison, setComparison] = useState<ListComparison>();
@@ -42,7 +42,7 @@ export function StudentUpload({ semesterId }: { semesterId: string }) {
     return (
       <div role="status" className="space-y-3">
         <Message tone="success">{plural(savedCount, "student")} saved.</Message>
-        <Link href={`/admin/s/${semesterId}/students`} className={linkClass}>
+        <Link href={`${path}/students`} className={linkClass}>
           See the student list
         </Link>
       </div>

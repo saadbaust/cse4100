@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { type RawTable, studentSchema } from "@/lib/student-list";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
 import { readSpreadsheet } from "@/server/services/spreadsheet";
@@ -29,14 +30,14 @@ export async function update(semesterId: string, id: string, _state: FormState, 
     updateStudent(semester.id, z.uuid().parse(id), student, viewer.userId),
   );
   if (state.error) return state;
-  redirect(`/admin/s/${semester.id}/students`);
+  redirect(`${semesterPath(semester)}/students`);
 }
 
 export async function remove(semesterId: string, id: string): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
   const state = await saveForm(z.uuid(), id, (value) => removeStudent(semester.id, value, viewer.userId));
   if (state.error) return state;
-  redirect(`/admin/s/${semester.id}/students`);
+  redirect(`${semesterPath(semester)}/students`);
 }
 
 export async function readFile(semesterId: string, form: FormData): Promise<{ table: RawTable } | { error: string }> {

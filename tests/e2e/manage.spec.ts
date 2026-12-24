@@ -39,6 +39,17 @@ test("the super admin creates a semester, and mistakes keep the typed text", asy
   await expect(owner.getByRole("heading", { level: 1, name: "Students" })).toBeVisible();
   base = new URL(owner.url()).pathname.replace("/students", "");
   settings = base.replace("/admin/s/", "/admin/semesters/");
+  expect(base).toBe("/admin/s/invented-winter");
+  // Another name gives another address, and the page moves there by itself.
+  await owner.goto(settings);
+  await owner.getByLabel("Semester name").fill("Invented Summer 2031");
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(owner).toHaveURL("/admin/semesters/invented-summer-2031");
+  await expect(owner.getByLabel("Semester name")).toHaveValue("Invented Summer 2031");
+  await owner.getByLabel("Semester name").fill("Invented Winter");
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(owner).toHaveURL(settings);
+  await owner.goto(`${base}/students`);
 });
 
 test("the student list is uploaded with errors, repeats and unusual columns", async () => {
