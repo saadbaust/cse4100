@@ -1,24 +1,30 @@
 import Link from "next/link";
-import { groupColour, Sheet, sheetLink } from "@/components/sheet";
-import { Label } from "@/components/ui";
+import { Fragment } from "react";
+import { centerCell, codeText, groupColour, outlinedCell, serialCell, Sheet, SheetBand, sheetLink, SheetTotal, StatusText } from "@/components/sheet";
 import type { listWithTeams } from "@/server/services/students";
 import { groupName, NO_COMPANY } from "@/server/services/teams";
 import { move } from "./actions";
 import { GroupSelect } from "./group-select";
 
 type Row = Awaited<ReturnType<typeof listWithTeams>>[number];
-type Props = { students: Row[]; groups: { id: string; groupNumber: number }[]; semesterId: string; path: string; canEdit: boolean };
+type Props = { students: Row[]; groups: { id: string; groupNumber: number }[]; semesterId: string; path: string; canEdit: boolean; /** Puts a green line above each group. */ byGroup: boolean };
 
-const headings = ["#", "Student ID", "Name", "Section", "Group", "Role", "Company", "Status"];
+const headings = ["SL", "Student ID", "Name", "Sec", "Group", "Role", "Company", "Status"];
+const approvedTeam = ({ team }: Row) => (team?.status === "approved" ? team : null);
+const count = (rows: Row[]) => (rows.length === 1 ? "1 student" : `${rows.length} students`);
 
-export function StudentTable({ students, groups, semesterId, path: base, canEdit }: Props) {
+export function StudentTable({ students, groups, semesterId, path: base, canEdit, byGroup }: Props) {
   const options = groups.map(({ id, groupNumber }) => ({ id, name: groupName(groupNumber) }));
+  const columns = headings.length + (canEdit ? 1 : 0);
+  // The list is already in the order of the groups. Students who wait or have no group come last, together.
+  const bands = byGroup ? [...new Set(students.map((row) => approvedTeam(row)?.id))].map((id) => students.filter((row) => approvedTeam(row)?.id === id)) : [students];
+  const serial = new Map(bands.flat().map((row, index) => [row.id, index + 1]));
   return (
     <Sheet label="Student list">
       <thead>
         <tr>
           {headings.map((heading) => (
-            <th key={heading} scope="col">
+            <th key={heading} scope="col" className={["SL", "Sec", "Role"].includes(heading) ? "text-center" : undefined}>
               {heading}
             </th>
           ))}
@@ -30,52 +36,65 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
         </tr>
       </thead>
       <tbody>
-        {students.map(({ id, studentId, name, section, team }, index) => {
-          const current = team?.status === "approved" ? team : null;
-          const none = team && !current ? "Waiting" : "No group";
+        {bands.map((rows) => {
+          const group = byGroup ? approvedTeam(rows[0]!) : null;
           return (
-            <tr key={id} className={groupColour(current?.groupNumber)}>
-              <td className="text-xs text-muted">{index + 1}</td>
-              <td className="font-medium whitespace-nowrap">{studentId}</td>
-              <td className="min-w-44">{name}</td>
-              <td>{section}</td>
-              <td className="whitespace-nowrap">
-                {canEdit && !current?.isLeader ? (
-                  <GroupSelect
-                    // A saved change starts the field again with the new group.
-                    key={current?.id ?? "none"}
-                    student={studentId}
-                    current={current?.id ?? ""}
-                    none={none}
-                    groups={options}
-                    move={move.bind(null, semesterId, id)}
-                  />
-                ) : current ? (
-                  <span className="font-medium">{groupName(current.groupNumber!)}</span>
-                ) : (
-                  <span className="text-muted">{none}</span>
-                )}
-              </td>
-              <td>{team && (team.isLeader ? "Leader" : "Member")}</td>
-              <td className="min-w-40">
-                {team && (
-                  <Link href={`${base}/teams/${team.id}`} className={sheetLink}>
-                    {team.companyName || NO_COMPANY}
-                  </Link>
-                )}
-              </td>
-              <td>{team ? <Label tone={current ? "success" : "warning"}>{current ? "Approved" : "Pending"}</Label> : null}</td>
-              {canEdit && (
-                <td>
-                  <Link href={`${base}/students/${id}`} className={sheetLink}>
-                    Edit<span className="sr-only">&nbsp;{studentId}</span>
-                  </Link>
-                </td>
+            <Fragment key={group?.id ?? "rest"}>
+              {byGroup && (
+                <SheetBand columns={columns} title={group ? groupName(group.groupNumber!) : "Without a group"}>
+                  {group ? `${group.companyName || NO_COMPANY} · ${count(rows)}` : count(rows)}
+                </SheetBand>
               )}
-            </tr>
+              {rows.map(({ id, studentId, name, section, team }) => {
+                const current = team?.status === "approved" ? team : null;
+                const none = team && !current ? "Waiting" : "No group";
+                return (
+                  <tr key={id}>
+                    <td className={serialCell}>{serial.get(id)}</td>
+                    <td className={codeText}>{studentId}</td>
+                    <td className="min-w-44">{name}</td>
+                    <td className={centerCell}>{section}</td>
+                    <td className={`whitespace-nowrap ${groupColour(current?.groupNumber)}`}>
+                      {canEdit && !current?.isLeader ? (
+                        <GroupSelect
+                          // A saved change starts the field again with the new group.
+                          key={current?.id ?? "none"}
+                          student={studentId}
+                          current={current?.id ?? ""}
+                          none={none}
+                          groups={options}
+                          move={move.bind(null, semesterId, id)}
+                        />
+                      ) : current ? (
+                        <span className="font-bold">{groupName(current.groupNumber!)}</span>
+                      ) : (
+                        <span className="text-muted">{none}</span>
+                      )}
+                    </td>
+                    <td className={`${centerCell} ${team?.isLeader ? `font-bold ${outlinedCell}` : "text-muted"}`}>{team && (team.isLeader ? "Leader" : "Member")}</td>
+                    <td className="min-w-40">
+                      {team && (
+                        <Link href={`${base}/teams/${team.id}`} className={sheetLink}>
+                          {team.companyName || NO_COMPANY}
+                        </Link>
+                      )}
+                    </td>
+                    <td>{team && <StatusText tone={current ? "success" : "warning"}>{current ? "Approved" : "Pending"}</StatusText>}</td>
+                    {canEdit && (
+                      <td className="text-center">
+                        <Link href={`${base}/students/${id}`} className={sheetLink}>
+                          Edit<span className="sr-only">&nbsp;{studentId}</span>
+                        </Link>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </Fragment>
           );
         })}
       </tbody>
+      <SheetTotal columns={columns}>Total {count(students)}</SheetTotal>
     </Sheet>
   );
 }

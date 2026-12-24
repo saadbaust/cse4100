@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { FileField } from "@/components/file-field";
 import { FormError, SelectField } from "@/components/form";
-import { Sheet } from "@/components/sheet";
-import { buttonClass, Card, linkClass, Message, TableBox } from "@/components/ui";
+import { codeText, serialCell, Sheet, tints } from "@/components/sheet";
+import { buttonClass, Card, linkClass, Message } from "@/components/ui";
 import { type Columns, guessColumns, type RawTable, type RowProblem, sortRows } from "@/lib/student-list";
 import type { ListComparison } from "@/server/services/students";
 import { compare, readFile, saveList } from "../actions";
@@ -129,9 +129,9 @@ export function StudentUpload({ semesterId, path }: { semesterId: string; path: 
               <tbody>
                 {comparison.changed.map((row) => (
                   <tr key={row.studentId}>
-                    <td>{row.studentId}</td>
-                    <td className="bg-error-light">{row.before}</td>
-                    <td className="bg-green-light font-medium">{row.after}</td>
+                    <td className={codeText}>{row.studentId}</td>
+                    <td className={tints.red}>{row.before}</td>
+                    <td className={`${tints.green} font-bold`}>{row.after}</td>
                   </tr>
                 ))}
               </tbody>
@@ -243,24 +243,26 @@ function Preview({ students }: { students: { studentId: string; name: string; se
         {plural(students.length, "student")} found
         {students.length > PREVIEW_ROWS && `. The first ${PREVIEW_ROWS} are:`}
       </h3>
-      <TableBox label="Preview">
+      <Sheet label="Preview">
         <thead>
           <tr>
+            <th scope="col" className="text-center">SL</th>
             <th scope="col">Student ID</th>
             <th scope="col">Name</th>
             <th scope="col">Section</th>
           </tr>
         </thead>
         <tbody>
-          {students.slice(0, PREVIEW_ROWS).map((student) => (
+          {students.slice(0, PREVIEW_ROWS).map((student, index) => (
             <tr key={student.studentId}>
-              <td className="whitespace-nowrap">{student.studentId}</td>
+              <td className={serialCell}>{index + 1}</td>
+              <td className={codeText}>{student.studentId}</td>
               <td className="min-w-40">{student.name}</td>
               <td>{student.section}</td>
             </tr>
           ))}
         </tbody>
-      </TableBox>
+      </Sheet>
     </div>
   );
 }

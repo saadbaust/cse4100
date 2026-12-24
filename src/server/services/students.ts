@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Student, studentSchema } from "@/lib/student-list";
 import { getDb } from "@/server/db";
@@ -52,11 +52,6 @@ export async function listWithTeams(semesterId: string, { search = "", show = "a
       ),
     )
     .orderBy(...(byGroup ? [sql`${team.groupNumber} ASC NULLS LAST`, sql`${team.id} NULLS LAST`] : []), asc(students.studentId));
-}
-
-export async function countStudents(semesterId: string) {
-  const [row] = await getDb().select({ total: count() }).from(students).where(eq(students.semesterId, semesterId));
-  return row!.total;
 }
 
 export async function findStudent(semesterId: string, id: string) {
