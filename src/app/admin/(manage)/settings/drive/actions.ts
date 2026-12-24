@@ -63,7 +63,7 @@ export async function startTestUpload(input: unknown): Promise<{ fileId: string;
 
 export async function finishTestUpload(fileId: string): Promise<FormState> {
   const viewer = await requireAdmin();
-  return saveForm(z.uuid(), fileId, (id) => finishUpload(id, viewer.userId));
+  return saveForm(z.uuid(), fileId, (id) => finishUpload("test", id, viewer.userId));
 }
 
 export async function cancelTestUpload(fileId: string): Promise<FormState> {

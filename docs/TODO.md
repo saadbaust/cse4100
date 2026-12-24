@@ -1,32 +1,24 @@
 # To do
 
-The owner asked on 23 Dec 2026 to stop after Phase 7 and to use the app as it is. Nothing below is built. The full rules are in `SPEC.md`, and later agreements are in `DECISIONS.md`.
+The owner chooses what is built next. The full rules are in `SPEC.md`, and later agreements are in `DECISIONS.md`.
 
-The app works today up to the moment when a team has collected its printed forms.
+The app works from the registration to the files that a team hands in after the visit.
 
 ## Phase 8: Leader page and uploads
 
-- [ ] Leader page: what to do now, and all steps with dates. Today `/team` shows a short message only.
-- [ ] Uploads for each member: completion certificate and signed form.
-- [ ] Uploads for each team: 3 to 5 photos and one report. PDF, JPG or PNG, up to 10 MB each.
-- [ ] Make photos smaller in the browser. Explain what to do when a phone's photo format can't be read.
-- [ ] A teacher accepts a file or returns it with a comment. The leader replaces a returned file.
-- [ ] Files after the deadline are accepted and marked "Late".
-- [ ] Show the leader the date and time of every upload.
-- [ ] Steps: photos submitted, documents submitted, rubric received, complete.
-- [ ] Show missing photos and documents in the column "Missing" on the Teams page.
+Done on 24 Dec 2026 in the form the owner chose (decisions 119 to 122). Left out by the owner's choice: a list of steps with dates, certificates of each member, a report, accepting or returning files.
 
 ## Phase 9: Other features
 
-- [ ] List of students without a team, with "Copy for CR".
-- [ ] Copy pending teams and missing documents for CR.
+- [x] Copy for CR: students without a team, waiting teams, missing documents.
+- [x] Companies page with the groups of all semesters, and merging.
+- [x] Email to companies as a draft in the teacher's own Gmail.
+- [x] Delete uploads that were never finished and ID cards that belong to no team.
 - [ ] Presentation schedule, visible to the leader.
 - [ ] Notices with sample files.
-- [ ] Companies page with the history of teams.
 - [ ] Print list of teams and companies.
 - [ ] Page for the activity log. Actions are already recorded.
 - [ ] One button that deletes all ID card photos at the end of a semester, and a file export without them.
-- [ ] Remove uploads that were never finished and ID cards that belong to no team.
 
 ## Phases 10 to 13
 

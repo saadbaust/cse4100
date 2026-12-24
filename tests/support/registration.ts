@@ -48,7 +48,7 @@ export async function leader(name: string) {
 export async function photo(viewer: Viewer) {
   const { fileId, uploadUrl } = await startIdCardUpload({ name: "a.png", type: "image/png", size: PNG.length }, viewer, "https://app.example.test");
   await fetch(uploadUrl, { method: "PUT", body: new Uint8Array(PNG) });
-  await finishUpload(fileId, viewer.userId);
+  await finishUpload("id-card", fileId, viewer.userId);
   return fileId;
 }
 /** A photo that was already checked, without the slow way through Drive. */

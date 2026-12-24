@@ -47,21 +47,19 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 
 | Table | Holds | Important rules |
 |---|---|---|
-| `companies` | Name, website, address of companies from approved teams | Shared by all semesters |
+| `companies` | Name, website, address of companies that were verified or merged | Shared by all semesters |
 | `teams` | Group number, leader, phone, "can take more members", decision, submission email, time and IP, reason of a rejection | Group number is unique in a semester; one active registration per account and semester |
 | `team_members` | Students named in a registration | Pending teams may overlap |
 | `student_locks` | Students in **approved** teams | **Unique by semester and student.** This stops two approvals from taking the same student |
 | `team_placements` | Copy of the company details, contact person, type of work, dates, and the steps with this company: emailed, confirmed, documents ready, collected, declined | Old companies stay as history; one active per team; the steps must be in order |
 | `team_notes` | Private admin notes | Never sent to the leader |
 | `change_requests` | Requested member or company changes | Applied only when approved |
-| `presentations` | Date, time and room | One per team |
 
 ### Files
 
 | Table | Holds | Important rules |
 |---|---|---|
-| `files` | Drive file ID, type, size, team, student, state (uploading, submitted, accepted, returned, replaced), comment, late or not | ID cards are visible only to that semester's admins |
-| `notices` | Title, text, sample files | |
+| `files` | Drive file ID, kind, number, type, size, team, checked or not | ID cards are visible only to that semester's teachers and admins. A team sees its own other files |
 
 ### Safety
 
@@ -89,7 +87,7 @@ Without a database, every address shows the "connect Neon" page.
 | Address | Page |
 |---|---|
 | `/register` | Course code, then the registration form |
-| `/team` | What to do now, all steps, notices, presentation |
+| `/team` | What to do now, team, company, members, ticks, uploads |
 | `/team/requests` | Ask to change members or company |
 
 These addresses contain no team ID. The server finds the team from the login.
@@ -104,19 +102,15 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin/s/[semester]/teams/[team]/edit` | Change or delete a group |
 | `/admin/s/[semester]/teams/[team]` | Approval, details, files, notes, history |
 | `/admin/s/[semester]/students` | Student list and upload |
+| `/admin/s/[semester]/emails` | Text of the email to companies, and a finished email for each group |
 | `/admin/semesters` | Create, lock and delete semesters (admins only) |
 | `/admin/semesters/[semester]` | Dates, course code, teachers (admins only) |
 | `/admin/semesters/[semester]/forms` | Printed forms and who signs the letter (admins only) |
+| `/admin/companies` | All companies, merge spellings (admins only) |
 | `/admin/people` | Admins and course teachers (admins only) |
 | `/admin/settings` | App details, Head, pictures, Google login (admins only) |
 | `/admin/settings/drive` | Google Drive (admins only) |
 | `/admin/backup` | Excel backup in Google Drive (admins only) |
-
-### Print, without footer
-
-| Address | Page |
-|---|---|
-| `/print/s/[semester]/list` | Teams and companies |
 
 ### API
 

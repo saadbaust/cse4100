@@ -28,6 +28,7 @@ export default async function SemesterLayout({ children, params }: LayoutProps<"
           { label: "Dashboard", href: base, exact: true },
           { label: "Teams", href: `${base}/teams` },
           { label: "Students", href: `${base}/students` },
+          { label: "Emails", href: `${base}/emails` },
         ]}
       />
       {semester.archivedAt && <Message tone="info">This semester is locked. You can read and search it, but nothing can be changed.</Message>}

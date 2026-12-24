@@ -5,6 +5,7 @@ import { getDb } from "@/server/db";
 import { driveFolders } from "@/server/db/schema";
 import { createFolder, driveAccountId, DriveError, moveToTrash, newDriveId, readDetails } from "@/server/google/drive";
 import type { Semester } from "./semesters";
+import { groupName, NO_COMPANY } from "@/lib/groups";
 
 const exists = async (id: string) => (await readDetails(id))?.trashed === false;
 
@@ -57,3 +58,18 @@ export const ensureSemesterRoot = (semester: SemesterNames) =>
 export async function ensurePendingFolder(semester: SemesterNames) {
   return ensureFolder(`${keyOf(semester)}:pending`, "_Pending", await ensureSemesterRoot(semester));
 }
+
+const PARTS = { "id-card": "ID Card", documents: "Documents", photos: "Photos" } as const;
+type FiledTeam = { id: string; groupNumber: number | null; companyName: string };
+
+export const teamFolderName = ({ groupNumber, companyName }: FiledTeam) => `${groupName(groupNumber!)} - ${companyName || NO_COMPANY}`;
+
+export const ensureTeamRoot = async (semester: SemesterNames, team: FiledTeam) =>
+  ensureFolder(`team:${team.id}`, teamFolderName(team), await ensureSemesterRoot(semester));
+
+/** One of the folders inside the folder of a team. */
+export async function ensureTeamFolder(semester: SemesterNames, team: FiledTeam, part: keyof typeof PARTS) {
+  return ensureTeamPart(team.id, await ensureTeamRoot(semester, team), part);
+}
+
+export const ensureTeamPart = (teamId: string, folder: string, part: keyof typeof PARTS) => ensureFolder(`team:${teamId}:${part}`, PARTS[part], folder);

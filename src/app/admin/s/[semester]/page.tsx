@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CopyButton } from "@/components/copy-button";
 import { Card, Label, linkClass, Numbers, PageHeading, quietButtonClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
+import { getCrLists } from "@/server/services/cr-lists";
 import { countAssigned, groupName, listTeams } from "@/server/services/teams";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -57,7 +59,7 @@ function TeamList({ title, empty, teams, base, note }: { title: string; empty: s
 
 export default async function DashboardPage({ params }: PageProps<"/admin/s/[semester]">) {
   const { semester } = await requireSemester((await params).semester);
-  const [teams, count] = await Promise.all([listTeams(semester.id), countAssigned(semester.id)]);
+  const [teams, count, lists] = await Promise.all([listTeams(semester.id), countAssigned(semester.id), getCrLists(semester)]);
   const base = `/admin/s/${semester.id}`;
   const approved = teams.filter(({ status }) => status === "approved");
   const { registrationOpensAt: opens, registrationClosesAt: closes } = semester;
@@ -100,6 +102,28 @@ export default async function DashboardPage({ params }: PageProps<"/admin/s/[sem
           note={(team) => reasons(team).join(", ")}
         />
       </div>
+      <Card className="space-y-3">
+        <h2 className="text-base font-semibold">Copy for CR</h2>
+        <p className="text-muted">Ready messages for the class group. They hold IDs and names, but no phone numbers or emails.</p>
+        <ul className="divide-y divide-line">
+          {lists.map(({ title, count: total, text }) => (
+            <li key={title} className="py-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <h3 className="font-medium">
+                  {title} ({total})
+                </h3>
+                {total > 0 && <CopyButton text={text} what={title} />}
+              </div>
+              {total > 0 && (
+                <details>
+                  <summary className={`${linkClass} cursor-pointer`}>Show the message</summary>
+                  <p className="max-h-80 overflow-y-auto rounded-lg bg-page p-3 break-words whitespace-pre-wrap">{text}</p>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
     </div>
   );
 }

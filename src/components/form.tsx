@@ -112,6 +112,8 @@ type ActionFormProps = {
   clearAfterSaving?: boolean;
   /** "quiet" is a white button, "danger" a red one that takes something away. */
   look?: "quiet" | "danger";
+  /** Tells a screen reader more than the short text on the button. */
+  label?: string;
   /** Puts the fields and the button in one row on a computer. */
   inline?: boolean;
   /** Lets fields outside the form belong to it. */
@@ -121,7 +123,7 @@ type ActionFormProps = {
 const looks = { quiet: quietButtonClass, danger: dangerButtonClass };
 
 /** Keeps what the person typed when something has to be corrected. React would empty the fields. */
-export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, look, inline, id }: ActionFormProps) {
+export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, look, inline, id, label }: ActionFormProps) {
   const element = useRef<HTMLFormElement>(null);
   const [state, send, pending] = useActionState<FormState, FormData>(async (previous, form) => {
     const result = await action(previous, form);
@@ -129,7 +131,7 @@ export function ActionForm({ action, submit, busy = "Saving…", children, confi
     return result;
   }, {});
   const button = (
-    <button type="submit" disabled={pending} className={`${look ? looks[look] : buttonClass} w-full disabled:opacity-70 sm:w-auto`}>
+    <button type="submit" disabled={pending} aria-label={label} className={`${look ? looks[look] : buttonClass} w-full disabled:opacity-70 sm:w-auto`}>
       {pending ? busy : submit}
     </button>
   );

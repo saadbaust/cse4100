@@ -1,5 +1,5 @@
 /** What people may upload. */
-export const FILE_TYPES = { "application/pdf": "PDF", "image/jpeg": "JPG", "image/png": "PNG" } as const;
+export const FILE_TYPES = { "application/pdf": "PDF", "image/jpeg": "JPG", "image/png": "PNG", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PPTX" } as const;
 export type FileType = keyof typeof FILE_TYPES;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -17,6 +17,23 @@ export function cleanName(text: string, maxLength = 80) {
     .replace(/\s+/g, " ")
     .replace(/^[\s.]+/, "");
   return [...clean].slice(0, maxLength).join("").replace(/[\s.]+$/, "") || "Unnamed";
+}
+
+/** What a browser may show by itself. Everything else is only saved. */
+export const isViewable = (type: string) => ["application/pdf", "image/jpeg", "image/png"].includes(type);
+
+const EXTENSIONS: Record<string, FileType> = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+/** Some phones don't say what a file is. Then its ending has to do. */
+export const typeOf = ({ name, type }: { name: string; type: string }) => type || EXTENSIONS[name.split(".").pop()!.toLowerCase()] || "";
+
+/** The end of a PowerPoint file lists everything inside it. Files with macros are refused. */
+export function isPowerPoint(start: Uint8Array, end: string) {
+  const isZip = start[0] === 0x50 && start[1] === 0x4b && start[2] === 0x03 && start[3] === 0x04;
+  return isZip && end.includes("ppt/presentation.xml") && !end.includes("vbaProject.bin");
 }
 
 /** Looks at the content, because a name or a type sent by a browser can be wrong. */

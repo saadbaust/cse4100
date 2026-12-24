@@ -122,13 +122,13 @@ export async function createSemester(values: SemesterValues, userId: string): Pr
   return getDb()
     .transaction(async (tx) => {
       const [last] = await tx
-        .select({ id: semesters.id })
+        .select({ id: semesters.id, emailSubject: semesters.emailSubject, emailBody: semesters.emailBody })
         .from(semesters)
         .orderBy(desc(semesters.createdAt))
         .limit(1);
       const [row] = await tx
         .insert(semesters)
-        .values(values)
+        .values({ ...values, emailSubject: last?.emailSubject, emailBody: last?.emailBody })
         .returning({ id: semesters.id });
       if (last) await copyForms(tx, last.id, row!.id);
       await logActivity(tx, "Created a semester", userId, { semesterId: row!.id, detail: values.name });

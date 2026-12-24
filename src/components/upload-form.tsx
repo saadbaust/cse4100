@@ -5,7 +5,6 @@ import { FileField } from "@/components/file-field";
 import { FormError } from "@/components/form";
 import { buttonClass, Message, quietButtonClass } from "@/components/ui";
 import { BROKEN, uploadFile, type UploadActions, UploadProgress } from "@/components/upload";
-import { FILE_TYPES } from "@/lib/files";
 import type { FormState } from "@/lib/form-state";
 
 type Props = UploadActions & { label: string; submit: string };
@@ -35,7 +34,7 @@ export function UploadForm({ label, submit, start, finish, cancel }: Props) {
         form.current?.reset();
       }}
     >
-      <FileField label={label} name="file" accept={Object.keys(FILE_TYPES).join(",")} hint="PDF, JPG or PNG, up to 10 MB." maxMegabytes={10} />
+      <FileField label={label} name="file" accept="application/pdf,image/jpeg,image/png" hint="PDF, JPG or PNG, up to 10 MB." maxMegabytes={10} />
       {percent !== null && (
         <UploadProgress percent={percent} />
       )}

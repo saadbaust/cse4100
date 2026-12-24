@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { EMAIL_WORDS, type EmailWord, emailTextSchema, fillEmail, FIRST_EMAIL, gmailAddress, mailtoAddress } from "@/lib/company-email";
+import { simpleCompanyName } from "@/lib/company-name";
+
+const values = Object.fromEntries(Object.keys(EMAIL_WORDS).map((word) => [word, `<${word}>`])) as Record<EmailWord, string>;
+
+describe("the email to a company", () => {
+  it("starts with a text that uses only known words and fills them all", () => {
+    expect(emailTextSchema.parse(FIRST_EMAIL)).toEqual(FIRST_EMAIL);
+    const { subject, body } = fillEmail(FIRST_EMAIL, values);
+    expect(subject + body).not.toMatch(/[{}]/);
+    expect(body).toContain("<students>");
+  });
+
+  it("refuses unknown words, a subject of two lines and an empty text", () => {
+    const read = (change: object) => emailTextSchema.safeParse({ ...FIRST_EMAIL, ...change }).error?.issues[0]?.message;
+    expect(read({ body: "Dear {{boss}}" })).toContain("does not know {{boss}}");
+    expect(read({ body: "{{constructor}}" })).toContain("does not know");
+    expect(read({ subject: "One\nBcc: someone@example.test" })).toContain("one line");
+    expect(read({ body: "  " })).toContain("Write the email");
+  });
+
+  it("never treats a name as a word to fill, and leaves no hole for an empty value", () => {
+    const email = fillEmail({ subject: "{{ Company }}", body: "{{contact}}\n\n{{teacher}}\n{{ teacher_title }}\n{{group}}\n\n{{teacher_title}}\n\nEnd" }, { ...values, company: "A\nB", contact: "{{address}} $&", teacher_title: "" });
+    expect(email).toEqual({ subject: "A B", body: "{{address}} $&\n\n<teacher>\n<group>\n\nEnd" });
+  });
+
+  it("opens a draft whose address can't be broken by special characters", () => {
+    const text = { subject: "A & B?", body: "Line 1\nরহিম & to=evil@example.test#x" };
+    const gmail = new URL(gmailAddress("me@example.test", "hr@example.test", text));
+    expect(gmail.origin).toBe("https://mail.google.com");
+    expect(Object.fromEntries(gmail.searchParams)).toMatchObject({ authuser: "me@example.test", view: "cm", to: "hr@example.test", su: text.subject, body: text.body.replace("\n", "\r\n") });
+    const mail = new URL(mailtoAddress("hr+a?cc=evil@example.test", text));
+    expect(decodeURIComponent(mail.pathname)).toBe("hr+a?cc=evil@example.test");
+    expect([...mail.searchParams.keys()]).toEqual(["subject", "body"]);
+  });
+});
+
+it("finds different spellings of one company", () => {
+  const same = ["ABC Tech Ltd.", "abc tech", "The ABC-Tech (Pvt.) Limited", "ＡＢＣ Tech Co"];
+  expect(new Set(same.map(simpleCompanyName)).size).toBe(1);
+  expect(simpleCompanyName("ABC Technology")).not.toBe(simpleCompanyName("ABC Tech"));
+  expect(simpleCompanyName("রহিম লিমিটেড")).not.toBe("");
+  expect(simpleCompanyName("Limited Co")).not.toBe("");
+});

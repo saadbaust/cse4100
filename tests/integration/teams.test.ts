@@ -60,7 +60,7 @@ describe("approval", () => {
     const items = [...drive.items.values()];
     const folder = items.find(({ name }) => name === "Group 01 - Invented Company")!;
     const inside = items.filter(({ parents }) => parents[0] === folder.id);
-    expect(inside.map(({ name }) => name).sort()).toEqual(["Documents", "ID Card", "Photos", "Report"]);
+    expect(inside.map(({ name }) => name).sort()).toEqual(["Documents", "ID Card", "Photos"]);
     const card = items.find(({ name }) => name === "990001_O'Invented রহিম_IDCard.png")!;
     expect(card.parents).toEqual([inside.find(({ name }) => name === "ID Card")!.id]);
     expect(await listCompanies()).toMatchObject([{ name: "Invented Company" }]);
