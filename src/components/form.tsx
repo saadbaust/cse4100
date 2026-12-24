@@ -2,6 +2,7 @@
 
 import { type ComponentProps, type ReactNode, startTransition, useActionState, useId, useRef, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
+import { sheetButton } from "@/components/sheet";
 import { buttonClass, Card, dangerButtonClass, Message, quietButtonClass } from "@/components/ui";
 import type { FormState } from "@/lib/form-state";
 
@@ -110,8 +111,8 @@ type ActionFormProps = {
   confirm?: string;
   /** Empties the fields after saving, for forms that add things to a list. */
   clearAfterSaving?: boolean;
-  /** "quiet" is a white button, "danger" a red one that takes something away. */
-  look?: "quiet" | "danger";
+  /** "quiet" is a white button, "danger" a red one that takes something away, and "row" a small one for a list. */
+  look?: "quiet" | "danger" | "row";
   /** Tells a screen reader more than the short text on the button. */
   label?: string;
   /** Puts the fields and the button in one row on a computer. */
@@ -120,7 +121,7 @@ type ActionFormProps = {
   id?: string;
 };
 
-const looks = { quiet: quietButtonClass, danger: dangerButtonClass };
+const looks = { quiet: quietButtonClass, danger: dangerButtonClass, row: sheetButton };
 
 /** Keeps what the person typed when something has to be corrected. React would empty the fields. */
 export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, look, inline, id, label }: ActionFormProps) {

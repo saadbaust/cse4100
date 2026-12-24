@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMAIL_WORDS, type EmailWord, fillEmail, FIRST_EMAIL, gmailAddress, mailtoAddress } from "@/lib/company-email";
 import { emailTextSchema } from "@/lib/company-email-schema";
-import { simpleCompanyName } from "@/lib/company-name";
+import { isFullCompany, mayBeFullCompany, simpleCompanyName } from "@/lib/company-name";
 
 const values = Object.fromEntries(Object.keys(EMAIL_WORDS).map((word) => [word, `<${word}>`])) as Record<EmailWord, string>;
 
@@ -48,4 +48,11 @@ it("finds different spellings of one company", () => {
   expect(simpleCompanyName("ABC Technology")).not.toBe(simpleCompanyName("ABC Tech"));
   expect(simpleCompanyName("রহিম লিমিটেড")).not.toBe("");
   expect(simpleCompanyName("Limited Co")).not.toBe("");
+});
+
+it("tells a full company from another one, and only warns teachers about a longer name", () => {
+  const full = ["Invented Vanilla Ltd."];
+  expect(["invented vanilla", "INVENTED-VANILLA", ""].map((name) => isFullCompany(name, full))).toEqual([true, true, false]);
+  expect(isFullCompany("Invented Vanilla Rangpur", full)).toBe(false);
+  expect(["Invented Vanilla Rangpur", "Other Company", ""].map((name) => mayBeFullCompany(name, full))).toEqual([true, false, false]);
 });

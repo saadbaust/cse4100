@@ -165,6 +165,21 @@ export const importantDates = pgTable(
   (table) => [index("important_dates_semester").on(table.semesterId, table.at)],
 );
 
+/** Companies that take no more students in a semester. */
+export const fullCompanies = pgTable(
+  "full_companies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    semesterId: uuid("semester_id")
+      .notNull()
+      .references(() => semesters.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Without capitals, spaces and endings such as "Ltd.", so that every spelling is found. */
+    simpleName: text("simple_name").notNull(),
+  },
+  (table) => [unique("full_companies_once").on(table.semesterId, table.simpleName)],
+);
+
 export const students = pgTable(
   "students",
   {

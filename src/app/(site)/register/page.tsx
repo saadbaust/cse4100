@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActionForm, Field } from "@/components/form";
 import { Card, EmptyState, Label, Message, PageHeading } from "@/components/ui";
+import { FullCompanies } from "@/components/full-companies";
 import { SemesterInfo } from "@/components/semester-info";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { requireUser } from "@/server/auth/viewer";
@@ -104,8 +105,10 @@ function RegisterContent({ registration, email }: { registration: Awaited<Return
           Your earlier answers are filled in. Correct what is wrong, choose the photo of your ID card again, and send the form. The
           earlier photo was deleted.
         </p>
+        <FullCompanies names={registration.full} />
         <RegistrationForm
           email={email}
+          full={registration.full}
           previous={{
             leader,
             members: members.filter(({ id }) => id !== leader?.id),
@@ -142,7 +145,12 @@ function RegisterContent({ registration, email }: { registration: Awaited<Return
           </ActionForm>
         </Card>
       )}
-      {registration.step === "form" && <RegistrationForm email={email} previous={null} />}
+      {registration.step === "form" && (
+        <div className="space-y-5">
+          <FullCompanies names={registration.full} />
+          <RegistrationForm email={email} previous={null} full={registration.full} />
+        </div>
+      )}
     </div>
   );
 }

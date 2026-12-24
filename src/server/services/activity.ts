@@ -34,6 +34,8 @@ type Action =
   | "Approved a team"
   | "Approved a rejected team"
   | "Undid a rejection"
+  | "Marked a company as full"
+  | "Opened a full company again"
   | "Rejected a team"
   | "Undid an approval"
   | "Verified a company"

@@ -9,6 +9,7 @@ import { EmailDialog } from "@/components/email-dialog";
 import { UploadedFiles } from "@/components/team-files";
 import { TeamStatus } from "@/components/team-status";
 import { buttonClass, Card, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
+import { mayBeFullCompany } from "@/lib/company-name";
 import { usesFreeEmail } from "@/lib/contact";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf, type Step, stepOptions } from "@/lib/progress";
@@ -16,6 +17,7 @@ import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
 import { type CompanyEmail, listCompanyEmails } from "@/server/services/company-email";
+import { listFullCompanies } from "@/server/services/full-companies";
 import { listTeamFiles } from "@/server/services/team-files";
 import { getSigners, missingSigners } from "@/server/services/forms";
 import { findTeam, groupName, NO_COMPANY } from "@/server/services/teams";
@@ -229,11 +231,12 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
   const found = await findTeam(semester.id, (await params).team);
   if (!found) notFound();
   const { team, placement, members, leader, login, idCard, conflicts, notes, history, knownCompany } = found;
-  const [requests, signers, uploads, emails] = await Promise.all([
+  const [requests, signers, uploads, emails, full] = await Promise.all([
     listRequests(team.id),
     getSigners(semester),
     listTeamFiles(team.id),
     listCompanyEmails(semester, viewer, team.id),
+    listFullCompanies(semester.id),
   ]);
   const ids = { semesterId: semester.id, teamId: team.id };
   const canEdit = !semester.archivedAt;
@@ -429,6 +432,9 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
         <h2 className="text-base font-semibold">Company</h2>
         {hasCompany ? (
           <>
+        {team.status !== "approved" && mayBeFullCompany(placement.companyName, full.map(({ name }) => name)) && (
+          <Message tone="error">This company is on the list of full companies. You can still approve the team.</Message>
+        )}
         {!placement.verifiedAt && usesFreeEmail(placement.contactEmail) && (
           <Message tone="warning">This company uses a free email address. Check that it is real.</Message>
         )}

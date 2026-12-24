@@ -7,6 +7,7 @@ import { PlacementFields, type PlacementValues, readPlacement } from "@/componen
 import { Chosen, type Student, StudentList, StudentSearch } from "@/components/student-search";
 import { buttonClass, Card, quietButtonClass } from "@/components/ui";
 import { BROKEN, uploadFile, UploadProgress } from "@/components/upload";
+import { fullCompanyText, isFullCompany } from "@/lib/company-name";
 import type { FormState } from "@/lib/form-state";
 import type { RegistrationInput } from "@/lib/registration";
 import { cancelIdCard, finishIdCard, register, startIdCard } from "./actions";
@@ -23,9 +24,11 @@ type Props = {
   email: string;
   /** What was sent before, when a teacher rejected the registration. */
   previous: Previous | null;
+  /** Companies that take no more students. */
+  full: string[];
 };
 
-export function RegistrationForm({ email, previous }: Props) {
+export function RegistrationForm({ email, previous, full }: Props) {
   const [leader, setLeader] = useState<Student | null>(previous?.leader ?? null);
   const [members, setMembers] = useState<Student[]>(previous?.members ?? []);
   const [percent, setPercent] = useState<number | null>(null);
@@ -63,6 +66,9 @@ export function RegistrationForm({ email, previous }: Props) {
     event.preventDefault();
     if (busy) return;
     const form = new FormData(event.currentTarget);
+    // The server checks it too. Here it saves the upload of the photo.
+    const company = String(form.get("companyName") ?? "");
+    if (isFullCompany(company, full)) return setError(fullCompanyText(company));
     setBusy(true);
     setError(undefined);
     const result = await send(form).catch((): FormState => ({ error: BROKEN }));
@@ -110,7 +116,7 @@ export function RegistrationForm({ email, previous }: Props) {
         />
       </FormPart>
 
-      <PlacementFields values={previous?.placement} titles={["3. Company", "4. Dates"]} />
+      <PlacementFields values={previous?.placement} titles={["3. Company", "4. Dates"]} full={full} />
 
       <Card className="space-y-4">
         <p>

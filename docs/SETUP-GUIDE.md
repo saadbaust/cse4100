@@ -33,6 +33,7 @@ All of this is under **Admin settings**.
 ## During the semester
 
 - **Companies:** tick several spellings of the same company and merge them. This can't be undone.
+- **Full companies:** in the settings of the semester, press **Mark as full**. Leaders see it in a red box, and the app refuses a form with this company.
 - **Backup:** press **Back up now** after important changes. Nothing is backed up by itself.
 - **Limit per hour:** registration pauses when more teams arrive in an hour than allowed. Change the number in the semester settings.
 
