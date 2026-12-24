@@ -226,7 +226,7 @@ test("a company declines, and the leader is asked for a new one", async () => {
   await expect(leader.getByRole("heading", { level: 1, name: "Ask for a change" })).toBeVisible();
 });
 
-test("a teacher can print, but only in assigned semesters, and leaders can't at all", async ({ browser }) => {
+test("a teacher can print and download the student list, but only in assigned semesters, and leaders can't at all", async ({ browser }) => {
   const teacher = await newPage(browser);
   await signIn(teacher, people.teacher);
   await expect(teacher).toHaveURL("/admin");
@@ -235,6 +235,14 @@ test("a teacher can print, but only in assigned semesters, and leaders can't at 
   expect(await status(teacher, `/api/forms/${semesters.other.id}/letter`)).toBe(404);
   expect(await status(leader, `/api/forms/${semesters.assigned.id}/letter`)).toBe(404);
   expect((await fetch(`${baseURL}/api/forms/${semesters.assigned.id}/letter`)).status).toBe(404);
+  const list = (id: string) => `/api/students/export/${id}`;
+  expect(await status(teacher, list(semesters.other.id))).toBe(404);
+  expect(await status(leader, list(semesters.assigned.id))).toBe(404);
+  expect((await fetch(`${baseURL}${list(semesters.assigned.id)}`)).status).toBe(404);
+  await teacher.goto(`${semester}/students`);
+  const download = teacher.waitForEvent("download");
+  await teacher.getByRole("link", { name: "Download Excel" }).click();
+  expect((await download).suggestedFilename()).toBe("Invented Winter - Students.xlsx");
   await teacher.goto(`${settings}/forms`);
   await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await teacher.goto("/admin/settings");
