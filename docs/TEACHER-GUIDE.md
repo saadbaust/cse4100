@@ -14,6 +14,7 @@ Sign in with the Google account that the admin entered for you. You see only you
 3. Tick the boxes and press **Approve this team**. It gets the next group number.
 
 - Is something wrong? Write a reason and press **Reject this team**. The leader reads it, corrects the form and sends it again.
+- Rejected by mistake? Open the team and use **Approve anyway**. The leader does not send the form again.
 - Red **Conflict**: another team names the same student. Call both leaders before you decide.
 - The app sends no email to students. They see the answer when they sign in.
 

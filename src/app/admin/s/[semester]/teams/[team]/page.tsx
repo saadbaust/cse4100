@@ -19,7 +19,7 @@ import { type CompanyEmail, listCompanyEmails } from "@/server/services/company-
 import { listTeamFiles } from "@/server/services/team-files";
 import { getSigners, missingSigners } from "@/server/services/forms";
 import { findTeam, groupName, NO_COMPANY } from "@/server/services/teams";
-import { acceptRequest, approve, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
+import { acceptRequest, approve, approveRejected, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -163,6 +163,33 @@ function Decision({ team, semesterId, teamId }: { team: Team } & Ids) {
   );
 }
 
+/** A teacher can change a rejection into an approval. The leader has nothing to do. */
+function ApproveAnyway({ team, semesterId, teamId }: { team: Team["team"] } & Ids) {
+  return (
+    <Card className="space-y-4">
+      <h2 className="text-base font-semibold">Approve anyway</h2>
+      <p className="text-muted">
+        The team is approved with the details on this page, and the leader doesn&apos;t send the form again. The photo of the ID card was deleted when the
+        team was rejected.
+      </p>
+      <ActionForm
+        action={approveRejected.bind(null, semesterId, teamId)}
+        submit="Approve this rejected team"
+        busy="Approving…"
+        confirm="Approve this team without a new form from the leader?"
+      >
+        <input type="hidden" name="submittedAt" value={team.submittedAt.toISOString()} />
+        <input type="hidden" name="rejectedAt" value={team.decidedAt?.toISOString() ?? ""} />
+        <div>
+          <Checkbox name="knowsTeam">I checked the students myself, without the ID card photo</Checkbox>
+          <Checkbox name="noObjection">The class group has no objection</Checkbox>
+          <Checkbox name="companyVerified">The company is verified (you can also do this later)</Checkbox>
+        </div>
+      </ActionForm>
+    </Card>
+  );
+}
+
 function OpenRequest({ request, semesterId, teamId }: { request: ChangeRequest } & Ids) {
   return (
     <Card className="space-y-4 border-info!">
@@ -233,6 +260,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       )}
 
       {canEdit && team.status === "pending" && <Decision team={found} {...ids} />}
+      {canEdit && team.status === "rejected" && !login?.blockedAt && <ApproveAnyway team={team} {...ids} />}
 
       {canEdit && (
         <Card className="py-3!">
@@ -317,7 +345,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
 
       {team.status === "rejected" && (
         <Message tone="info">
-          Rejected{team.decidedAt && ` on ${formatDateTime(team.decidedAt)}`}. The leader can correct the form and send it again. Reason:{" "}
+          Rejected{team.decidedAt && ` on ${formatDateTime(team.decidedAt)}`}. The leader can correct the form and send it again{canEdit && !login?.blockedAt && ", or you can approve the team on this page"}. Reason:{" "}
           <span className="wrap-anywhere">{team.rejectionReason}</span>
         </Message>
       )}

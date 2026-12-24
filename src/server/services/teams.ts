@@ -223,16 +223,31 @@ export const approvalSchema = z.object({
   submittedAt: z.string(),
 });
 
+/** For a team that was rejected before. Its ID card photo was deleted then, so nobody can tick that it matches. */
+export const rejectedApprovalSchema = z.object({
+  knowsTeam: z.literal("on", "Tick that you checked the students yourself."),
+  ...approvalSchema.omit({ idCard: true }).shape,
+  /** Shows that the admin knew about the rejection, and about this one. */
+  rejectedAt: z.string(),
+});
+type Approval = (z.output<typeof approvalSchema> & { rejectedAt?: undefined }) | z.output<typeof rejectedApprovalSchema>;
+
 /** Approves completely or not at all. Drive comes afterwards, so a problem there never loses an approval. */
-export async function approveTeam(semesterId: string, id: string, values: z.output<typeof approvalSchema>, { userId }: Actor) {
+export async function approveTeam(semesterId: string, id: string, values: Approval, { userId }: Actor) {
   await getDb()
     .transaction(async (tx) => {
       // Approvals in a semester happen one after the other. The unique rules are the second protection.
       await requireEditable(tx, semesterId, "update");
       const team = await lockTeam(tx, semesterId, id);
       if (team.status === "approved") throw new UserError("This team is already approved.");
-      if (team.status !== "pending" || team.submittedAt.toISOString() !== values.submittedAt) {
+      const wasRejected = team.status === "rejected";
+      const rejectedAt = wasRejected ? team.decidedAt!.toISOString() : undefined;
+      if (rejectedAt !== values.rejectedAt || team.submittedAt.toISOString() !== values.submittedAt) {
         throw new UserError("This registration has changed in the meantime. Reload the page and look at it again.");
+      }
+      if (wasRejected && team.leaderUserId) {
+        const [login] = await tx.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, team.leaderUserId));
+        if (login?.blockedAt) throw new UserError("The leader's Google account is blocked. Unblock it first.");
       }
       const members = await tx.select({ studentId: teamMembers.studentId }).from(teamMembers).where(eq(teamMembers.teamId, id));
       await checkMembers(tx, semesterId, members.map(({ studentId }) => studentId));
@@ -240,8 +255,8 @@ export async function approveTeam(semesterId: string, id: string, values: z.outp
 
       let groupNumber = team.groupNumber;
       if (groupNumber === null) groupNumber = await nextGroupNumber(tx, semesterId);
-      await tx.update(teams).set({ status: "approved", groupNumber, decidedAt: new Date(), filedAt: null }).where(eq(teams.id, id));
-      await logActivity(tx, "Approved a team", userId, { semesterId, teamId: id, detail: groupName(groupNumber) });
+      await tx.update(teams).set({ status: "approved", groupNumber, rejectionReason: null, decidedAt: new Date(), filedAt: null }).where(eq(teams.id, id));
+      await logActivity(tx, wasRejected ? "Approved a rejected team" : "Approved a team", userId, { semesterId, teamId: id, detail: groupName(groupNumber) });
       if (values.companyVerified) await markVerified(tx, semesterId, id, userId);
     })
     .catch((error: unknown) => {

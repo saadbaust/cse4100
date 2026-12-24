@@ -175,6 +175,41 @@ describe("rejection and undo", () => {
     await expect(undoApproval(semester.id, a.id, false, admin)).rejects.toThrow("not approved");
   });
 
+  it("approves a rejected team without a new form, but only the one that the teacher sees", async () => {
+    const a = await register("a", 0, [1]);
+    const anyway = async (team: Registered, seen?: string) =>
+      approveTeam(semester.id, team.id, { knowsTeam: "on", noObjection: "on", submittedAt: team.submittedAt, rejectedAt: seen ?? (await read(team.id)).decidedAt!.toISOString() }, admin);
+    await reject([a.id], "By mistake");
+    await expect(approve(a)).rejects.toThrow("has changed in the meantime");
+    const old = (await read(a.id)).decidedAt!.toISOString();
+    const results = await Promise.allSettled([anyway(a, old), anyway(a, old)]);
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    expect(await read(a.id)).toMatchObject({ status: "approved", groupNumber: 1, rejectionReason: null, filedAt: expect.any(Date) });
+    expect(await locks()).toBe(2);
+    expect(await getRegistration(a.viewer.userId)).toMatchObject({ step: "approved" });
+    expect((await findTeam(semester.id, a.id))!.history.map(({ action }) => action)).toContain("Approved a rejected team");
+
+    // The leader sent a corrected form while the teacher still looked at the rejected one.
+    const b = await register("b", 2);
+    await reject([b.id]);
+    const seen = (await read(b.id)).decidedAt!.toISOString();
+    await registerTeam(form(await quickPhoto(b.viewer), 3), b.viewer, "x");
+    await expect(anyway(b, seen)).rejects.toThrow("has changed in the meantime");
+
+    // A student who went to another approved team is not taken away from it.
+    const [c, d] = [await register("c", 4, [6]), await register("d", 5, [6])];
+    await reject([c.id]);
+    await approve(d);
+    await expect(anyway(c)).rejects.toThrow("Already in an approved team: 990007");
+
+    const blocked = await register("e", 8);
+    await setBlocked(semester.id, blocked.id, true, admin);
+    await expect(anyway(blocked)).rejects.toThrow("Unblock it first");
+    await setBlocked(semester.id, blocked.id, false, admin);
+    await anyway(blocked);
+    expect((await read(blocked.id)).status).toBe("approved");
+  });
+
   it("blocks a Google account at once and rejects its waiting team, but never blocks a teacher", async () => {
     const team = await register("a", 0);
     await setBlocked(semester.id, team.id, true, admin);
