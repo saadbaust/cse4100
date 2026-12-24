@@ -55,7 +55,7 @@ The leader uploads the group photos, the signed marking and the presentation. Yo
 
 ## Messages for the class
 
-**Dashboard** has **Copy for CR**: students without a team, teams that wait, and groups with missing documents. Press **Copy** and paste the message into the class group. It holds no phone numbers.
+**Dashboard** has **Copy for CR**: students without a team, teams that wait, rejected teams, and groups with missing documents. Press **Copy** and paste the message into the class group. It holds no phone numbers.
 
 ## When something goes wrong
 

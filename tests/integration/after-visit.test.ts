@@ -11,7 +11,7 @@ import { findFile, finishUpload } from "@/server/services/files";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
 import { createSemester, semesterSchema, setLocked } from "@/server/services/semesters";
 import { finishTeamFile, listTeamFiles, removeTeamFile, startTeamFile } from "@/server/services/team-files";
-import { approveTeam, changeGroupNumber, changeLeader, deleteTeam, listTeams, moveStudent, tryToFile, undoApproval, verifyCompany } from "@/server/services/teams";
+import { approveTeam, changeGroupNumber, changeLeader, deleteTeam, listTeams, moveStudent, rejectTeams, tryToFile, undoApproval, verifyCompany } from "@/server/services/teams";
 import { tidyUp } from "@/server/services/tidy";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
@@ -243,12 +243,26 @@ it("writes messages for the CR without phone numbers or emails", async () => {
   await send(a.viewer, "photo", "image/png", png());
   const waiting = await leader("w");
   await registerTeam(form(await quickPhoto(waiting), 5, [6]), waiting, "x");
-  const [without, pending, missing] = await getCrLists(semester);
-  expect([without!.count, pending!.count, missing!.count]).toEqual([26, 1, 1]);
+  const refused = await leader("r");
+  await registerTeam(form(await quickPhoto(refused), 10, [11]), refused, "x");
+  const { team } = (await findOwnTeam(refused.userId))!;
+  await rejectTeams(semester.id, { ids: [team.id], reason: "A private invented reason" }, owner);
+  const lists = await getCrLists(semester);
+  const [without, pending, rejected, missing] = lists;
+  expect(lists.map(({ title, count }) => [title, count])).toEqual([
+    ["Students without a team", 26], ["Teams waiting for approval", 1], ["Rejected teams", 1], ["Groups with missing documents", 1],
+  ]);
+  expect(rejected!.text).toContain("1. Invented Company\n   990011 Invented Student 11 (leader)\n   990012 Invented Student 12");
   expect(without!.text).toContain("1. 990003 Invented Student 3");
   expect(without!.text).toContain("Teams that can take more members: Group 01 (O'Invented রহিম)");
   expect(pending!.text).toContain("990006 Invented Student 6 (leader)\n   990007 Invented Student 7");
   expect(missing!.text).toContain("1. Group 01 (O'Invented রহিম): Signed marking, Presentation");
-  expect([without, pending, missing].map((list) => list!.text).join()).not.toMatch(/01000000000|@/);
-  expect(await getDb().select().from(teams)).toHaveLength(2);
+  expect(lists.map(({ text }) => text).join()).not.toMatch(/01000000000|@|private invented reason/);
+  expect(await getDb().select().from(teams)).toHaveLength(3);
+
+  // Once every student of the rejected team is in another team, nobody has to be told any more.
+  await moveStudent(semester.id, people[10]!.id, a.id, owner);
+  expect((await getCrLists(semester))[2]!.count).toBe(1);
+  await moveStudent(semester.id, people[11]!.id, a.id, owner);
+  expect((await getCrLists(semester))[2]!.count).toBe(0);
 });

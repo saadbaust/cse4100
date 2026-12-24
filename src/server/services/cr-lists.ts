@@ -26,6 +26,17 @@ export async function getCrLists(semester: Semester) {
   ]);
   const pending = all.filter(({ status }) => status === "pending");
   const approved = all.filter(({ status }) => status === "approved");
+  // A rejected team is left out when all its students are in another team now: nobody has to do anything.
+  const isAlone = new Set(alone.map(({ id }) => id));
+  const rejected = all.filter(({ id, status }) => status === "rejected" && members.some((member) => member.teamId === id && isAlone.has(member.id)));
+  const withMembers = (teams: typeof all) =>
+    teams.flatMap((team, index) => [
+      "",
+      `${index + 1}. ${team.companyName || NO_COMPANY}`,
+      ...members
+        .filter(({ teamId }) => teamId === team.id)
+        .map(({ studentId, name }) => `   ${studentId} ${name}${studentId === team.leader.studentId ? " (leader)" : ""}`),
+    ]);
   const missing = approved.flatMap((team) => {
     const titles = missingFiles(team.uploaded);
     return titles.length > 0 ? [`${groupName(team.groupNumber!)} (${team.leader.name}): ${titles.join(", ")}`] : [];
@@ -44,13 +55,13 @@ export async function getCrLists(semester: Semester) {
   const waiting = [
     `${semester.name}: teams waiting for approval (${pending.length})`,
     "Tell the course teacher if something is wrong.",
-    ...pending.flatMap((team, index) => [
-      "",
-      `${index + 1}. ${team.companyName || NO_COMPANY}`,
-      ...members
-        .filter(({ teamId }) => teamId === team.id)
-        .map(({ studentId, name }) => `   ${studentId} ${name}${studentId === team.leader.studentId ? " (leader)" : ""}`),
-    ]),
+    ...withMembers(pending),
+  ];
+  // The reason is only for the leader, so it is not in a message for the whole class.
+  const refused = [
+    `${semester.name}: rejected teams (${rejected.length})`,
+    "The leader must sign in, read the reason, correct the form and send it again.",
+    ...withMembers(rejected),
   ];
   const documents = [
     `${semester.name}: documents that are still missing (${missing.length} ${missing.length === 1 ? "group" : "groups"})`,
@@ -61,6 +72,7 @@ export async function getCrLists(semester: Semester) {
   return [
     { title: "Students without a team", count: alone.length, text: withoutTeam.join("\n") },
     { title: "Teams waiting for approval", count: pending.length, text: waiting.join("\n") },
+    { title: "Rejected teams", count: rejected.length, text: refused.join("\n") },
     { title: "Groups with missing documents", count: missing.length, text: documents.join("\n") },
   ];
 }
