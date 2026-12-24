@@ -49,6 +49,10 @@ The leader uploads the group photos, the signed marking and the presentation. Yo
 | Change the company, dates or number, or delete the group | The group, then **Edit or delete** |
 | Change the leader or the login email | The group, then **Change the leader or the login email** |
 
+## Student list in Excel
+
+**Students** has **Download Excel**. The file has two sheets: **Student wise**, sorted by student ID, and **Group wise**, sorted by group.
+
 ## Messages for the class
 
 **Dashboard** has **Copy for CR**: students without a team, teams that wait, and groups with missing documents. Press **Copy** and paste the message into the class group. It holds no phone numbers.

@@ -30,11 +30,18 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
       <PageHeading
         title="Students"
         side={
-          canEdit && (
-            <Link href={`${base}/upload`} className={buttonClass}>
-              Upload a list
-            </Link>
-          )
+          <div className="flex flex-wrap gap-2">
+            {total > 0 && (
+              <a href={`/api/students/export/${semester.id}`} className={quietButtonClass}>
+                Download Excel
+              </a>
+            )}
+            {canEdit && (
+              <Link href={`${base}/upload`} className={buttonClass}>
+                Upload a list
+              </Link>
+            )}
+          </div>
         }
       >
         {total === 1 ? "1 student" : `${total} students`} in this semester.
