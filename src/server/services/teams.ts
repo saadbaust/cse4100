@@ -216,7 +216,7 @@ export async function lockTeam(tx: Transaction, semesterId: string, id: string):
 }
 
 export const approvalSchema = z.object({
-  idCard: z.literal("on", "Tick that the ID card matches."),
+  idCard: z.literal("on", "Tick that you checked the leader."),
   noObjection: z.literal("on", "Tick that the class group has no objection."),
   companyVerified: z.literal("on").optional(),
   /** When the form was sent that the admin is looking at. */
@@ -232,6 +232,12 @@ export const rejectedApprovalSchema = z.object({
 });
 type Approval = (z.output<typeof approvalSchema> & { rejectedAt?: undefined }) | z.output<typeof rejectedApprovalSchema>;
 
+async function requireUnblocked(tx: Transaction, { leaderUserId }: Team) {
+  if (!leaderUserId) return;
+  const [login] = await tx.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, leaderUserId));
+  if (login?.blockedAt) throw new UserError("The leader's Google account is blocked. Unblock it first.");
+}
+
 /** Approves completely or not at all. Drive comes afterwards, so a problem there never loses an approval. */
 export async function approveTeam(semesterId: string, id: string, values: Approval, { userId }: Actor) {
   await getDb()
@@ -245,10 +251,7 @@ export async function approveTeam(semesterId: string, id: string, values: Approv
       if (rejectedAt !== values.rejectedAt || team.submittedAt.toISOString() !== values.submittedAt) {
         throw new UserError("This registration has changed in the meantime. Reload the page and look at it again.");
       }
-      if (wasRejected && team.leaderUserId) {
-        const [login] = await tx.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, team.leaderUserId));
-        if (login?.blockedAt) throw new UserError("The leader's Google account is blocked. Unblock it first.");
-      }
+      if (wasRejected) await requireUnblocked(tx, team);
       const members = await tx.select({ studentId: teamMembers.studentId }).from(teamMembers).where(eq(teamMembers.teamId, id));
       await checkMembers(tx, semesterId, members.map(({ studentId }) => studentId));
       await tx.insert(studentLocks).values(members.map(({ studentId }) => ({ semesterId, studentId, teamId: id })));
@@ -325,6 +328,18 @@ export async function rejectTeams(semesterId: string, { ids, reason }: z.output<
     return rejectInside(tx, semesterId, ids, reason, userId);
   });
   await discardLater(photos);
+}
+
+/** The team waits for a decision again, with the form as it was sent. The deleted ID card photo does not come back. */
+export async function undoRejection(semesterId: string, id: string, { userId }: Actor) {
+  await getDb().transaction(async (tx) => {
+    await requireEditable(tx, semesterId, "update");
+    const team = await lockTeam(tx, semesterId, id);
+    if (team.status !== "rejected") throw new UserError("This team is not rejected any more. Reload the page.");
+    await requireUnblocked(tx, team);
+    await tx.update(teams).set({ status: "pending", rejectionReason: null, decidedAt: null }).where(eq(teams.id, id));
+    await logActivity(tx, "Undid a rejection", userId, { semesterId, teamId: id });
+  });
 }
 
 /** Frees the students. The team keeps its group number and its folder. */

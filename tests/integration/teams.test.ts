@@ -12,7 +12,7 @@ import { addImportantDate, deleteSemester, resumeRegistration, semesterSchema, s
 import { setStep } from "@/server/services/steps";
 import { addStudent, listWithTeams, removeStudent, saveStudentList, updateStudent } from "@/server/services/students";
 import {
-  addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editPlacement, listGroups, moveStudent, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, verifyCompany,
+  addNote, approveTeam, changeGroupNumber, changeLeader, deleteTeam, editPlacement, listGroups, moveStudent, countAssigned, fileTeam, findTeam, listTeams, rejectTeams, setBlocked, undoApproval, undoRejection, verifyCompany,
 } from "@/server/services/teams";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
@@ -210,6 +210,25 @@ describe("rejection and undo", () => {
     expect((await read(blocked.id)).status).toBe("approved");
   });
 
+  it("changes a rejected team back to pending, with everything that was sent", async () => {
+    const team = await register("a", 0, [1]);
+    const back = () => undoRejection(semester.id, team.id, admin);
+    await expect(back()).rejects.toThrow("not rejected any more");
+    await reject([team.id], "By mistake");
+    await back();
+    expect(await read(team.id)).toMatchObject({ status: "pending", rejectionReason: null, decidedAt: null });
+    expect(await listMembers(team.id)).toHaveLength(2);
+    expect(await countAssigned(semester.id)).toEqual({ assigned: 0, pending: 2, without: 28 });
+    expect((await getRegistration(team.viewer.userId)).step).toBe("pending");
+    await expect(back()).rejects.toThrow("not rejected any more");
+    await approve(team);
+    expect(await read(team.id)).toMatchObject({ status: "approved", groupNumber: 1 });
+
+    const blocked = await register("b", 3);
+    await setBlocked(semester.id, blocked.id, true, admin);
+    await expect(undoRejection(semester.id, blocked.id, admin)).rejects.toThrow("Unblock it first");
+  });
+
   it("blocks a Google account at once and rejects its waiting team, but never blocks a teacher", async () => {
     const team = await register("a", 0);
     await setBlocked(semester.id, team.id, true, admin);
@@ -328,7 +347,7 @@ describe("access", () => {
     const settings = semesterSchema.parse({ name: "Changed", courseCode: "NEW 1", registrationOpensAt: "", registrationClosesAt: "", documentsDueAt: "", registrationSwitch: "open", registrationsPerHour: 5 });
     const student = { studentId: "990999", name: "Late", section: null };
     const changes: Record<string, () => Promise<unknown>> = {
-      approve: () => approve(b), reject: () => reject([b.id]), undo: () => undoApproval(id, a.id, false, admin), verify: () => verifyCompany(id, a.id, admin),
+      approve: () => approve(b), reject: () => reject([b.id]), undo: () => undoApproval(id, a.id, false, admin), pending: () => undoRejection(id, b.id, admin), verify: () => verifyCompany(id, a.id, admin),
       step: () => setStep(id, a.id, "emailed", true, admin.userId), leader: () => changeLeader(id, a.id, { leaderId: people[1]!.id, phone: "01000000000", email: "x@example.test" }, admin),
       note: () => addNote(id, a.id, "note", admin), company: () => editPlacement(id, a.id, newPlacement(), admin), number: () => changeGroupNumber(id, a.id, 9, admin),
       move: () => moveStudent(id, people[1]!.id, null, admin), newGroup: () => moveStudent(id, people[9]!.id, "new", admin), deleteGroup: () => deleteTeam(id, a.id, admin),

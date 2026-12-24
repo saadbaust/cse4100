@@ -28,6 +28,7 @@ import {
   rejectTeams,
   setBlocked,
   undoApproval,
+  undoRejection,
   verifyCompany,
 } from "@/server/services/teams";
 
@@ -43,6 +44,11 @@ export async function approve(semesterId: string, teamId: string, _state: FormSt
 export async function approveRejected(semesterId: string, teamId: string, _state: FormState, form: FormData): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
   return saveForm(rejectedApprovalSchema, Object.fromEntries(form), (values) => approveTeam(semester.id, id.parse(teamId), values, viewer));
+}
+
+export async function backToPending(semesterId: string, teamId: string): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(id, teamId, (team) => undoRejection(semester.id, team, viewer));
 }
 
 /** For one team or for several at once. */
