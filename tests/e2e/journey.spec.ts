@@ -169,7 +169,7 @@ test("both teams see green ticks and hand in everything", async () => {
     await noProblems(page);
   }
   await teacher.goto(`${semester}/teams`);
-  await expect(teacher.getByText("3 of 3")).toHaveCount(2);
+  await expect(teacher.getByText("3/3")).toHaveCount(2);
   await noProblems(teacher);
   for (const path of ["", "/students", "/emails"]) {
     await teacher.goto(semester + path);
@@ -203,7 +203,7 @@ test("the semester is locked, and everybody can only read it", async () => {
   await expect(leader.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
   await teacher.goto(`${semester}/teams`);
   await expect(teacher.getByText("This semester is locked.")).toBeVisible();
-  await expect(teacher.getByText("3 of 3")).toHaveCount(2);
+  await expect(teacher.getByText("3/3")).toHaveCount(2);
   await teacher.goto(`${semester}/emails`);
   await expect(teacher.getByRole("button", { name: /Save text|Send/ })).toHaveCount(0);
   await noProblems(teacher);

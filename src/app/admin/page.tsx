@@ -63,7 +63,7 @@ export default async function SemestersPage() {
             return (
               <li
                 key={semester.id}
-                className={`flex flex-col rounded-xl p-5 ${isCurrent ? "border-3 border-green-line bg-green-tint" : "border border-line bg-white shadow-xs"}`}
+                className={`flex flex-col rounded-xl p-5 ${isCurrent ? "border-3 border-green-line bg-green-tint" : "border border-line bg-white shadow-sm"}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-lg font-semibold wrap-anywhere">{semester.name}</h3>

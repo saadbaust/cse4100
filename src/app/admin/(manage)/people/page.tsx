@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 import { ActionForm } from "@/components/form";
-import { serialCell, Sheet, SheetBand, SheetBar, sheetLink, StatusText, tints } from "@/components/sheet";
+import { serialCell, Sheet, SheetBand, SheetBar, sheetButton, StatusText, tints } from "@/components/sheet";
 import { Card, Label, PageHeading } from "@/components/ui";
 import { formatDate } from "@/lib/dates";
 import { requireAdmin } from "@/server/auth/viewer";
@@ -89,16 +89,16 @@ export default async function PeoplePage() {
               {rows.map((person) => (
                 <tr key={person.userId}>
                   <td className={serialCell}>{order.indexOf(person) + 1}</td>
-                  <td className="min-w-36 font-bold">{person.name}</td>
-                  <td>{person.designation ?? <span className="text-muted">Not entered yet</span>}</td>
+                  <td className="font-semibold whitespace-nowrap">{person.name}</td>
+                  <td className="text-slate-600">{person.designation ?? <span className="text-slate-500">Not entered yet</span>}</td>
                   <td className="whitespace-nowrap">{person.email}</td>
-                  <td className={`min-w-36 ${person.semesters.length > 0 ? tints.blue : tints.empty}`}>{person.semesters.map(({ name }) => name).join(", ")}</td>
+                  <td className={`min-w-36 ${person.semesters.length > 0 ? tints.blue : ""}`}>{person.semesters.map(({ name }) => name).join(", ")}</td>
                   <td className="whitespace-nowrap">
                     {person.lastSignInAt ? formatDate(person.lastSignInAt) : <StatusText tone="warning">Never</StatusText>}
                   </td>
                   <td className="text-center">
                     {(viewer.isSuperAdmin || person.role !== "super-admin") && (
-                      <Link href={`/admin/people/${person.userId}`} className={sheetLink}>
+                      <Link href={`/admin/people/${person.userId}`} className={sheetButton}>
                         Edit<span className="sr-only">&nbsp;{person.name}</span>
                       </Link>
                     )}

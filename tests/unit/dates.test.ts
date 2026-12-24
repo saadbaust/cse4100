@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, fromDhakaInput, toDhakaInput } from "@/lib/dates";
+import { formatDate, formatDateTime, formatPeriod, fromDhakaInput, toDhakaInput } from "@/lib/dates";
 
 describe("Dhaka time", () => {
   it("reads what the person typed as Dhaka time and shows it the same way", () => {
@@ -20,4 +20,10 @@ describe("Dhaka time", () => {
       expect(fromDhakaInput(text), text).toBeNull();
     }
   });
+});
+
+it("writes a period as short as possible", () => {
+  expect(formatPeriod("2027-01-06", "2027-01-21")).toBe("6 Jan – 21 Jan 2027");
+  expect(formatPeriod("2026-12-28", "2027-01-11")).toBe("28 Dec 2026 – 11 Jan 2027");
+  expect(formatPeriod(null, null)).toBe("");
 });

@@ -131,7 +131,7 @@ export function StudentUpload({ semesterId, path }: { semesterId: string; path: 
                   <tr key={row.studentId}>
                     <td className={codeText}>{row.studentId}</td>
                     <td className={tints.red}>{row.before}</td>
-                    <td className={`${tints.green} font-bold`}>{row.after}</td>
+                    <td className={tints.green}>{row.after}</td>
                   </tr>
                 ))}
               </tbody>

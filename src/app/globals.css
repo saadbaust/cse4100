@@ -1,31 +1,36 @@
 @import "tailwindcss";
 
+/* The colours, text sizes and shapes are the same as in the owner's "Course Choice" app. */
 @theme {
-  --color-green: #0a7a3b;
-  --color-green-dark: #075a2b;
-  --color-green-light: #e3f3e9;
+  --color-brand-50: #effaf3;
+  --color-brand-100: #d7f2e0;
+  --color-brand-200: #b0e4c4;
+  --color-brand-300: #7dcf9f;
+  --color-brand-400: #3fb574;
+  --color-brand-500: #12994f;
+  --color-brand-600: #067a37;
+  --color-brand-700: #05652e;
+  --color-brand-800: #075127;
+  --color-brand-900: #074322;
+
+  --color-green: #067a37;
+  --color-green-dark: #05652e;
+  --color-green-light: #d7f2e0;
+  --color-green-line: #b0e4c4;
+  --color-green-tint: #effaf3;
   --color-page: #f8fafc;
-  --color-line: #e2e8f0;
-  --color-field: #cbd5e1;
-  --color-green-line: #b3e3c5;
-  --color-green-tint: #f4faf6;
-  --color-gold: #7a4300;
-  --color-gold-light: #fdf0c3;
-  --color-slate: #e2e8f0;
-  --color-head: #f1f5f9;
-  --color-band: #effaf3;
-  --color-error-light: #fde3e1;
   --color-ink: #0f172a;
-  --color-muted: #526076;
-  --color-warning: #744b00;
-  --color-warning-light: #fdf1d8;
-  --color-error: #9c2f1b;
-  --color-info: #1f4e87;
-  --color-info-light: #e6eef8;
+  --color-muted: oklch(55.4% 0.046 257.417);
+  --color-line: oklch(92.9% 0.013 255.508);
+  --color-field: oklch(86.9% 0.022 252.894);
+  --color-warning: oklch(47.3% 0.137 46.201);
+  --color-error: oklch(50.5% 0.213 27.518);
+  --color-error-light: oklch(97.1% 0.013 17.38);
+  --color-info: oklch(44.3% 0.11 240.79);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* The typewriter font is loaded only on the pages of the teachers. */
+/* The typewriter font for IDs is loaded only on the pages of the teachers. */
 @theme inline {
   --font-mono: var(--font-geist-mono, ui-monospace), ui-monospace, monospace;
 }
@@ -35,6 +40,10 @@
     @apply bg-page text-sm text-ink antialiased;
     /* A long name without spaces must not make a page wider than a phone. */
     overflow-wrap: anywhere;
+  }
+  /* Grey text on a coloured box is a little darker, so that everybody can read it. */
+  .bg-green-tint, .bg-green-light, .bg-amber-50, .bg-slate-100 {
+    --color-muted: var(--color-slate-600);
   }
   /* Tables scroll in their own box instead of squeezing every column. */
   table {

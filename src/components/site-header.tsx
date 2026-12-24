@@ -6,7 +6,7 @@ import { getViewerOrNull } from "@/server/auth/viewer";
 import { ViewBar } from "@/components/view-bar";
 import { getAppIdentityOrDefault } from "@/server/services/settings";
 
-const navClass = "inline-flex min-h-11 items-center hover:text-green sm:min-h-8.5";
+const navClass = "inline-flex min-h-11 items-center rounded-md px-2 text-slate-700 hover:bg-slate-100 sm:min-h-7";
 
 function RoleLabel({ viewer }: { viewer: Viewer }) {
   if (viewer.isSuperAdmin) return <Label tone="gold">Super admin</Label>;
@@ -19,7 +19,7 @@ export async function SiteHeader() {
     <>
     <header className="border-t-4 border-b border-t-green border-b-line bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4">
-        <Link href="/" className="inline-flex min-h-16 items-center gap-2.5 py-2">
+        <Link href="/" className="inline-flex min-h-15 items-center gap-2.5 py-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- served from the database */}
           <img src={logo.url} alt="" width={logo.width} height={logo.height} className="h-10 w-auto max-w-20 object-contain" />
           <span className="leading-tight">
@@ -28,9 +28,9 @@ export async function SiteHeader() {
           </span>
         </Link>
         {viewer && (
-          <div className="flex flex-wrap items-center gap-x-5 pb-1 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-x-2 pb-1 sm:pb-0">
             {viewer.isStaff && (
-              <nav aria-label="Main" className="flex gap-5">
+              <nav aria-label="Main" className="-ml-2 flex gap-2 sm:ml-0">
                 <Link href="/admin" className={navClass}>
                   Semesters
                 </Link>
@@ -41,7 +41,7 @@ export async function SiteHeader() {
                 )}
               </nav>
             )}
-            <span className="flex items-center gap-2 border-line text-muted sm:border-l sm:pl-5">
+            <span className="-ml-2 flex items-center gap-2 border-line text-muted sm:ml-0 sm:mr-1 sm:border-l sm:pl-2">
               {viewer.isStaff ? (
                 <Link href="/admin/contact" className={navClass}>
                   {viewer.name}

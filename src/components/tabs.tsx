@@ -8,12 +8,12 @@ export type Tab = { label: string; href: string; exact?: boolean };
 
 const looks = {
   main: {
-    list: "bg-slate/50",
-    tab: "sm:min-w-24 text-muted hover:text-ink aria-[current=page]:bg-green aria-[current=page]:text-white",
+    list: "bg-slate-100",
+    tab: "text-slate-600 hover:bg-white hover:text-slate-900 aria-[current=page]:bg-brand-600 aria-[current=page]:text-white aria-[current=page]:shadow-sm",
   },
   sub: {
-    list: "border border-green-light bg-green-tint",
-    tab: "border border-transparent text-green-dark hover:text-ink aria-[current=page]:border-green aria-[current=page]:bg-white aria-[current=page]:text-green",
+    list: "border border-brand-100 bg-brand-50",
+    tab: "text-brand-800/80 hover:bg-white/70 hover:text-brand-800 aria-[current=page]:bg-white aria-[current=page]:text-brand-700 aria-[current=page]:shadow-sm aria-[current=page]:ring-1 aria-[current=page]:ring-brand-300",
   },
 };
 

@@ -14,7 +14,7 @@ export function GoogleSignInButton() {
         setBusy(true);
         await signIn("google", { callbackUrl: "/continue" }).catch(() => setBusy(false));
       }}
-      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-green px-5 text-base font-medium text-white shadow-xs hover:bg-green-dark"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-green px-5 text-base font-medium text-white shadow-sm hover:bg-green-dark"
     >
       <span className="grid size-5 place-items-center rounded-full bg-white">
       <svg viewBox="0 0 48 48" width="15" height="15" aria-hidden="true">
