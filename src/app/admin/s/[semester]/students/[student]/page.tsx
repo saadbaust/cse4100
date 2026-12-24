@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/form";
 import { Card, linkClass, PageHeading } from "@/components/ui";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { findStudent } from "@/server/services/students";
 import { remove, update } from "../actions";
@@ -30,7 +31,7 @@ export default async function StudentPage({ params }: PageProps<"/admin/s/[semes
         confirm={`Remove ${student.studentId}, ${student.name}, from this semester?`}
         look="danger"
       />
-      <Link href={`/admin/s/${semester.id}/students`} className={linkClass}>
+      <Link href={`${semesterPath(semester)}/students`} className={linkClass}>
         Back to the student list
       </Link>
     </div>

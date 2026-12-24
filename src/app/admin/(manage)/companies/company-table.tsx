@@ -6,6 +6,7 @@ import { ActionForm, SelectField } from "@/components/form";
 import { Sheet, sheetLink } from "@/components/sheet";
 import { Card, Label } from "@/components/ui";
 import { groupName } from "@/lib/groups";
+import { semesterPath } from "@/lib/semester-address";
 import type { Company } from "@/server/services/companies";
 import { merge } from "./actions";
 
@@ -56,7 +57,7 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
                 {company.entries.length === 0 && "None now"}
                 <span className="flex flex-wrap gap-x-3">
                   {company.entries.map((entry) => (
-                    <Link key={entry.placementId} href={`/admin/s/${entry.semesterId}/teams/${entry.teamId}`} className={sheetLink}>
+                    <Link key={entry.placementId} href={`${semesterPath({ id: entry.semesterId, name: entry.semester })}/teams/${entry.teamId}`} className={sheetLink}>
                       {entry.semester}: {entry.groupNumber === null ? "waiting" : groupName(entry.groupNumber)}
                       {!entry.isActive && " (earlier)"}
                     </Link>

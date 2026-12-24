@@ -567,6 +567,7 @@ export async function fileTeam(semesterId: string, id: string) {
     .leftJoin(files, and(eq(files.teamId, teams.id), eq(files.kind, "id-card")))
     .where(and(eq(teams.id, id), eq(teams.semesterId, semesterId), eq(teams.status, "approved")));
   if (!row) throw new UserError(GONE);
+  if (row.semester.archivedAt) throw new UserError("This semester is locked, so it can't be changed.");
 
   const named = { id, groupNumber: row.groupNumber, companyName: row.companyName };
   const folder = await ensureTeamRoot(row.semester, named);

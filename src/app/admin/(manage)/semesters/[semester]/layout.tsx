@@ -5,8 +5,10 @@ import { requireAdmin, requireSemester } from "@/server/auth/viewer";
 
 export default async function SettingsLayout({ children, params }: LayoutProps<"/admin/semesters/[semester]">) {
   await requireAdmin();
-  const { semester } = await requireSemester((await params).semester);
-  const base = `/admin/semesters/${semester.id}`;
+  const { semester: address } = await params;
+  const { semester } = await requireSemester(address);
+  // An older, longer address still works. The tabs stay with the one that is open.
+  const base = `/admin/semesters/${address}`;
   return (
     <div className="-mt-3 space-y-5">
       <Tabs

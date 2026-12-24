@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ActionForm, Field } from "@/components/form";
 import { buttonClass, Card, Label, linkClass, PageHeading, quietButtonClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
+import { semesterPath, settingsPath } from "@/lib/semester-address";
 import { requireAdmin } from "@/server/auth/viewer";
 import { isDriveReady } from "@/server/services/google-connections";
 import { listSemesters, registrationState, suggestedSettings } from "@/server/services/semesters";
@@ -50,11 +51,11 @@ export default async function ManageSemestersPage() {
                   {semester.registrationClosesAt ? formatDateTime(semester.registrationClosesAt) : "no end"}
                 </p>
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-                  <Link href={`/admin/semesters/${semester.id}`} className={buttonClass}>
+                  <Link href={settingsPath(semester)} className={buttonClass}>
                     {isLocked ? "View settings" : "Edit settings"}
                     <span className="sr-only">&nbsp;of {semester.name}</span>
                   </Link>
-                  <Link href={`/admin/s/${semester.id}/students`} className={quietButtonClass}>
+                  <Link href={`${semesterPath(semester)}/students`} className={quietButtonClass}>
                     Students<span className="sr-only">&nbsp;of {semester.name}</span>
                   </Link>
                   <ActionForm

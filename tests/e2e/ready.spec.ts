@@ -118,8 +118,8 @@ test("a teacher sees only the assigned semester, also when changing the address"
   await signIn(page, people.teacher);
   await expect(page.getByRole("link", { name: `Open ${semesters.assigned.name}` })).toBeVisible();
   await expect(page.getByText(semesters.other.name)).toHaveCount(0);
-  for (const name of semesterPages) {
-    await page.goto(`/admin/s/${semesters.other.id}${name}`);
+  for (const name of semesterPages.flatMap((name) => [`${semesters.other.id}${name}`, `invented-summer${name}`])) {
+    await page.goto(`/admin/s/${name}`);
     await expect(page.getByRole("heading", { name: "Page not found" }), name).toBeVisible();
     await expect(page.getByText(semesters.other.name), name).toHaveCount(0);
   }

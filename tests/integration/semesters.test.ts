@@ -77,6 +77,10 @@ describe("semesters", () => {
     expect(await findSemester(viewer, mine)).toMatchObject({ name: "Mine" });
     expect(await findSemester(viewer, other)).toBeNull();
     expect(await findSemester(viewer, "not-an-id")).toBeNull();
+    // The short address follows the same rule.
+    expect(await findSemester(viewer, "mine")).toMatchObject({ id: mine });
+    expect(await findSemester(viewer, "MINE")).toMatchObject({ id: mine });
+    expect(await findSemester(viewer, "other")).toBeNull();
     expect(await listSemesters(owner)).toHaveLength(2);
     expect(await listSemesters({ ...viewer, isStaff: false })).toEqual([]);
   });
@@ -107,6 +111,17 @@ describe("semesters", () => {
     await expect(saveStudentList(id, [student("1003")], owner.userId)).rejects.toThrow(refused);
     await expect(addImportantDate(id, { label: "Day", at: new Date() }, owner.userId)).rejects.toThrow(refused);
     expect(await listWithTeams(id, { search: "1001" })).toHaveLength(1);
+  });
+
+  it("never gives two semesters the same address, also at the same moment", async () => {
+    const results = await Promise.allSettled(["Winter 2027", "winter-2027", "WINTER  2027"].map((name) => createSemester(values(name), owner.userId)));
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    const other = await createSemester(values("Summer 2027"), owner.userId);
+    await expect(updateSemester(other, values("Winter: 2027"), owner.userId)).rejects.toThrow("nearly the same");
+    await updateSemester(other, values("Summer-2027"), owner.userId);
+    // Names in Bangla have no short address, so they can't get in each other's way.
+    await createSemester(values("শীত"), owner.userId);
+    await createSemester(values("গ্রীষ্ম"), owner.userId);
   });
 
   it("saves changes that arrive at the same moment one after the other", async () => {

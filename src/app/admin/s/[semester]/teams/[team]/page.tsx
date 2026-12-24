@@ -12,6 +12,7 @@ import { buttonClass, Card, linkClass, Message, PageHeading, quietButtonClass } 
 import { usesFreeEmail } from "@/lib/contact";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf, type Step, stepOptions } from "@/lib/progress";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
 import { type CompanyEmail, listCompanyEmails } from "@/server/services/company-email";
@@ -31,7 +32,7 @@ const phoneLink = (phone: string) => (
   </a>
 );
 
-function Conflicts({ conflicts, semesterId, own }: { conflicts: Team["conflicts"]; semesterId: string; own: Team }) {
+function Conflicts({ conflicts, path, own }: { conflicts: Team["conflicts"]; path: string; own: Team }) {
   if (conflicts.length === 0) return null;
   const sides = conflicts.map((other) => ({
     key: other.id,
@@ -68,7 +69,7 @@ function Conflicts({ conflicts, semesterId, own }: { conflicts: Team["conflicts"
                 ["Sent", formatDateTime(side.submittedAt)],
               ]}
             />
-            <Link href={`/admin/s/${semesterId}/teams/${side.id}`} className={linkClass}>
+            <Link href={`${path}/teams/${side.id}`} className={linkClass}>
               Open the team of {side.leader}
             </Link>
           </div>
@@ -199,7 +200,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
 
   const isApproved = team.status === "approved";
   const hasCompany = placement.companyName !== "";
-  const editPage = `/admin/s/${semester.id}/teams/${team.id}/edit`;
+  const editPage = `${semesterPath(semester)}/teams/${team.id}/edit`;
   // What a teacher does stands beside the details. On a phone it comes first for an approved team, and last while a decision is needed.
   const side = (
     <div className="space-y-5 lg:col-start-2 lg:row-start-1">
@@ -226,7 +227,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           <Card className="space-y-4">
             <h2 className="text-base font-semibold">Forms to print</h2>
             <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>
-            <FormDownloads semesterId={semester.id} team={team.id} missing={missingSigners(signers)} canEnter={viewer.isAdmin} />
+            <FormDownloads semester={semester} team={team.id} missing={missingSigners(signers)} canEnter={viewer.isAdmin} />
           </Card>
         </>
       )}
@@ -295,7 +296,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
 
   return (
     <div className="space-y-5">
-      <Link href={`/admin/s/${semester.id}/teams`} className={linkClass}>
+      <Link href={`${semesterPath(semester)}/teams`} className={linkClass}>
         Back to all teams
       </Link>
       <PageHeading
@@ -360,7 +361,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
         </div>
       </Card>
 
-      <Conflicts conflicts={conflicts} semesterId={semester.id} own={found} />
+      <Conflicts conflicts={conflicts} path={semesterPath(semester)} own={found} />
 
       <Card className="space-y-3">
         <h2 className="text-base font-semibold">Other members</h2>

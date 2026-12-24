@@ -10,8 +10,8 @@ test.describe.configure({ mode: "serial" });
 let owner: Page;
 let leader: Page;
 const baseURL = "http://localhost:3108";
-const semester = `/admin/s/${semesters.assigned.id}`;
-const settings = `/admin/semesters/${semesters.assigned.id}`;
+const semester = "/admin/s/invented-winter";
+const settings = "/admin/semesters/invented-winter";
 const newPage = async (browser: Browser) => (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
 
 test.beforeAll(async ({ browser }) => {

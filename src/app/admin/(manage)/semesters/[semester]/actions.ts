@@ -1,7 +1,9 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
+import { settingsPath } from "@/lib/semester-address";
 import { requireAdmin, requireSemester } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
 import {
@@ -19,9 +21,14 @@ const id = z.uuid();
 export async function saveSemester(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {
   const viewer = await requireAdmin();
   const { semester } = await requireSemester(semesterId);
-  return saveForm(semesterSchema, Object.fromEntries(form), (values) =>
-    updateSemester(semester.id, values, viewer.userId),
-  );
+  let path = "";
+  const state = await saveForm(semesterSchema, Object.fromEntries(form), async (values) => {
+    await updateSemester(semester.id, values, viewer.userId);
+    path = settingsPath({ id: semester.id, name: values.name });
+  });
+  // Another name has another address. The page that is open would not be found any more.
+  if (!state.error && path !== settingsPath(semester)) redirect(path);
+  return state;
 }
 
 export async function addDate(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {

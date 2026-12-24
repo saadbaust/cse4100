@@ -7,6 +7,7 @@ import { Card, EmptyState, Label, linkClass, PageHeading } from "@/components/ui
 import { EMAIL_WORDS } from "@/lib/company-email";
 import { formatDateTime } from "@/lib/dates";
 import { NO_COMPANY } from "@/lib/groups";
+import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { getEmailText, listCompanyEmails } from "@/server/services/company-email";
 import { markStep } from "../teams/actions";
@@ -42,7 +43,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
             {emails.map((email) => (
               <tr key={email.teamId} className={groupColour(Number(email.group.replace(/\D/g, "")))}>
                 <td className="whitespace-nowrap">
-                  <Link href={`/admin/s/${semester.id}/teams/${email.teamId}`} className={sheetLink}>
+                  <Link href={`${semesterPath(semester)}/teams/${email.teamId}`} className={sheetLink}>
                     {email.group}
                   </Link>
                 </td>

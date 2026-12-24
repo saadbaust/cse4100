@@ -7,12 +7,11 @@ import { move } from "./actions";
 import { GroupSelect } from "./group-select";
 
 type Row = Awaited<ReturnType<typeof listWithTeams>>[number];
-type Props = { students: Row[]; groups: { id: string; groupNumber: number }[]; semesterId: string; canEdit: boolean };
+type Props = { students: Row[]; groups: { id: string; groupNumber: number }[]; semesterId: string; path: string; canEdit: boolean };
 
 const headings = ["#", "Student ID", "Name", "Section", "Group", "Role", "Company", "Status"];
 
-export function StudentTable({ students, groups, semesterId, canEdit }: Props) {
-  const base = `/admin/s/${semesterId}`;
+export function StudentTable({ students, groups, semesterId, path: base, canEdit }: Props) {
   const options = groups.map(({ id, groupNumber }) => ({ id, name: groupName(groupNumber) }));
   return (
     <Sheet label="Student list">
