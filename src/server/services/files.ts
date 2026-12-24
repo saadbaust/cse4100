@@ -1,10 +1,11 @@
 import "server-only";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { cleanName, FILE_TYPES, type FileType, MAX_FILE_BYTES, realFileType } from "@/lib/files";
+import { cleanName, FILE_TYPES, type FileType, isPowerPoint, isViewable, MAX_FILE_BYTES, realFileType } from "@/lib/files";
+import { maxBytes } from "@/lib/team-files";
 import { getDb } from "@/server/db";
-import { files } from "@/server/db/schema";
-import { deleteFile, driveAccountId, newDriveId, openContent, readDetails, readStart, startUploadSession } from "@/server/google/drive";
+import { files, teams } from "@/server/db/schema";
+import { deleteFile, driveAccountId, newDriveId, openContent, readDetails, readPart, startUploadSession } from "@/server/google/drive";
 import type { Viewer } from "./accounts";
 import { UserError } from "./errors";
 import { takeAttempt } from "./rate-limits";
@@ -14,14 +15,14 @@ export type StoredFile = typeof files.$inferSelect;
 
 export const uploadSchema = z.object({
   name: z.string().min(1).max(500),
-  type: z.enum(Object.keys(FILE_TYPES) as [FileType], "Please choose a PDF, JPG or PNG file."),
+  type: z.enum(Object.keys(FILE_TYPES) as [FileType], "This type of file can't be used."),
   size: z.number().int().min(1, "The file is empty.").max(MAX_FILE_BYTES, "The file is larger than 10 MB."),
 });
 
-type NewFile = { kind: StoredFile["kind"]; semesterId: string; folderId: string; userId: string; origin: string };
+type NewFile = { kind: StoredFile["kind"]; semesterId: string; teamId?: string; folderId: string; userId: string; origin: string };
 
 /** Step 1: the server reserves a place. The browser then sends the file straight to Google. */
-export async function startUpload(upload: z.output<typeof uploadSchema>, target: NewFile) {
+export async function startUpload(upload: { name: string; type: FileType; size: number }, target: NewFile) {
   if (!(await takeAttempt(`upload:${target.userId}`, { limit: 60, minutes: 60 }))) {
     throw new UserError("Too many uploads. Please wait an hour and try again.");
   }
@@ -51,26 +52,42 @@ async function discard(file: StoredFile) {
   await getDb().delete(files).where(eq(files.id, file.id));
 }
 
-/** Step 2: what arrived in Drive is checked. Anything else than expected is deleted. */
-export async function finishUpload(id: string, userId: string): Promise<StoredFile> {
-  const [file] = await getDb().select().from(files).where(unfinished(id, userId));
+const maxSize = ({ kind }: StoredFile) => (kind === "test" || kind === "id-card" ? MAX_FILE_BYTES : maxBytes(kind));
+
+/** Looks at the content of the file itself. */
+async function hasRightType({ driveId, mimeType }: StoredFile, size: number) {
+  const start = await readPart(driveId, 0, 16);
+  if (isViewable(mimeType)) return realFileType(start) === mimeType;
+  const end = await readPart(driveId, Math.max(0, size - 300_000), size);
+  return isPowerPoint(start, Buffer.from(end).toString("latin1"));
+}
+
+/** Step 2: what arrived in Drive is checked. Anything else than expected is deleted. The file does not count yet. */
+export async function checkUpload(id: string, userId: string, kinds: StoredFile["kind"][]): Promise<StoredFile> {
+  const [file] = await getDb().select().from(files).where(and(unfinished(id, userId), inArray(files.kind, kinds)));
   if (!file) throw new UserError("This upload is not open any more. Please choose the file again.");
 
   const details = await readDetails(file.driveId);
   let problem: string | null = null;
   if (!details || details.trashed || !details.size) problem = "The file did not arrive completely. Please upload it again.";
-  else if (details.size > MAX_FILE_BYTES) problem = "The file is larger than 10 MB.";
+  else if (details.size > maxSize(file)) problem = `The file is larger than ${Math.floor(maxSize(file) / 1_000_000)} MB.`;
   else if (!details.parents.includes(file.folderId)) problem = "The file arrived in the wrong folder. Please upload it again.";
-  else if (realFileType(await readStart(file.driveId, 16)) !== file.mimeType) {
-    problem = `This is not a real ${FILE_TYPES[file.mimeType as FileType]} file. Open it, save it again as PDF, JPG or PNG, and upload the new file.`;
+  else if (!(await hasRightType(file, details.size))) {
+    problem = `This is not a real ${FILE_TYPES[file.mimeType as FileType]} file. Open it, save it again, and upload the new file.`;
   }
   if (problem) {
     await discard(file);
     throw new UserError(problem);
   }
+  return { ...file, size: details!.size! };
+}
+
+/** From now on the file can be used. */
+export async function finishUpload(kind: "id-card" | "test", id: string, userId: string): Promise<StoredFile> {
+  const { size } = await checkUpload(id, userId, [kind]);
   const [saved] = await getDb()
     .update(files)
-    .set({ checkedAt: new Date(), size: details!.size })
+    .set({ checkedAt: new Date(), size })
     .where(unfinished(id, userId))
     .returning();
   if (!saved) throw new UserError("This upload is not open any more. Please choose the file again.");
@@ -120,7 +137,16 @@ export async function deleteTestFile(id: string) {
 export async function findFile(viewer: Viewer, id: string): Promise<StoredFile | null> {
   if (!z.uuid().safeParse(id).success) return null;
   const [file] = await getDb().select().from(files).where(and(eq(files.id, id), isNotNull(files.checkedAt)));
-  if (!file || !(await findSemester(viewer, file.semesterId))) return null;
+  if (!file) return null;
+  if (!(await findSemester(viewer, file.semesterId))) {
+    // Leaders see only what they handed in themselves, never an ID card.
+    if (file.kind === "id-card" || file.kind === "test" || !file.teamId) return null;
+    const [own] = await getDb()
+      .select({ id: teams.id })
+      .from(teams)
+      .where(and(eq(teams.id, file.teamId), eq(teams.leaderUserId, viewer.userId), eq(teams.status, "approved")));
+    return own ? file : null;
+  }
   return file.kind !== "test" || viewer.isAdmin ? file : null;
 }
 

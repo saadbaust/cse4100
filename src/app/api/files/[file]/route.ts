@@ -1,11 +1,15 @@
 import { databaseState } from "@/lib/environment";
+import { isViewable } from "@/lib/files";
 import { getViewer } from "@/server/auth/viewer";
-import { inline } from "@/server/file-name";
+import { attachment, inline } from "@/server/file-name";
 import { UserError } from "@/server/services/errors";
 import { findFile, openFile } from "@/server/services/files";
 
 const text = (message: string, status: number) =>
   new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+
+/** A large presentation on a slow phone takes some time. */
+export const maxDuration = 60;
 
 /** Files in Drive are never public. They pass through here after a permission check. */
 export async function GET(_request: Request, { params }: RouteContext<"/api/files/[file]">) {
@@ -16,7 +20,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/file
     return new Response(await openFile(file), {
       headers: {
         "Content-Type": file.mimeType,
-        "Content-Disposition": inline(file.name),
+        "Content-Disposition": (isViewable(file.mimeType) ? inline : attachment)(file.name),
         "Cache-Control": "private, no-store",
       },
     });

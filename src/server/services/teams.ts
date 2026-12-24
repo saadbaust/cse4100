@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, typ
 import { z } from "zod";
 import { line, phone } from "@/lib/contact";
 import { cleanName, FILE_TYPES, type FileType } from "@/lib/files";
+import { groupName, NO_COMPANY } from "@/lib/groups";
 import { replyDueBefore } from "@/lib/progress";
 import type { MemberChange, Placement } from "@/lib/registration";
 import { getDb, type Transaction } from "@/server/db";
@@ -23,19 +24,18 @@ import {
 } from "@/server/db/schema";
 import { driveAccountId, DriveError, placeFile } from "@/server/google/drive";
 import { logActivity } from "./activity";
-import { ensureFolder, ensureSemesterRoot, trashFolder } from "./drive-folders";
+import { ensureTeamPart, ensureTeamRoot, teamFolderName, trashFolder } from "./drive-folders";
 import { isDuplicate, UserError } from "./errors";
 import { discardLater, type StoredFile } from "./files";
 import { checkMembers, listMembers, readPlacement } from "./registration";
 import { requireEditable } from "./semesters";
 import { pattern } from "./students";
+import { renameTeamFiles } from "./team-files";
 
 export type Team = typeof teams.$inferSelect;
 type Actor = { userId: string };
 
-export const NO_COMPANY = "No company yet";
-
-export const groupName = (number: number) => `Group ${String(number).padStart(2, "0")}`;
+export { groupName, NO_COMPANY };
 
 // ---------- Reading. The page has checked that the viewer may see this semester. ----------
 
@@ -67,6 +67,7 @@ export async function listTeams(semesterId: string, filter: TeamFilter = "all", 
       leader: { studentId: students.studentId, name: students.name },
       members: sql<number>`(SELECT count(*)::int FROM ${teamMembers} WHERE ${teamMembers.teamId} = ${teams.id})`,
       phone: teams.phone,
+      canTakeMore: teams.canTakeMore,
       startsOn: teamPlacements.startsOn,
       endsOn: teamPlacements.endsOn,
       companyName: teamPlacements.companyName,
@@ -79,6 +80,7 @@ export async function listTeams(semesterId: string, filter: TeamFilter = "all", 
         collectedAt: teamPlacements.collectedAt,
       },
       hasRequest: openRequest,
+      uploaded: sql<string[]>`ARRAY(SELECT DISTINCT f.kind FROM ${files} f WHERE f.team_id = ${teams.id} AND f.kind <> 'id-card' AND f.checked_at IS NOT NULL)`,
       hasConflict: sql<boolean>`${teams.status} = 'pending' AND EXISTS (
         SELECT 1 FROM ${teamMembers} mine
         JOIN ${teamMembers} theirs ON theirs.student_id = mine.student_id AND theirs.team_id <> mine.team_id
@@ -529,7 +531,10 @@ export async function deleteTeam(semesterId: string, id: string, { userId }: Act
     await requireEditable(tx, semesterId, "update");
     const team = await lockTeam(tx, semesterId, id);
     const [leader] = await tx.select({ studentId: students.studentId }).from(students).where(eq(students.id, team.leaderStudentId));
-    const rows = await tx.update(files).set({ teamId: null, checkedAt: null }).where(eq(files.teamId, id)).returning();
+    const photo = and(eq(files.teamId, id), eq(files.kind, "id-card"));
+    const rows = await tx.update(files).set({ teamId: null, checkedAt: null }).where(photo).returning();
+    // The other files stay in the folder, which can be taken out of Google's trash for 30 days.
+    await tx.delete(files).where(eq(files.teamId, id));
     await tx.delete(studentLocks).where(eq(studentLocks.teamId, id));
     await tx.delete(teams).where(eq(teams.id, id));
     const detail = [team.groupNumber === null ? null : groupName(team.groupNumber), leader!.studentId].filter(Boolean).join(", ");
@@ -563,20 +568,19 @@ export async function fileTeam(semesterId: string, id: string) {
     .where(and(eq(teams.id, id), eq(teams.semesterId, semesterId), eq(teams.status, "approved")));
   if (!row) throw new UserError(GONE);
 
-  const key = `team:${id}`;
-  const name = `${groupName(row.groupNumber!)} - ${row.companyName || NO_COMPANY}`;
-  const root = await ensureSemesterRoot(row.semester);
-  const folder = await ensureFolder(key, name, root);
-  const [idCardFolder] = await Promise.all([
-    ensureFolder(`${key}:id-card`, "ID Card", folder),
-    ensureFolder(`${key}:documents`, "Documents", folder),
-    ensureFolder(`${key}:photos`, "Photos", folder),
-    ensureFolder(`${key}:report`, "Report", folder),
-    placeFile(folder, cleanName(name)),
+  const named = { id, groupNumber: row.groupNumber, companyName: row.companyName };
+  const folder = await ensureTeamRoot(row.semester, named);
+  const [idCardFolder, accountId] = await Promise.all([
+    ensureTeamPart(id, folder, "id-card"),
+    driveAccountId(),
+    ensureTeamPart(id, folder, "documents"),
+    ensureTeamPart(id, folder, "photos"),
+    placeFile(folder, cleanName(teamFolderName(named))),
   ]);
+  await renameTeamFiles(id, row.groupNumber!, accountId);
   const { idCard } = row;
   // A photo in an account that was connected before has to stay there.
-  if (idCard && idCard.folderId !== idCardFolder && idCard.accountId === (await driveAccountId())) {
+  if (idCard && idCard.folderId !== idCardFolder && idCard.accountId === accountId) {
     const type = FILE_TYPES[idCard.mimeType as FileType].toLowerCase();
     const fileName = cleanName(`${row.studentId}_${row.studentName}_IDCard`, 110) + `.${type}`;
     await placeFile(idCard.driveId, fileName, idCardFolder).catch((error: unknown) => {

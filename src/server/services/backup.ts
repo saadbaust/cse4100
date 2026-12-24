@@ -1,10 +1,10 @@
 import "server-only";
-import { aliasedTable, asc, desc, eq, inArray } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { formatDateTime, formatDay, toDhakaInput } from "@/lib/dates";
 import { cleanName } from "@/lib/files";
 import { progressOf } from "@/lib/progress";
 import { getDb } from "@/server/db";
-import { activityLog, semesters, semesterTeachers, staff, students, teamMembers, teamNotes, teamPlacements, teams, users } from "@/server/db/schema";
+import { activityLog, files, semesters, semesterTeachers, staff, students, teamMembers, teamNotes, teamPlacements, teams, users } from "@/server/db/schema";
 import { saveNewFile } from "@/server/google/drive";
 import { makeWorkbook, type Sheet, XLSX } from "@/server/xlsx";
 import { logActivity } from "./activity";
@@ -23,7 +23,7 @@ async function readSemester(semester: Semester): Promise<Sheet[]> {
   const db = getDb();
   const leader = aliasedTable(students, "leader");
   const inSemester = eq(teams.semesterId, semester.id);
-  const [people, rows, members, notes, history, dates, teachers] = await Promise.all([
+  const [people, rows, members, notes, history, dates, teachers, uploads] = await Promise.all([
     listWithTeams(semester.id, { byGroup: true }),
     db
       .select({ team: teams, placement: teamPlacements, leader: { studentId: leader.studentId, name: leader.name }, email: users.email })
@@ -60,7 +60,17 @@ async function readSemester(semester: Semester): Promise<Sheet[]> {
       .innerJoin(staff, eq(staff.userId, semesterTeachers.userId))
       .innerJoin(users, eq(users.id, staff.userId))
       .where(eq(semesterTeachers.semesterId, semester.id)),
+    db
+      .select({ teamId: files.teamId, name: files.name })
+      .from(files)
+      .where(and(eq(files.semesterId, semester.id), ne(files.kind, "id-card"), isNotNull(files.checkedAt)))
+      .orderBy(asc(files.name)),
   ]);
+  const uploadsOf = (teamId: string) =>
+    uploads
+      .filter((file) => file.teamId === teamId)
+      .map(({ name }) => name)
+      .join("\n");
   const membersOf = (teamId: string) =>
     members
       .filter((member) => member.teamId === teamId)
@@ -80,14 +90,14 @@ async function readSemester(semester: Semester): Promise<Sheet[]> {
       columns: [
         "Group", "Status", "Leader ID", "Leader", "Leader phone", "Leader Google account", "Members", "Can take more", "Company", "Company now",
         "Address", "Website", "Type of work", "Contact person", "Designation", "Company email", "Company phone", "Start date", "End date",
-        "Company verified", "Company emailed", "Company confirmed", "Company declined", "Documents ready", "Collected", "Registered", "Reason of rejection",
+        "Company verified", "Company emailed", "Company confirmed", "Company declined", "Documents ready", "Collected", "Uploaded files", "Registered", "Reason of rejection",
       ],
       rows: rows.map(({ team, placement, leader: person, email }) => [
         group(team.groupNumber), placement.isActive ? progressOf(team.status, placement) : "earlier company", person.studentId, person.name, team.phone, email,
         membersOf(team.id), team.canTakeMore ? "Yes" : "No", placement.companyName, placement.isActive ? "Yes" : "No",
         placement.address, placement.website, placement.typeOfWork, placement.contactName, placement.contactDesignation, placement.contactEmail,
         placement.contactPhone, formatDay(placement.startsOn), formatDay(placement.endsOn), when(placement.verifiedAt), when(placement.emailedAt),
-        when(placement.confirmedAt), when(placement.declinedAt), when(placement.documentsReadyAt), when(placement.collectedAt), when(team.submittedAt),
+        when(placement.confirmedAt), when(placement.declinedAt), when(placement.documentsReadyAt), when(placement.collectedAt), placement.isActive ? uploadsOf(team.id) : null, when(team.submittedAt),
         team.rejectionReason,
       ]),
     },

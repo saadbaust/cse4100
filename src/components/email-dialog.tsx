@@ -1,0 +1,87 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { CopyButton } from "@/components/copy-button";
+import { ActionForm } from "@/components/form";
+import { buttonClass, Message, quietButtonClass } from "@/components/ui";
+import { gmailAddress, mailtoAddress } from "@/lib/company-email";
+import type { FormState } from "@/lib/form-state";
+
+type Props = {
+  from: string;
+  email: { group: string; to: string; subject: string; body: string };
+  /** Records that the email was sent. Left out when it is already recorded, or when nothing can be changed. */
+  markSent?: () => Promise<FormState>;
+  look?: "main" | "quiet";
+};
+
+/** Shows the finished email first. Gmail then opens with a draft, and only the teacher can send it. */
+export function EmailDialog({ from, email, markSent, look = "main" }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [opened, setOpened] = useState(false);
+  const title = useId();
+  const { group, to, subject, body } = email;
+  return (
+    <>
+      <button
+        type="button"
+        className={look === "main" ? buttonClass : quietButtonClass}
+        onClick={() => {
+          setOpened(false);
+          dialog.current?.showModal();
+        }}
+      >
+        {look === "main" ? "Send email" : "Send again"}
+        <span className="sr-only">&nbsp;for {group}</span>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby={title}
+        className="m-auto max-h-[92dvh] w-[min(44rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-line bg-white p-4 text-left font-normal whitespace-normal text-ink shadow-xl backdrop:bg-ink/50 sm:p-6"
+      >
+        <div className="space-y-4">
+          <h2 id={title} className="text-lg font-bold">
+            Email for {group}
+          </h2>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 break-words">
+            <dt className="text-muted">From</dt>
+            <dd className="font-medium">{from}</dd>
+            <dt className="text-muted">To</dt>
+            <dd className="font-medium">{to}</dd>
+            <dt className="text-muted">Subject</dt>
+            <dd className="font-medium">{subject}</dd>
+          </dl>
+          <div tabIndex={0} role="region" aria-label="Text of the email" className="max-h-[42dvh] overflow-y-auto rounded-lg border border-line bg-page p-3 break-words whitespace-pre-line">
+            {body}
+          </div>
+          <p className="text-muted">Nothing is sent yet. Your Gmail opens with this draft, and you press Send there. You can still change it.</p>
+          <div className="flex flex-wrap gap-3">
+            <a href={gmailAddress(from, to, { subject, body })} target="_blank" rel="noopener noreferrer" className={buttonClass} onClick={() => setOpened(true)}>
+              Open in Gmail
+            </a>
+            <a href={mailtoAddress(to, { subject, body })} className={quietButtonClass} onClick={() => setOpened(true)}>
+              Open in the email app (phone)
+            </a>
+            <CopyButton text={body} what="the text" />
+            <button type="button" className={quietButtonClass} onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </div>
+          {opened && markSent && (
+            <Message tone="info">
+              <p className="mb-2 font-semibold">Did you press Send in your email?</p>
+              <ActionForm
+                action={async () => {
+                  const result = await markSent();
+                  if (!result.error) dialog.current?.close();
+                  return result;
+                }}
+                submit="Yes, mark as emailed"
+              />
+            </Message>
+          )}
+        </div>
+      </dialog>
+    </>
+  );
+}

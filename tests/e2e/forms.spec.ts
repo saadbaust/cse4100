@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { makeWord, readWord } from "../support/docx";
 import { people, semesters } from "../support/invented";
 import { noProblems } from "./no-problems";
-import { signIn } from "./sign-in";
+import { passUploads, signIn } from "./sign-in";
 
 test.describe.configure({ mode: "serial" });
 
@@ -34,7 +34,7 @@ const openTeam = async (own: string) => {
 
 test("one press records that the company was emailed, and it can be taken back", async () => {
   await openTeam("990102");
-  await expect(owner.getByText("Write to the company from your own email")).toBeVisible();
+  await expect(owner.getByText("opens it in your own Gmail")).toBeVisible();
   await owner.getByRole("button", { name: "Email sent to company" }).dblclick();
   await expect(owner.getByText("Company emailed")).toBeVisible();
   await owner.getByRole("button", { name: "Not emailed yet" }).click();
@@ -141,6 +141,97 @@ test("the steps follow, and the leader sees when the documents are ready", async
   await noProblems(leader);
   await owner.reload();
   await expect(owner.getByText("already emailed about this team")).toBeVisible();
+  await noProblems(owner);
+});
+
+test("the leader sees boxes with ticks and warnings, and hands in the files", async () => {
+  await passUploads(leader, 4108);
+  await leader.goto("/team");
+  for (const name of ["Team", "Company", "Members", "Progress", "After the visit"]) await expect(leader.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(leader.getByText("submit the hard copy to Invented Signer and be prepared for the presentation")).toBeVisible();
+  const item = (title: string) => leader.getByRole("listitem").filter({ has: leader.getByRole("heading", { name: title }) });
+  await expect(item("Group photos")).toContainText("Missing");
+  await noProblems(leader);
+
+  const picture = (n: number) => ({ name: `IMG_${n}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, n]) });
+  const photos = item("Group photos").locator('input[type="file"]');
+  await photos.setInputFiles([1, 2, 3, 4, 5, 6].map(picture));
+  await expect(leader.getByText("Please choose at most 5 files.")).toBeVisible();
+  await photos.setInputFiles([1, 2].map(picture));
+  await expect(leader.getByText("2 files", { exact: true })).toBeVisible();
+  await leader.getByRole("button", { name: "Upload Group photos" }).click();
+  await expect(leader.getByText("2 files were saved.")).toBeVisible();
+  await expect(leader.getByRole("link", { name: "Group 01 - Photo 2.jpg" })).toBeVisible();
+  await expect(item("Group photos")).toContainText("Done");
+
+  const marking = item("Signed marking").locator('input[type="file"]');
+  await marking.setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") });
+  await leader.getByRole("button", { name: "Upload Signed marking" }).click();
+  await expect(leader.getByText("This is not a real PDF file.")).toBeVisible();
+  await marking.setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7 signed") });
+  await leader.getByRole("button", { name: "Upload Signed marking" }).click();
+  await expect(leader.getByRole("link", { name: "Group 01 - Signed marking.pdf" })).toBeVisible();
+  await expect(item("Presentation")).toContainText("Missing");
+
+  leader.once("dialog", (dialog) => dialog.accept());
+  await leader.getByRole("button", { name: "Remove Group 01 - Photo 1.jpg" }).click();
+  await expect(leader.getByRole("link", { name: "Group 01 - Photo 1.jpg" })).toHaveCount(0);
+  await noProblems(leader);
+
+  const file = (await leader.getByRole("link", { name: "Group 01 - Signed marking.pdf" }).getAttribute("href"))!;
+  expect((await leader.request.get(file)).headers()["content-disposition"]).toContain("inline");
+  expect((await fetch(baseURL + file)).status).toBe(404);
+  await openTeam("990101");
+  await expect(owner.getByRole("link", { name: "Group 01 - Signed marking.pdf" })).toBeVisible();
+  expect(await (await owner.request.get(file)).text()).toBe("%PDF-1.7 signed");
+  await noProblems(owner);
+  await owner.goto(`${semester}/teams`);
+  await expect(owner.getByRole("row").filter({ hasText: "990101" })).toContainText("2 of 3");
+});
+
+test("a teacher sees the finished email first, then Gmail opens with the draft", async () => {
+  await owner.goto(`${semester}/emails`);
+  await owner.getByLabel("Text", { exact: true }).fill("Dear {{boss}}");
+  await owner.getByRole("button", { name: "Save text" }).click();
+  await expect(owner.getByText("does not know {{boss}}")).toBeVisible();
+  await owner.getByLabel("Subject").fill("Students for {{company}}");
+  await owner.getByLabel("Text", { exact: true }).fill("Dear {{contact}},\n{{students}}\n{{teacher}}");
+  await owner.getByRole("button", { name: "Save text" }).click();
+  await expect(owner.getByRole("button", { name: "Put the first text back" })).toBeVisible();
+  await noProblems(owner);
+
+  await owner.getByRole("button", { name: "Send email for Group 02" }).click();
+  const popup = owner.getByRole("dialog", { name: "Email for Group 02" });
+  await expect(popup).toContainText("owner@example.test");
+  await expect(popup).toContainText("hr@example.test");
+  await expect(popup).toContainText("Students for Saved Invented Company");
+  await expect(popup).toContainText("1. Invented Member 2 (ID 990102)");
+  await noProblems(owner);
+  await owner.context().route("https://mail.google.com/**", (route) => route.fulfill({ body: "Gmail" }));
+  const tab = owner.context().waitForEvent("page");
+  await popup.getByRole("link", { name: "Open in Gmail" }).click();
+  const gmail = new URL((await tab).url()).searchParams;
+  expect([gmail.get("to"), gmail.get("su"), gmail.get("authuser")]).toEqual(["hr@example.test", "Students for Saved Invented Company", "owner@example.test"]);
+  expect(gmail.get("body")).toContain("Dear Invented Contact,\r\n1. Invented Member 2");
+  await (await tab).close();
+  // Opening the draft alone records nothing.
+  await owner.reload();
+  await expect(owner.getByText("Not emailed", { exact: true })).toHaveCount(1);
+  await owner.getByRole("button", { name: "Send email for Group 02" }).click();
+  await popup.getByRole("link", { name: "Open in Gmail" }).click();
+  await popup.getByRole("button", { name: "Yes, mark as emailed" }).click();
+  await expect(popup).toBeHidden();
+  await expect(owner.getByRole("button", { name: "Send again for Group 02" })).toBeVisible();
+});
+
+test("the lists for the CR can be copied", async () => {
+  await owner.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await owner.goto(semester);
+  await owner.getByRole("button", { name: "Copy Groups with missing documents" }).click();
+  await expect(owner.getByText("Copied")).toBeVisible();
+  const copied = await owner.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("Group 01 (Invented Member 1): Presentation");
+  await owner.getByText("Show the message").first().click();
   await noProblems(owner);
 });
 
@@ -253,4 +344,21 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await owner.getByRole("button", { name: "Delete Group 02" }).click();
   await expect(owner.getByRole("heading", { level: 1, name: "Teams" })).toBeVisible();
   await expect(owner.getByText("Group 02")).toHaveCount(0);
+});
+
+test("an admin merges two spellings of a company, and a teacher can't", async ({ browser }) => {
+  await owner.goto("/admin/companies");
+  const rows = owner.getByRole("region", { name: "Companies" }).getByRole("row");
+  const names = await owner.getByRole("checkbox").evaluateAll((boxes) => boxes.map((box) => box.getAttribute("aria-label")!));
+  expect(names.length).toBeGreaterThan(1);
+  await noProblems(owner);
+  for (const name of names.slice(0, 2)) await owner.getByRole("checkbox", { name, exact: true }).check();
+  await owner.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(rows).toHaveCount(names.length);
+  await noProblems(owner);
+  const teacher = await newPage(browser);
+  await signIn(teacher, people.teacher);
+  await expect(teacher).toHaveURL("/admin");
+  await teacher.goto("/admin/companies");
+  await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

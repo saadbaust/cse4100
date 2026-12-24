@@ -1,5 +1,6 @@
 "use client";
 
+import { typeOf } from "@/lib/files";
 import type { FormState } from "@/lib/form-state";
 
 export type UploadActions = {
@@ -15,7 +16,7 @@ function send(file: File, address: string, onProgress: (percent: number) => void
   return new Promise<"sent" | "stopped" | "full">((resolve) => {
     const request = new XMLHttpRequest();
     request.open("PUT", address);
-    request.setRequestHeader("Content-Type", file.type);
+    request.setRequestHeader("Content-Type", typeOf(file));
     request.upload.onprogress = ({ loaded, total }) => onProgress(Math.round((loaded / total) * 100));
     // When the answer is lost, the file may still have arrived. The server looks in Drive to be sure.
     request.onerror = () => resolve("sent");
@@ -32,7 +33,7 @@ export async function uploadFile(
   onProgress: (percent: number) => void,
   signal: AbortSignal,
 ): Promise<{ fileId: string } | { error: string }> {
-  const started = await start({ name: file.name, type: file.type, size: file.size });
+  const started = await start({ name: file.name, type: typeOf(file), size: file.size });
   if ("error" in started) return started;
   const { fileId, uploadUrl } = started;
   const result = signal.aborted ? "stopped" : await send(file, uploadUrl, onProgress, signal);
@@ -44,11 +45,13 @@ export async function uploadFile(
   return { error: result === "full" ? "Google Drive is full. Please tell your course teacher." : "The upload was cancelled." };
 }
 
-export function UploadProgress({ percent }: { percent: number }) {
+export function UploadProgress({ percent, text }: { percent: number; text?: string }) {
   return (
     <div className="space-y-1.5">
       <p className="flex justify-between text-xs font-medium">
-        <span>{percent < 100 ? "Uploading…" : "Checking the file…"}</span>
+        <span>
+          {percent < 100 ? "Uploading…" : "Checking the file…"} {text}
+        </span>
         <span className="text-muted tabular-nums">{percent}%</span>
       </p>
       <div role="progressbar" aria-label="Upload progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate">

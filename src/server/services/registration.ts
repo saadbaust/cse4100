@@ -132,7 +132,7 @@ function findStudents(semesterId: string, text: string) {
 const ID_CARD = "The photo of the ID card must be a JPG or PNG picture.";
 
 export async function startIdCardUpload(input: unknown, viewer: Viewer, origin: string) {
-  const upload = uploadSchema.refine(({ type }) => type !== "application/pdf", ID_CARD).safeParse(input);
+  const upload = uploadSchema.refine(({ type }) => type === "image/jpeg" || type === "image/png", ID_CARD).safeParse(input);
   if (!upload.success) {
     const [issue] = upload.error.issues;
     throw new UserError(issue?.path[0] === "type" ? ID_CARD : (issue?.message ?? ID_CARD));

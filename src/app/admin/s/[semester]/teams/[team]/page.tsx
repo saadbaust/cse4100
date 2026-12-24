@@ -5,6 +5,8 @@ import { Details } from "@/components/details";
 import { ActionForm, Checkbox, Field, SelectField, TextArea } from "@/components/form";
 import { FormDownloads } from "@/components/form-downloads";
 import { RequestDetails } from "@/components/request-details";
+import { EmailDialog } from "@/components/email-dialog";
+import { UploadedFiles } from "@/components/team-files";
 import { TeamStatus } from "@/components/team-status";
 import { buttonClass, Card, linkClass, Message, PageHeading, quietButtonClass } from "@/components/ui";
 import { usesFreeEmail } from "@/lib/contact";
@@ -12,6 +14,8 @@ import { formatDateTime, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf, type Step, stepOptions } from "@/lib/progress";
 import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
+import { type CompanyEmail, listCompanyEmails } from "@/server/services/company-email";
+import { listTeamFiles } from "@/server/services/team-files";
 import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
 import { findTeam, groupName, NO_COMPANY } from "@/server/services/teams";
 import { acceptRequest, approve, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
@@ -87,7 +91,7 @@ const stepNames: Record<Step, { button: string; back: string; confirm?: string }
 };
 
 /** The way from the approval to the collected documents. */
-function CompanySteps({ team, canEdit, semesterId, teamId }: { team: Team; canEdit: boolean } & Ids) {
+function CompanySteps({ team, email, from, canEdit, semesterId, teamId }: { team: Team; email: CompanyEmail | undefined; from: string; canEdit: boolean } & Ids) {
   const { placement } = team;
   const progress = progressOf(team.team.status, placement);
   const { next, back } = stepOptions(progress);
@@ -106,20 +110,23 @@ function CompanySteps({ team, canEdit, semesterId, teamId }: { team: Team; canEd
       />
       {progress === "approved" && (
         <p className="text-muted">
-          Write to the company from your own email: <strong className="break-words">{placement.contactEmail}</strong>. Then press the button.
+          “Send email” shows the finished email and opens it in your own Gmail. If you wrote to the company in another way, only press “Email sent to
+          company”.
         </p>
       )}
       {isReplyLate(progress, placement) && <Message tone="warning">The company has not replied for 5 days. Please ask again.</Message>}
       {progress === "declined" && <Message tone="info">The leader is asked to enter a new company. You get a request then.</Message>}
       {canEdit && (next.length > 0 || back) && (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+          {email && progress === "approved" && <EmailDialog from={from} email={email} markSent={markStep.bind(null, semesterId, teamId, "emailed", true)} />}
+          {email && progress === "emailed" && <EmailDialog from={from} email={email} look="quiet" />}
           {next.map((step) => (
             <ActionForm
               key={step}
               action={markStep.bind(null, semesterId, teamId, step, true)}
               submit={stepNames[step].button}
               confirm={stepNames[step].confirm}
-              look={step === "declined" ? "danger" : undefined}
+              look={step === "declined" ? "danger" : step === "emailed" ? "quiet" : undefined}
             />
           ))}
           {back && <ActionForm key={`back-${back}`} action={markStep.bind(null, semesterId, teamId, back, false)} submit={stepNames[back].back} look="quiet" />}
@@ -180,10 +187,12 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
   const found = await findTeam(semester.id, (await params).team);
   if (!found) notFound();
   const { team, placement, members, leader, login, idCard, conflicts, notes, history, knownCompany } = found;
-  const [requests, forms, signers] = await Promise.all([
+  const [requests, forms, signers, uploads, emails] = await Promise.all([
     listRequests(team.id),
     listFormFiles(semester.id),
     getSigners(semester),
+    listTeamFiles(team.id),
+    listCompanyEmails(semester, viewer, team.id),
   ]);
   const ids = { semesterId: semester.id, teamId: team.id };
   const canEdit = !semester.archivedAt;
@@ -201,7 +210,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       {team.status === "approved" && (
         <>
           {hasCompany ? (
-            <CompanySteps team={found} canEdit={canEdit} {...ids} />
+            <CompanySteps team={found} email={emails[0]} from={viewer.email} canEdit={canEdit} {...ids} />
           ) : (
             <Card className="space-y-4">
               <h2 className="text-base font-semibold">What is missing</h2>
@@ -214,6 +223,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
               {!login && <p className="text-muted">To let the leader sign in, enter the Google account under “Change the leader or the login email”.</p>}
             </Card>
           )}
+          <UploadedFiles groups={uploads} />
           <Card className="space-y-4">
             <h2 className="text-base font-semibold">Forms to print</h2>
             <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>

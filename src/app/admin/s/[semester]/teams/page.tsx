@@ -7,6 +7,7 @@ import { TeamStatus } from "@/components/team-status";
 import { Card, EmptyState, Label, Message, Numbers, PageHeading, quietButtonClass } from "@/components/ui";
 import { formatDate, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
+import { missingFiles, TEAM_FILE_KINDS } from "@/lib/team-files";
 import { requireSemester } from "@/server/auth/viewer";
 import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
 import { countAssigned, groupName, listTeams, NO_COMPANY, TEAM_FILTERS, type TeamFilter } from "@/server/services/teams";
@@ -28,6 +29,8 @@ function missing({ status, companyName, companyVerified, steps }: Awaited<Return
   if (!companyName) return "Company";
   return [!companyVerified && "Company check", !steps.emailedAt && "Company email"].filter(Boolean).join(", ") || "–";
 }
+
+const files = ({ uploaded }: { uploaded: string[] }) => (missingFiles(uploaded).length > 0 ? `Missing: ${missingFiles(uploaded).join(", ")}` : "Everything was uploaded");
 
 export default async function TeamsPage({ params, searchParams }: PageProps<"/admin/s/[semester]/teams">) {
   const { viewer, semester } = await requireSemester((await params).semester);
@@ -82,7 +85,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                   <span className="sr-only">Choose</span>
                 </th>
               )}
-              {["Group", "Leader", "Students", "Leader phone", "Company", "Dates", "Status", "Missing", "Sent"].map((heading) => (
+              {["Group", "Leader", "Students", "Leader phone", "Company", "Dates", "Status", "Missing", "Files", "Sent"].map((heading) => (
                 <th key={heading} scope="col">
                   {heading}
                 </th>
@@ -132,6 +135,10 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                   </span>
                 </td>
                 <td className="whitespace-nowrap">{missing(team)}</td>
+                <td className="whitespace-nowrap" title={files(team)}>
+                  {team.status === "approved" && `${team.uploaded.length} of ${TEAM_FILE_KINDS.length}`}
+                  {team.status === "approved" && <span className="sr-only">. {files(team)}</span>}
+                </td>
                 <td className="whitespace-nowrap">{formatDate(team.submittedAt)}</td>
                 {canEdit && (
                   <td>

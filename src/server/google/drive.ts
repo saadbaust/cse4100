@@ -108,8 +108,9 @@ export async function readDetails(id: string) {
   }
 }
 
-export async function readStart(id: string, bytes: number) {
-  const response = await send(`${API}/${encodeURIComponent(id)}?alt=media`, { headers: { Range: `bytes=0-${bytes - 1}` } });
+/** "to" is not included. */
+export async function readPart(id: string, from: number, to: number) {
+  const response = await send(`${API}/${encodeURIComponent(id)}?alt=media`, { headers: { Range: `bytes=${from}-${to - 1}` } });
   return new Uint8Array(await response.arrayBuffer());
 }
 

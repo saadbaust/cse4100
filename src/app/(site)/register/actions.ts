@@ -27,7 +27,7 @@ export async function startIdCard(input: unknown): Promise<{ fileId: string; upl
 export async function finishIdCard(fileId: string): Promise<FormState> {
   const viewer = await requireUser();
   return withMessage(async () => {
-    await finishUpload(z.uuid().parse(fileId), viewer.userId);
+    await finishUpload("id-card", z.uuid().parse(fileId), viewer.userId);
     return {};
   });
 }

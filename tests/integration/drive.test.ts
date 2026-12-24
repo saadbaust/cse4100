@@ -110,7 +110,7 @@ describe("uploads", () => {
     const response = await send(uploadUrl, PNG);
     expect(response.headers.get("access-control-allow-origin")).toBe(ORIGIN);
     expect(await findFile(owner, fileId)).toBeNull();
-    expect(await finishUpload(fileId, owner.userId)).toMatchObject({ name: "a b gnp.png", size: PNG.length });
+    expect(await finishUpload("test", fileId, owner.userId)).toMatchObject({ name: "a b gnp.png", size: PNG.length });
     expect(await findFile(owner, fileId)).toMatchObject({ id: fileId });
     expect(await findFile({ ...owner, isSuperAdmin: false, isAdmin: false }, fileId)).toBeNull();
   });
@@ -124,7 +124,7 @@ describe("uploads", () => {
     for (const [content, message] of cases) {
       const { fileId, uploadUrl } = await start();
       await send(uploadUrl, content);
-      await expect(finishUpload(fileId, owner.userId)).rejects.toThrow(message);
+      await expect(finishUpload("test", fileId, owner.userId)).rejects.toThrow(message);
     }
     expect(names()).toEqual(["XYZ 1234 - Winter 2031", "_Pending"]);
     expect(await getDb().select().from(files)).toEqual([]);
@@ -132,7 +132,7 @@ describe("uploads", () => {
 
   it("refuses an upload that never arrived, and cleans up a cancelled one", async () => {
     const lost = await start();
-    await expect(finishUpload(lost.fileId, owner.userId)).rejects.toThrow("did not arrive completely");
+    await expect(finishUpload("test", lost.fileId, owner.userId)).rejects.toThrow("did not arrive completely");
     const cancelled = await start();
     await send(cancelled.uploadUrl, PNG);
     await cancelUpload(cancelled.fileId, owner.userId);
@@ -144,10 +144,10 @@ describe("uploads", () => {
     const { fileId, uploadUrl } = await start();
     await send(uploadUrl, PNG);
     const [other] = await getDb().insert(users).values({ email: "x@example.test", name: "X" }).returning();
-    await expect(finishUpload(fileId, other!.id)).rejects.toThrow("not open any more");
+    await expect(finishUpload("test", fileId, other!.id)).rejects.toThrow("not open any more");
     await cancelUpload(fileId, other!.id);
-    await finishUpload(fileId, owner.userId);
-    await expect(finishUpload(fileId, owner.userId)).rejects.toThrow("not open any more");
+    await finishUpload("test", fileId, owner.userId);
+    await expect(finishUpload("test", fileId, owner.userId)).rejects.toThrow("not open any more");
     await cancelUpload(fileId, owner.userId);
     expect(await getDb().select().from(files).where(eq(files.id, fileId))).toHaveLength(1);
   });

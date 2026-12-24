@@ -4,7 +4,7 @@ import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } 
 import { labelClass } from "@/components/form";
 import { formatSize } from "@/lib/files";
 
-type Props = { label: string; name: string; accept: string; hint?: ReactNode; maxMegabytes: number };
+type Props = { label: string; name: string; accept: string; hint?: ReactNode; maxMegabytes: number; maxFiles?: number };
 type Chosen = { name: string; size: number; preview: string | null };
 
 /** "image/png" or ".xlsx". A phone sometimes gives no type at all. Then the server decides. */
@@ -20,15 +20,21 @@ function describeKinds(accept: string) {
 }
 
 /** The real file field lies invisibly over the box, so that tapping, dropping a file and the keyboard all work without extra code. */
-export function FileField({ label, name, accept, hint, maxMegabytes }: Props) {
+export function FileField({ label, name, accept, hint, maxMegabytes, maxFiles = 1 }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [problem, setProblem] = useState("");
 
-  function show(file: File | undefined, text: string) {
+  function show(files: File[], text: string) {
+    const [first] = files;
     setProblem(text);
-    setChosen(file ? { name: file.name, size: file.size, preview: !text && file.type.startsWith("image/") ? URL.createObjectURL(file) : null } : null);
+    if (!first) return setChosen(null);
+    setChosen({
+      name: files.length > 1 ? `${files.length} files` : first.name,
+      size: files.reduce((sum, file) => sum + file.size, 0),
+      preview: !text && first.type.startsWith("image/") ? URL.createObjectURL(first) : null,
+    });
   }
 
   // Emptying the form also empties the box.
@@ -36,7 +42,7 @@ export function FileField({ label, name, accept, hint, maxMegabytes }: Props) {
     const form = input.current?.form;
     const empty = () => {
       input.current?.setCustomValidity("");
-      show(undefined, "");
+      show([], "");
     };
     form?.addEventListener("reset", empty);
     return () => form?.removeEventListener("reset", empty);
@@ -50,12 +56,13 @@ export function FileField({ label, name, accept, hint, maxMegabytes }: Props) {
   }, [chosen]);
 
   function change({ currentTarget }: ChangeEvent<HTMLInputElement>) {
-    const file = currentTarget.files?.[0];
+    const files = [...(currentTarget.files ?? [])];
     let text = "";
-    if (file && !isAccepted(file, accept)) text = `Please choose a ${describeKinds(accept)} file.`;
-    else if (file && file.size > maxMegabytes * 1_000_000) text = `The file must be smaller than ${maxMegabytes} MB.`;
+    if (files.length > maxFiles) text = `Please choose at most ${maxFiles} files.`;
+    else if (files.some((file) => !isAccepted(file, accept))) text = `Please choose a ${describeKinds(accept)} file.`;
+    else if (files.some((file) => file.size > maxMegabytes * 1_000_000)) text = `The file must be smaller than ${maxMegabytes} MB.`;
     currentTarget.setCustomValidity(text);
-    show(file, text);
+    show(files, text);
   }
 
   const look = problem
@@ -75,6 +82,7 @@ export function FileField({ label, name, accept, hint, maxMegabytes }: Props) {
           type="file"
           name={name}
           accept={accept}
+          multiple={maxFiles > 1}
           required
           onChange={change}
           aria-describedby={[hint && `${id}-hint`, `${id}-file`].filter(Boolean).join(" ")}
@@ -92,9 +100,9 @@ export function FileField({ label, name, accept, hint, maxMegabytes }: Props) {
             </span>
           )}
           <span id={`${id}-file`} className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-medium break-all">{chosen?.name ?? "Choose a file"}</span>
+            <span className="line-clamp-2 font-medium break-all">{chosen?.name ?? (maxFiles > 1 ? "Choose files" : "Choose a file")}</span>
             <span className="block text-xs text-muted">
-              {chosen ? formatSize(chosen.size) : <span className="max-sm:hidden">or drop it here</span>}
+              {chosen ? formatSize(chosen.size) : <span className="max-sm:hidden">{maxFiles > 1 ? "or drop them here" : "or drop it here"}</span>}
             </span>
           </span>
           <span aria-hidden="true" className="shrink-0 rounded-md border border-field bg-white px-3 py-1.5 text-xs font-medium shadow-xs">

@@ -1,0 +1,23 @@
+"use server";
+
+import type { FormState } from "@/lib/form-state";
+import { emailTextSchema } from "@/lib/company-email";
+import { requireSemester } from "@/server/auth/viewer";
+import { saveForm, withMessage } from "@/server/save-form";
+import { saveEmailText } from "@/server/services/company-email";
+import { revalidatePath } from "next/cache";
+
+export async function saveText(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  return saveForm(emailTextSchema, Object.fromEntries(form), (text) => saveEmailText(semester.id, text, viewer.userId));
+}
+
+export async function resetText(semesterId: string): Promise<FormState> {
+  const { viewer, semester } = await requireSemester(semesterId);
+  const result = await withMessage(async (): Promise<FormState> => {
+    await saveEmailText(semester.id, null, viewer.userId);
+    return { saved: "The first text is back." };
+  });
+  revalidatePath("/", "layout");
+  return result;
+}

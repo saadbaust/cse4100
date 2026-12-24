@@ -125,6 +125,9 @@ export const semesters = pgTable(
     /** Typed before people could be chosen from the list. Used only until someone is chosen. */
     letterTeacher: text("letter_teacher"),
     letterTeacherTitle: text("letter_teacher_title"),
+    /** The email to the companies, with words such as {{company}}. Empty means: the first text of the app. */
+    emailSubject: text("email_subject"),
+    emailBody: text("email_body"),
     archivedAt: time("archived_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -199,7 +202,7 @@ export const courseAccess = pgTable(
   (table) => [primaryKey({ columns: [table.semesterId, table.userId] })],
 );
 
-/** Companies that a teacher has verified. */
+/** Companies that a teacher has verified, or that an admin has put together from several spellings. */
 export const companies = pgTable(
   "companies",
   {
@@ -407,7 +410,7 @@ export const files = pgTable(
   "files",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    kind: text("kind", { enum: ["test", "id-card"] }).notNull(),
+    kind: text("kind", { enum: ["test", "id-card", "photo", "marking", "presentation"] }).notNull(),
     semesterId: uuid("semester_id")
       .notNull()
       .references(() => semesters.id),
@@ -420,6 +423,8 @@ export const files = pgTable(
     name: text("name").notNull(),
     mimeType: text("mime_type").notNull(),
     size: integer("size").notNull(),
+    /** The number of a photo. Always 1 for a file that a team has only once. */
+    slot: integer("slot"),
     /** Empty until the form that belongs to the file is sent. */
     teamId: uuid("team_id").references(() => teams.id),
     /** Empty while the browser is still sending the file. */
@@ -429,6 +434,8 @@ export const files = pgTable(
   (table) => [
     index("files_semester").on(table.semesterId, table.kind),
     uniqueIndex("files_one_id_card_per_team").on(table.teamId).where(sql`${table.kind} = 'id-card'`),
+    // Two uploads at the same moment can't take the same place.
+    uniqueIndex("files_one_per_place").on(table.teamId, table.kind, table.slot).where(sql`${table.checkedAt} IS NOT NULL`),
   ],
 );
 
