@@ -59,8 +59,8 @@ test("a team of four registers, with names as difficult as they can be", async (
   await expect(leader.getByText(`<b>Bold</b> & "Quoted" {{group}}`)).toBeVisible();
   await noProblems(leader);
   const values = {
-    "Your phone number": "+880 1000 000000", "Company name": `Company ${LONG}`, "Company address": "Invented Road 1", "HR or contact person": "O'Contact রহিম",
-    "Designation": "HR Manager", "Official email": "hr@example.test", "Company phone": "01000000000", "Type of work": "Web", "Start date": "2031-01-10", "End date": "2031-02-10",
+    "Your phone number": "+880 1000 000000", "Company name": `Company ${LONG}`, "Company address": "Invented Road 1", "Name of the HR officer or responsible person": "O'Contact রহিম",
+    "Job title of this person": "HR Manager", "Email address of the company": "hr@example.test", "Phone number of the company": "01000000000", "Work that your team will do there": "Web", "Start date": "2031-01-10", "End date": "2031-02-10",
   };
   for (const [label, value] of Object.entries(values)) await leader.getByLabel(label, { exact: true }).fill(value);
   await leader.getByLabel("Photo of your own student ID card").setInputFiles(photo);
@@ -100,7 +100,7 @@ test("a student who goes alone registers with the keyboard only", async () => {
   await tabTo(card);
   await card.setInputFiles(photo);
   for (const [label, text] of Object.entries({
-    "Company name": "Solo Company", "Company address": "Road 2", "HR or contact person": "Contact", "Designation": "HR", "Official email": "hr@example.test", "Company phone": "01000000000", "Type of work": "Web",
+    "Company name": "Solo Company", "Company address": "Road 2", "Name of the HR officer or responsible person": "Contact", "Job title of this person": "HR", "Email address of the company": "hr@example.test", "Phone number of the company": "01000000000", "Work that your team will do there": "Web",
   })) await type(label, text);
   // A date field takes the month, the day and the year one after the other.
   await type("Start date", "01102031");

@@ -36,10 +36,24 @@ export function PlacementFields({ values, titles }: Props) {
         <Field label="Website (optional)" name="website" defaultValue={values?.website ?? ""} inputMode="url" autoCapitalize="none" maxLength={200} />
         <Field label="Company address" name="address" defaultValue={values?.address ?? ""} autoComplete="off" required maxLength={300} />
         <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="HR or contact person" name="contactName" defaultValue={values?.contactName ?? ""} autoComplete="off" required maxLength={120} />
-        <Field label="Designation" name="contactDesignation" defaultValue={values?.contactDesignation ?? ""} autoComplete="off" required maxLength={120} />
         <Field
-          label="Official email"
+          label="Name of the HR officer or responsible person"
+          hint="Write a person's name here, not a phone number."
+          name="contactName" defaultValue={values?.contactName ?? ""}
+          autoComplete="off"
+          required
+          maxLength={120}
+        />
+        <Field
+          label="Job title of this person"
+          hint="For example: HR Manager."
+          name="contactDesignation" defaultValue={values?.contactDesignation ?? ""}
+          autoComplete="off"
+          required
+          maxLength={120}
+        />
+        <Field
+          label="Email address of the company"
           hint="We write to the company at this address, so check it carefully."
           name="contactEmail" defaultValue={values?.contactEmail ?? ""}
           type="email"
@@ -47,9 +61,17 @@ export function PlacementFields({ values, titles }: Props) {
           required
           maxLength={200}
         />
-        <Field label="Company phone" name="contactPhone" defaultValue={values?.contactPhone ?? ""} type="tel" autoComplete="off" required maxLength={25} />
+        <Field
+          label="Phone number of the company"
+          hint="The number of this person or of the office."
+          name="contactPhone" defaultValue={values?.contactPhone ?? ""}
+          type="tel"
+          autoComplete="off"
+          required
+          maxLength={25}
+        />
         </div>
-        <Field label="Type of work" hint="For example: web development or networking." name="typeOfWork" defaultValue={values?.typeOfWork ?? ""} required maxLength={200} />
+        <Field label="Work that your team will do there" hint="A few words, for example: web development or networking." name="typeOfWork" defaultValue={values?.typeOfWork ?? ""} required maxLength={200} />
       </FormPart>
 
       <FormPart title={titles[1]}>
