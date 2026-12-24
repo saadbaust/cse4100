@@ -187,7 +187,7 @@ test("a teacher sees the finished email first, then Gmail opens with the draft",
   await expect(popup).toContainText("owner@example.test");
   await expect(popup).toContainText("hr@example.test");
   await expect(popup).toContainText("Students for Saved Invented Company");
-  await expect(popup).toContainText("1. Invented Member 2 (ID 990102)");
+  await expect(popup).toContainText("1. Invented Member 2 - 990102");
   await noProblems(owner);
   await owner.context().route("https://mail.google.com/**", (route) => route.fulfill({ body: "Gmail" }));
   const tab = owner.context().waitForEvent("page");

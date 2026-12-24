@@ -1,7 +1,7 @@
 /** The words a teacher can use in the email to a company, and what they become. */
 export const EMAIL_WORDS = {
   contact: "Contact person",
-  designation: "Their designation",
+  designation: "Designation of the contact",
   company: "Company",
   address: "Address of the company",
   students: "List of the students",
@@ -10,18 +10,23 @@ export const EMAIL_WORDS = {
   end: "Last day",
   department: "Department",
   semester: "Semester",
-  teacher: "Your name",
-  teacher_title: "Your designation",
+  course_title: "Title of the app",
+  teacher: "Course teacher",
+  teacher_title: "Their designation",
+  teacher_phone: "Their phone number",
+  teacher_email: "Their email",
 } as const;
 export type EmailWord = keyof typeof EMAIL_WORDS;
 export type EmailText = { subject: string; body: string };
 
 /** A neutral text to start with. Teachers write their own. */
 export const FIRST_EMAIL: EmailText = {
-  subject: "Request for industrial attachment of our students ({{group}})",
-  body: `Dear {{contact}},
+  subject: "Request for {{course_title}} of our students ({{group}})",
+  body: `To
+HR,
+{{company}}
 
-I am writing on behalf of {{department}}. Our students complete an industrial attachment as part of their degree, and the following students would like to do it at {{company}}:
+I am writing on behalf of {{department}}. Our students complete an industrial attachment as part of their degree, and the following students would like to do it at your company:
 
 {{students}}
 
@@ -34,18 +39,22 @@ Thank you for your support.
 Kind regards,
 {{teacher}}
 {{teacher_title}}
-{{department}}`,
+{{department}}
+Contact No: {{teacher_phone}}
+Email: {{teacher_email}}`,
 };
 
 export const WORD = /\{\{\s*([^{}]*?)\s*\}\}/g;
+
+/** A line with one word and nothing else, or with a short label such as "Contact No: {{teacher_phone}}". Without a value, it is left out. */
+const LINE = /^[ \t]*(?:[^\n{}:]{1,30}:)?[ \t]*\{\{\s*([^{}]*?)\s*\}\}[ \t]*(?:\n|$)/gm;
 
 export function fillEmail({ subject, body }: EmailText, values: Record<EmailWord, string>): EmailText {
   const isEmpty = (word: string) => !values[word.toLowerCase() as EmailWord];
   const fill = (text: string) => text.replace(WORD, (_whole, word: string) => values[word.toLowerCase() as EmailWord] ?? "");
   return {
     subject: fill(subject).replace(/\s+/g, " ").trim(),
-    // A line that holds only a missing value, such as a designation, is left out.
-    body: fill(body.replace(/^[ \t]*\{\{\s*([^{}]*?)\s*\}\}[ \t]*(?:\n|$)/gm, (line, word: string) => (isEmpty(word) ? "" : line))).replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(),
+    body: fill(body.replace(LINE, (line, word: string) => (isEmpty(word) ? "" : line))).replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(),
   };
 }
 

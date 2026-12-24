@@ -2,7 +2,7 @@ import { zipSync } from "fflate";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/server/db";
-import { activityLog, companies, files, semesters, teamPlacements, teams } from "@/server/db/schema";
+import { activityLog, companies, files, semesters, semesterTeachers, staff, teamPlacements, teams } from "@/server/db/schema";
 import type { Viewer } from "@/server/services/accounts";
 import { listCompanies, mergeCompanies } from "@/server/services/companies";
 import { getEmailText, listCompanyEmails, saveEmailText } from "@/server/services/company-email";
@@ -171,7 +171,7 @@ describe("the email to a company", () => {
     expect(emails).toHaveLength(2);
     expect(emails[0]).toMatchObject({
       group: "Group 01", to: "hr@example.test", subject: "Group 01 for Invented Company", emailedAt: null,
-      body: "Dear Contact,\n1. O'Invented রহিম (ID 990001)\n2. Invented Student 2 (ID 990002)\n10 Jan 2031\nowner",
+      body: "Dear Contact,\n1. O'Invented রহিম - 990001\n2. Invented Student 2 - 990002\n10 Jan 2031\nowner",
     });
     expect(emails[1]).toMatchObject({ group: "Group 02", company: "", to: "" });
     const next = await createSemester(
@@ -183,6 +183,22 @@ describe("the email to a company", () => {
     await setLocked(semester.id, true, owner.userId);
     await expect(saveEmailText(semester.id, null, owner.userId)).rejects.toThrow("locked");
   });
+});
+
+it("signs the email as the course teacher of the semester, whoever sends it", async () => {
+  await approved("a", 0);
+  const [first, second] = [await person("first", "teacher"), await person("second", "teacher")];
+  const contact = { designation: "Lecturer", phone: "01000000009", showPhone: false };
+  await getDb().update(staff).set({ ...contact, displayName: "First Teacher" }).where(eq(staff.userId, first.userId));
+  await getDb().insert(semesterTeachers).values([second, first].map(({ userId }) => ({ semesterId: semester.id, userId })));
+  await saveEmailText(semester.id, { subject: "x", body: "To\nHR,\n{{company}}\n\n{{teacher}}\n{{teacher_title}}\nContact No: {{teacher_phone}}\nEmail: {{teacher_email}}" }, owner.userId);
+  const body = async (viewer: Viewer) => (await listCompanyEmails((await getDb().select().from(semesters))[0]!, viewer))[0]!.body.split("\n\n")[1];
+  // The number is hidden, so only its owner uses it.
+  expect(await body(owner)).toBe("First Teacher\nLecturer\nEmail: first@example.test");
+  expect(await body(first)).toBe("First Teacher\nLecturer\nContact No: 01000000009\nEmail: first@example.test");
+  expect(await body(second)).toBe("second\nEmail: second@example.test");
+  await getDb().update(staff).set({ showPhone: true }).where(eq(staff.userId, first.userId));
+  expect(await body(owner)).toContain("Contact No: 01000000009");
 });
 
 describe("companies", () => {

@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/dates";
 import { NO_COMPANY } from "@/lib/groups";
 import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
-import { getEmailText, listCompanyEmails } from "@/server/services/company-email";
+import { getEmailSigner, getEmailText, listCompanyEmails } from "@/server/services/company-email";
 import { markStep } from "../teams/actions";
 import { resetText, saveText } from "./actions";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Emails" };
 
 export default async function EmailsPage({ params }: PageProps<"/admin/s/[semester]/emails">) {
   const { viewer, semester } = await requireSemester((await params).semester);
-  const emails = await listCompanyEmails(semester, viewer);
+  const [emails, signer] = await Promise.all([listCompanyEmails(semester, viewer), getEmailSigner(semester, viewer)]);
   const text = getEmailText(semester);
   const canEdit = !semester.archivedAt;
   return (
@@ -100,8 +100,19 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
               </div>
             ))}
           </dl>
+          <p>
+            {signer ? (
+              <>
+                Signed by <strong>{[signer.name, signer.title].filter(Boolean).join(", ")}</strong>
+                {signer.phone ? `, ${signer.phone}` : ". No phone number is shown"}.
+              </>
+            ) : (
+              "No course teacher is assigned to this semester, so the emails are signed with your name."
+            )}
+          </p>
+          <p className="text-xs text-muted">Teachers enter their designation and phone number themselves, when they press their name at the top.</p>
           <Link href="/admin/contact" className={linkClass}>
-            Change your name or designation
+            My contact details
           </Link>
           {canEdit && semester.emailBody && (
             <ActionForm action={resetText.bind(null, semester.id)} submit="Put the first text back" confirm="Replace your text with the first text of the app?" look="quiet" />
