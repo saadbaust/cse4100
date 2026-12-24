@@ -12,7 +12,7 @@ This repository holds **code only**. A new deployment starts empty, and all data
 - [Progress](docs/PROGRESS.md) and [what is left](docs/TODO.md)
 - [Review](docs/REVIEW.md)
 
-The empty forms that the app fills in are in [`forms/`](forms). Download a changed file from there and upload it in the app, under Printed forms.
+The empty forms that the app fills in are in [`forms/`](forms). A changed file is used after the next deployment. There is no upload in the app.
 
 ## Development
 

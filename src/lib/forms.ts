@@ -5,24 +5,28 @@ const teamWords = ["date", "group", "company", "address", "contact", "designatio
 
 const signers = ["teacher", "teacher_title", "head", "head_title"] as const;
 
+/** The empty Word files are in the folder "forms". Only these words are filled in, and a test checks that the files use no others. */
 export const FORMS = {
   letter: {
+    file: "1-Application-Letter.docx",
     title: "Application letter",
-    hint: "One for each team, printed on the pad. Word file with {{students}} where the names belong.",
+    hint: "One for each team, printed on the pad.",
     button: "Application letter",
     words: ["students", ...signers, ...teamWords],
     needs: "students",
   },
   marks: {
+    file: "2-Mark-Sheet.docx",
     title: "Mark sheet",
-    hint: "One for each student, printed on the pad. Word file with {{student}} where the name belongs.",
+    hint: "One for each student, printed on the pad.",
     button: "Mark sheets, one for each student",
     words: ["student", "student_id", "semester", "course_title", "course_code", "coordinator", "coordinator_title", ...teamWords],
     needs: "student",
   },
   rubrics: {
+    file: "3-Rubrics-Page.docx",
     title: "Rubrics page",
-    hint: "The same for everyone, printed on normal paper. Word or PDF file. The app does not change it.",
+    hint: "The same for everyone, printed on normal paper.",
     button: "Rubrics page",
     words: [],
     needs: null,

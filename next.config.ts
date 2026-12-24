@@ -4,6 +4,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Sends the title inside the page. Next.js would otherwise add it a moment later.
   htmlLimitedBots: /.*/,
+  // Vercel takes only files that the code imports. The empty forms are read while the app runs.
+  outputFileTracingIncludes: { "/api/forms/**": ["./forms/*.docx"] },
   // Vercel refuses requests above 4.5 MB. The forms allow files up to 4 MB.
   experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
   headers: async () => [

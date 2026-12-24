@@ -16,7 +16,7 @@ import { requireSemester } from "@/server/auth/viewer";
 import { type ChangeRequest, listRequests } from "@/server/services/change-requests";
 import { type CompanyEmail, listCompanyEmails } from "@/server/services/company-email";
 import { listTeamFiles } from "@/server/services/team-files";
-import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
+import { getSigners, missingSigners } from "@/server/services/forms";
 import { findTeam, groupName, NO_COMPANY } from "@/server/services/teams";
 import { acceptRequest, approve, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
 
@@ -187,9 +187,8 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
   const found = await findTeam(semester.id, (await params).team);
   if (!found) notFound();
   const { team, placement, members, leader, login, idCard, conflicts, notes, history, knownCompany } = found;
-  const [requests, forms, signers, uploads, emails] = await Promise.all([
+  const [requests, signers, uploads, emails] = await Promise.all([
     listRequests(team.id),
-    listFormFiles(semester.id),
     getSigners(semester),
     listTeamFiles(team.id),
     listCompanyEmails(semester, viewer, team.id),
@@ -227,7 +226,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           <Card className="space-y-4">
             <h2 className="text-base font-semibold">Forms to print</h2>
             <p className="text-muted">Print the letter and the mark sheets on the pad. Print the rubrics page on normal paper, one for each student.</p>
-            <FormDownloads semesterId={semester.id} team={team.id} kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} canUpload={viewer.isAdmin} />
+            <FormDownloads semesterId={semester.id} team={team.id} missing={missingSigners(signers)} canEnter={viewer.isAdmin} />
           </Card>
         </>
       )}

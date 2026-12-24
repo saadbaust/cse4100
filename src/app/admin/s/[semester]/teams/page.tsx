@@ -9,7 +9,7 @@ import { formatDate, formatDay } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
 import { missingFiles, TEAM_FILE_KINDS } from "@/lib/team-files";
 import { requireSemester } from "@/server/auth/viewer";
-import { getSigners, listFormFiles, missingSigners } from "@/server/services/forms";
+import { getSigners, missingSigners } from "@/server/services/forms";
 import { countAssigned, groupName, listTeams, NO_COMPANY, TEAM_FILTERS, type TeamFilter } from "@/server/services/teams";
 import { reject } from "./actions";
 
@@ -37,10 +37,10 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
   const query = await searchParams;
   const search = typeof query.q === "string" ? query.q.trim() : "";
   const filter = TEAM_FILTERS.find((name) => name === query.show) ?? "all";
-  const [teams, approved, count, forms, signers] = await Promise.all([
+  const [teams, approved, count, signers] = await Promise.all([
     listTeams(semester.id, filter, search),
     listTeams(semester.id, "approved"),
-    countAssigned(semester.id), listFormFiles(semester.id), getSigners(semester)]);
+    countAssigned(semester.id), getSigners(semester)]);
   const canEdit = !semester.archivedAt;
   const withoutCompany = approved.filter((team) => !team.companyName).map((team) => groupName(team.groupNumber!));
   const canReject = canEdit && teams.some((team) => team.status === "pending");
@@ -160,7 +160,7 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
           {withoutCompany.length > 0 && (
             <Message tone="warning">Not in the letters, because the company is missing: {withoutCompany.join(", ")}.</Message>
           )}
-          <FormDownloads semesterId={semester.id} team="all" kinds={forms.map(({ kind }) => kind)} missing={missingSigners(signers)} canUpload={viewer.isAdmin} />
+          <FormDownloads semesterId={semester.id} team="all" missing={missingSigners(signers)} canEnter={viewer.isAdmin} />
         </Card>
       )}
 

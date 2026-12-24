@@ -1,13 +1,14 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { placementSchema } from "@/lib/registration";
+import type { FormKind } from "@/lib/forms";
 import { getDb } from "@/server/db";
 import { semesters, semesterTeachers, staff, teamPlacements } from "@/server/db/schema";
 import type { Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, listRequests } from "@/server/services/change-requests";
-import { asPdf, fillForms, listFormFiles, readFormFile, saveFormFile, saveHead, saveLetterTeacher } from "@/server/services/forms";
+import { asPdf, emptyForm, fillForms, saveHead, saveLetterTeacher } from "@/server/services/forms";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
-import { setLocked, createSemester, semesterSchema } from "@/server/services/semesters";
+import { setLocked } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
 import { approveTeam, listTeams, undoApproval } from "@/server/services/teams";
 import { updateAppDetails } from "@/server/services/settings";
@@ -17,6 +18,12 @@ import { drive } from "../support/fake-drive";
 import "../support/fake-google";
 import { form, leader, person, prepareSemester, quickPhoto, semester } from "../support/registration";
 
+const simple = new Map<FormKind, Buffer>();
+vi.mock("@/server/form-files", async (original) => {
+  const real = await original<typeof import("@/server/form-files")>();
+  return { readForm: async (kind: FormKind) => simple.get(kind) ?? real.readForm(kind) };
+});
+
 let database: Awaited<ReturnType<typeof useTestDatabase>>;
 let admin: Viewer;
 beforeAll(async () => {
@@ -25,7 +32,7 @@ beforeAll(async () => {
 afterAll(async () => database.drop());
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  await getDb().execute(sql`TRUNCATE form_files, app_settings CASCADE`);
+  await getDb().execute(sql`TRUNCATE app_settings CASCADE`);
   await prepareSemester();
   admin = await person("owner", "super");
 });
@@ -105,12 +112,14 @@ describe("steps", () => {
 describe("printed forms", () => {
   const letter = makeWord([["{{date}}"], ["{{company}}, {{address}}"], ["I recommend {{stu", "dents}} for training."]]);
   const marks = makeWord([["Name: {{student}}"], ["ID: ____"]]);
-  const save = (kind: Parameters<typeof saveFormFile>[1], data: Buffer) => saveFormFile(semester.id, kind, { name: `${kind}.docx`, data }, admin.userId);
+  /** Uses a simple form instead of the real one, so that the tests can read what was filled in. */
+  const use = (kind: FormKind, data: Buffer) => simple.set(kind, data);
+  beforeEach(() => simple.clear());
 
   it("fill the letter once for a team, and the mark sheet once for each student", async () => {
     const team = await approved("a", 0, [1, 2], { company: { kind: "new", name: "A & B <Ltd>", website: "", address: "Road 1" } });
-    await save("letter", letter);
-    await save("marks", marks);
+    use("letter", letter);
+    use("marks", marks);
     const fresh = (await getDb().select().from(semesters))[0]!;
     const filled = (await fillForms(fresh, "letter", team.id))!;
     expect(filled.name).toBe("Group 01 - Application letter.docx");
@@ -127,7 +136,7 @@ describe("printed forms", () => {
 
   it("fill the ID, the semester, the course and the first course teacher into the mark sheet", async () => {
     const team = await approved("a", 0);
-    await save("marks", makeWord([["{{student}} {{student_id}}"], ["{{semester}}, {{course_title}}, {{course_code}}"], ["{{coordinator}}, {{coordinator_title}}"]]));
+    use("marks", makeWord([["{{student}} {{student_id}}"], ["{{semester}}, {{course_title}}, {{course_code}}"], ["{{coordinator}}, {{coordinator_title}}"]]));
     await updateAppDetails({ title: "Invented Course", department: "" }, admin.userId);
     const filled = async () => readWord((await fillForms((await getDb().select().from(semesters))[0]!, "marks", team.id))!.data);
     // Without a teacher, the line can be filled in by hand.
@@ -143,7 +152,7 @@ describe("printed forms", () => {
 
   it("take the course teacher of the semester and the Head from the settings", async () => {
     const team = await approved("a", 0);
-    await save("letter", makeWord([["{{students}}"], ["{{teacher}}, {{teacher_title}}"], ["{{head}}, {{head_title}}"]]));
+    use("letter", makeWord([["{{students}}"], ["{{teacher}}, {{teacher_title}}"], ["{{head}}, {{head_title}}"]]));
     const signed = async () => readWord((await fillForms((await getDb().select().from(semesters))[0]!, "letter", team.id))!.data).slice(1);
     await expect(signed()).rejects.toThrow("the name of the course teacher, the designation of the course teacher, the name of the Head");
 
@@ -171,8 +180,8 @@ describe("printed forms", () => {
   });
 
   it("fill one file for all groups, and become a PDF without leaving anything in Drive", async () => {
-    await save("letter", letter);
-    await save("marks", marks);
+    use("letter", letter);
+    use("marks", marks);
     await approved("a", 0, [1]);
     await approved("b", 2, [], { company: { kind: "new", name: "Blue Labs", website: "", address: "R" } });
     const all = (await fillForms(semester, "letter", "all"))!;
@@ -193,8 +202,8 @@ describe("printed forms", () => {
 
   it("exist only for approved teams of this semester", async () => {
     const team = await approved("a", 0);
-    expect(await fillForms(semester, "letter", team.id)).toBeNull();
-    await save("letter", letter);
+    use("letter", letter);
+    expect(await fillForms(semester, "letter", team.id)).not.toBeNull();
     const [other] = await getDb().insert(semesters).values({ name: "Other", courseCode: "OTHER 1" }).returning();
     expect(await fillForms(other!, "letter", team.id)).toBeNull();
     expect(await fillForms(semester, "letter", "not-an-id")).toBeNull();
@@ -202,20 +211,17 @@ describe("printed forms", () => {
     expect(await fillForms(semester, "letter", team.id)).toBeNull();
   });
 
-  it("refuse a file that the app could not fill in", async () => {
-    await expect(save("letter", makeWord([["No words"]]))).rejects.toThrow("{{students}}");
-    await expect(save("letter", makeWord([["{{students}} {{nonsense}}"]]))).rejects.toThrow("{{nonsense}}");
-    await expect(save("marks", Buffer.from("%PDF-1.7"))).rejects.toThrow("not a Word file");
-    await save("rubrics", Buffer.from("%PDF-1.7 invented"));
-    expect(await readFormFile(semester.id, "rubrics")).toMatchObject({ mimeType: "application/pdf" });
-  });
-
-  it("are copied to a new semester", async () => {
-    await save("letter", letter);
-    const values = semesterSchema.parse({
-      name: "Next", courseCode: "XYZ 1234", registrationOpensAt: "", registrationClosesAt: "", documentsDueAt: "", registrationSwitch: "closed", registrationsPerHour: "30",
-    });
-    const id = await createSemester(values, admin.userId);
-    expect(await listFormFiles(id)).toMatchObject([{ kind: "letter", name: "letter.docx" }]);
+  it("come from the folder of the app, and the real ones can be filled in", async () => {
+    const team = await approved("a", 0, [1]);
+    await saveHead({ name: "Dr. Invented Head", title: "Professor" }, admin.userId);
+    const teacher = await person("teacher", "teacher");
+    await getDb().update(staff).set({ displayName: "Invented Teacher", designation: "Lecturer" }).where(eq(staff.userId, teacher.userId));
+    await getDb().insert(semesterTeachers).values({ semesterId: semester.id, userId: teacher.userId });
+    const text = async (kind: "letter" | "marks") => readWord((await fillForms(semester, kind, team.id))!.data).join("\n");
+    for (const word of ["O'Invented রহিম (ID 990001), Invented Student 2 (ID 990002)", "Invented Company", "Invented Teacher", "Dr. Invented Head"]) expect(await text("letter")).toContain(word);
+    const marks = await text("marks");
+    for (const word of ["Student ID: 990001", "Student ID: 990002", "Semester: Invented", "Course Code: XYZ 1234", "Coordinator: Invented Teacher", "Designation: Lecturer"]) expect(marks).toContain(word);
+    expect((await text("letter")) + marks).not.toContain("{{");
+    expect(await emptyForm("rubrics")).toMatchObject({ name: "3-Rubrics-Page.docx" });
   });
 });

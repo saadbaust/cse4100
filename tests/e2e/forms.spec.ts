@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { makeWord, readWord } from "../support/docx";
+import { readWord } from "../support/docx";
 import { people, semesters } from "../support/invented";
 import { noProblems } from "./no-problems";
 import { passUploads, signIn } from "./sign-in";
@@ -13,9 +13,6 @@ const baseURL = "http://localhost:3108";
 const semester = `/admin/s/${semesters.assigned.id}`;
 const settings = `/admin/semesters/${semesters.assigned.id}`;
 const newPage = async (browser: Browser) => (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
-const word = (name: string, text: string[]) => ({
-  name, mimeType: "application/octet-stream", buffer: makeWord(text.map((row) => [row])),
-});
 
 test.beforeAll(async ({ browser }) => {
   [owner, leader] = [await newPage(browser), await newPage(browser)];
@@ -79,25 +76,11 @@ test("a large text field can't be changed before the page works, so no typed tex
   await expect(owner.locator("textarea").first()).not.toHaveAttribute("readonly");
 });
 
-test("forms are uploaded once and filled in for each team", async () => {
-  await openTeam("990101");
-  await expect(owner.getByText("Not uploaded yet:")).toBeVisible();
-  await owner.getByRole("link", { name: "Upload the files" }).click();
-  await expect(owner.getByRole("heading", { level: 1, name: "Printed forms" })).toBeVisible();
-  const files = owner.locator('input[type="file"]');
-  const save = (n: number) => owner.getByRole("button", { name: "Save file" }).nth(n).click();
-  await files.nth(0).setInputFiles(word("letter.docx", ["No words"]));
-  await save(0);
-  await expect(owner.getByText("The file must contain {{students}}")).toBeVisible();
-  await files.nth(0).setInputFiles(word("letter.docx", ["To {{company}}", "I recommend {{students}}.", "{{teacher}}, {{teacher_title}}", "{{head}}, {{head_title}}"]));
-  await save(0);
-  await expect(owner.getByRole("link", { name: "letter.docx" })).toBeVisible();
-  await files.nth(1).setInputFiles(word("marks.docx", ["Name: {{student}}"]));
-  await save(1);
-  await expect(owner.getByRole("link", { name: "marks.docx" })).toBeVisible();
-  await files.nth(2).setInputFiles(word("rubrics.docx", ["Rubrics for everyone"]));
-  await save(2);
-  await expect(owner.getByRole("link", { name: "rubrics.docx" })).toBeVisible();
+test("the forms of the app are filled in for each team, and nothing has to be uploaded", async () => {
+  await owner.goto(`${settings}/forms`);
+  await expect(owner.locator('input[type="file"]')).toHaveCount(0);
+  const [empty] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: "Mark sheet" }).click()]);
+  expect(empty.suggestedFilename()).toBe("2-Mark-Sheet.docx");
   await noProblems(owner);
 
   await openTeam("990101");
@@ -105,15 +88,14 @@ test("forms are uploaded once and filled in for each team", async () => {
     const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: `Word of ${name}` }).click()]);
     return { name: file.suggestedFilename(), text: readWord(readFileSync(await file.path())).filter(Boolean) };
   };
-  expect(await download("Application letter")).toEqual({
-    name: "Group 01 - Application letter.docx",
-    text: ["To Saved Invented Company", "I recommend Invented Member 1 (ID 990101), Invented Member 11 (ID 990111).", "Invented Signer, Lecturer", "Dr. Invented Head, Professor and Head"],
-  });
-  expect(await download("Mark sheets, one for each student")).toEqual({
-    name: "Group 01 - Mark sheet.docx",
-    text: ["Name: Invented Member 1", "Name: Invented Member 11"],
-  });
-  expect(await download("Rubrics page")).toEqual({ name: "rubrics.docx", text: ["Rubrics for everyone"] });
+  const letter = await download("Application letter");
+  expect(letter.name).toBe("Group 01 - Application letter.docx");
+  for (const text of ["Saved Invented Company", "I recommend Invented Member 1 (ID 990101), Invented Member 11 (ID 990111) for", "Invented Signer", "Dr. Invented Head"]) expect(letter.text.join("\n")).toContain(text);
+  const marks = await download("Mark sheets, one for each student");
+  expect(marks.name).toBe("Group 01 - Mark sheet.docx");
+  expect(marks.text.filter((line) => line.startsWith("Student ID:"))).toEqual(["Student ID: 990101", "Student ID: 990111"]);
+  expect(marks.text).toContain("Semester: Invented Winter");
+  expect((await download("Rubrics page")).name).toBe("3-Rubrics-Page.docx");
 });
 
 test("the forms of all groups come in one file, also as PDF", async () => {
@@ -125,7 +107,7 @@ test("the forms of all groups come in one file, also as PDF", async () => {
     return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
   };
   const word = await download("Word of Mark sheets, one for each student");
-  expect(readWord(word.data).filter(Boolean)).toHaveLength(4);
+  expect(readWord(word.data).filter((line) => line.startsWith("Student Name:"))).toHaveLength(4);
   const pdf = await download("PDF of Application letter");
   expect(pdf.name).toBe("All groups - Application letter.pdf");
   expect(pdf.data.toString()).toMatch(/^%PDF/);

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { sameCode, simplifyCode } from "@/lib/course-code";
 import { fromDhakaInput } from "@/lib/dates";
 import { getDb, type Transaction } from "@/server/db";
-import { courseAccess, driveFolders, files, formFiles, importantDates, semesters, semesterTeachers, staff, studentLocks, students, teams, users } from "@/server/db/schema";
+import { courseAccess, driveFolders, files, importantDates, semesters, semesterTeachers, staff, studentLocks, students, teams, users } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { trashFolder } from "./drive-folders";
@@ -112,17 +112,11 @@ export async function suggestedSettings(): Promise<Pick<Semester, "courseCode" |
   return { courseCode: last?.courseCode ?? "", registrationsPerHour: last?.registrationsPerHour ?? 100 };
 }
 
-/** A new semester starts with the printed forms of the last one. */
-async function copyForms(tx: Transaction, from: string, to: string) {
-  await tx.execute(sql`INSERT INTO ${formFiles} (semester_id, kind, name, mime_type, data)
-    SELECT ${to}, kind, name, mime_type, data FROM ${formFiles} WHERE semester_id = ${from}`);
-}
-
 export async function createSemester(values: SemesterValues, userId: string): Promise<string> {
   return getDb()
     .transaction(async (tx) => {
       const [last] = await tx
-        .select({ id: semesters.id, emailSubject: semesters.emailSubject, emailBody: semesters.emailBody })
+        .select({ emailSubject: semesters.emailSubject, emailBody: semesters.emailBody })
         .from(semesters)
         .orderBy(desc(semesters.createdAt))
         .limit(1);
@@ -130,7 +124,6 @@ export async function createSemester(values: SemesterValues, userId: string): Pr
         .insert(semesters)
         .values({ ...values, emailSubject: last?.emailSubject, emailBody: last?.emailBody })
         .returning({ id: semesters.id });
-      if (last) await copyForms(tx, last.id, row!.id);
       await logActivity(tx, "Created a semester", userId, { semesterId: row!.id, detail: values.name });
       return row!.id;
     })
