@@ -23,9 +23,9 @@ All of this is under **Admin settings**.
 
 ## Start a semester
 
-1. **Semesters:** enter the name, the code for the leaders and the dates, and press **Create semester**. The printed forms and the email text are copied from the last semester.
+1. **Semesters:** enter the name, the code for the leaders and the dates, and press **Create semester**. The email text is copied from the last semester.
 2. Open it and assign the course teachers.
-3. **Printed forms:** check the three files, and choose who signs the letter.
+3. **Printed forms:** look at the three forms, and choose who signs the letter.
 4. Go to **Semesters** at the top, open the semester, then **Students**, and upload the list. The app shows what is new and what changes before it saves.
 5. Try it: register one team with another Gmail account, approve it, print one letter on the pad, then delete the team.
 6. Give the code to the leaders.

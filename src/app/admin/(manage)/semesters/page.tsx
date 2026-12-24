@@ -25,7 +25,7 @@ export default async function ManageSemestersPage() {
         <ActionForm action={create} submit="Create semester" clearAfterSaving>
           <SemesterFields values={suggested} />
         </ActionForm>
-        <p className="mt-3 text-xs text-muted">The code, the hourly limit and the printed forms are copied from the last semester.</p>
+        <p className="mt-3 text-xs text-muted">The code, the hourly limit and the email text are copied from the last semester.</p>
       </Card>
 
       <ul className="space-y-5">
@@ -69,7 +69,7 @@ export default async function ManageSemestersPage() {
                     <summary className={`${linkClass} cursor-pointer text-error!`}>Delete this semester</summary>
                     <div className="space-y-3 pt-3">
                       <p className="max-w-3xl">
-                        This deletes its students, teams, dates and printed forms from the app for ever. Its folder in Google Drive goes to
+                        This deletes its students, teams and dates from the app for ever. Its folder in Google Drive goes to
                         the trash, where Google keeps it for 30 days.
                       </p>
                       <ActionForm action={remove.bind(null, semester.id)} submit="Delete for ever" busy="Deleting…" look="danger" inline>

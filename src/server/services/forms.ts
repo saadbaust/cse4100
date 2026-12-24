@@ -2,11 +2,12 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDay, toDhakaInput } from "@/lib/dates";
-import { cleanName, realFileType } from "@/lib/files";
+import { cleanName } from "@/lib/files";
 import { FORMS, type FormKind, type Signer } from "@/lib/forms";
 import { getDb } from "@/server/db";
-import { appSettings, formFiles, semesters, semesterTeachers, staff, students, teamMembers, teamPlacements, teams, users } from "@/server/db/schema";
+import { appSettings, semesters, semesterTeachers, staff, students, teamMembers, teamPlacements, teams, users } from "@/server/db/schema";
 import { fillWordFile, wordsInWordFile } from "@/server/docx";
+import { readForm } from "@/server/form-files";
 import { convertToPdf } from "@/server/google/drive";
 import { logActivity } from "./activity";
 import { UserError } from "./errors";
@@ -17,33 +18,6 @@ import { groupName } from "./teams";
 
 const PDF = "application/pdf";
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-export async function listFormFiles(semesterId: string) {
-  return getDb()
-    .select({ kind: formFiles.kind, name: formFiles.name, updatedAt: formFiles.updatedAt })
-    .from(formFiles)
-    .where(eq(formFiles.semesterId, semesterId));
-}
-
-export async function saveFormFile(semesterId: string, kind: FormKind, file: { name: string; data: Buffer }, userId: string) {
-  const { words, needs, title } = FORMS[kind];
-  const isPdf = kind === "rubrics" && realFileType(file.data) === "application/pdf";
-  if (!isPdf) {
-    const used = wordsInWordFile(file.data);
-    const wrong = used.find((word) => !(words as readonly string[]).includes(word));
-    if (wrong !== undefined) throw new UserError(`The app does not know {{${wrong}}}. Use only the words in the list.`);
-    if (needs && !used.includes(needs)) throw new UserError(`The file must contain {{${needs}}}, so that the app knows where to write.`);
-  }
-  const values = { name: cleanName(file.name, 120), mimeType: isPdf ? "application/pdf" : WORD, data: file.data };
-  await getDb().transaction(async (tx) => {
-    await requireEditable(tx, semesterId);
-    await tx
-      .insert(formFiles)
-      .values({ semesterId, kind, ...values })
-      .onConflictDoUpdate({ target: [formFiles.semesterId, formFiles.kind], set: { ...values, updatedAt: new Date() } });
-    await logActivity(tx, "Changed a printed form", userId, { semesterId, detail: title });
-  });
-}
 
 /** For the letters of one semester. Null means: the first course teacher assigned to it. */
 export async function saveLetterTeacher(semesterId: string, personId: string | null, userId: string) {
@@ -102,14 +76,8 @@ export function missingSigners({ teacher, head }: Pick<Awaited<ReturnType<typeof
 
 export type Download = { name: string; mimeType: string; data: Uint8Array };
 
-/** The file as it was uploaded. */
-export async function readFormFile(semesterId: string, kind: FormKind): Promise<Download | null> {
-  const [file] = await getDb()
-    .select({ name: formFiles.name, mimeType: formFiles.mimeType, data: formFiles.data })
-    .from(formFiles)
-    .where(and(eq(formFiles.semesterId, semesterId), eq(formFiles.kind, kind)));
-  return file ?? null;
-}
+/** The empty form. */
+export const emptyForm = async (kind: FormKind): Promise<Download> => ({ name: FORMS[kind].file, mimeType: WORD, data: await readForm(kind) });
 
 /** 23-12-2026, the way letters are dated. */
 const letterDate = (now = new Date()) => toDhakaInput(now).slice(0, 10).split("-").reverse().join("-");
@@ -129,7 +97,7 @@ export async function fillForms(semester: Semester, kind: "letter" | "marks", te
       .innerJoin(teamPlacements, and(eq(teamPlacements.teamId, teams.id), teamPlacements.isActive))
       .where(isApproved)
       .orderBy(asc(teams.groupNumber)),
-    readFormFile(semester.id, kind),
+    readForm(kind),
     db
       .select({ teamId: teamMembers.teamId, name: students.name, studentId: students.studentId })
       .from(teamMembers)
@@ -140,11 +108,11 @@ export async function fillForms(semester: Semester, kind: "letter" | "marks", te
     getSigners(semester),
     getAppIdentity(),
   ]);
-  if (found.length === 0 || !file) return null;
+  if (found.length === 0) return null;
   // A letter needs somebody to write to. The page says which groups are left out.
   const rows = kind === "letter" ? found.filter(({ placement }) => placement.companyName) : found;
   if (rows.length === 0) throw new UserError("Enter the company of this group first. It is needed for the letter.");
-  const usesSigners = kind === "letter" && wordsInWordFile(file.data).some((word) => /^(teacher|head)(_title)?$/.test(word));
+  const usesSigners = kind === "letter" && wordsInWordFile(file).some((word) => /^(teacher|head)(_title)?$/.test(word));
   const missing = usesSigners ? missingSigners(signers) : [];
   // A letter with an empty signature must not be printed by accident.
   if (missing.length > 0) throw new UserError(`The letter still needs ${missing.join(", ")}. Enter it in the settings, then try again.`);
@@ -179,7 +147,7 @@ export async function fillForms(semester: Semester, kind: "letter" | "marks", te
   return {
     name: cleanName(`${who} - ${FORMS[kind].title}`) + ".docx",
     mimeType: WORD,
-    data: fillWordFile(file.data, { values: { ...common, ...(rows.length === 1 ? copies[0] : {}) }, copies }),
+    data: fillWordFile(file, { values: { ...common, ...(rows.length === 1 ? copies[0] : {}) }, copies }),
   };
 }
 

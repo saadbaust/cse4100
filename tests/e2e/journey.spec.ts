@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { zipSync } from "fflate";
-import { makeWord, readWord } from "../support/docx";
+import { readWord } from "../support/docx";
 import { people, semesters } from "../support/invented";
 import { noProblems } from "./no-problems";
 import { actAs, passUploads, signIn } from "./sign-in";
@@ -122,10 +122,11 @@ test("a teacher approves both, writes to the companies and prints", async () => 
   await owner.getByLabel("Designation of the Head").fill("Professor");
   await press(owner, "Save Head");
   await expect(owner.getByText("Saved.")).toBeVisible();
-  await owner.goto(`/admin/semesters/${semesters.assigned.id}/forms`);
-  await owner.locator('input[type="file"]').first().setInputFiles({ name: "letter.docx", mimeType: "application/octet-stream", buffer: makeWord([["To {{company}}"], ["{{students}}"]]) });
-  await owner.getByRole("button", { name: "Save file" }).first().click();
-  await expect(owner.getByText("Uploaded", { exact: true })).toBeVisible();
+  // The letter can't be printed before the teacher has a designation.
+  await teacher.goto("/admin/contact");
+  await teacher.getByLabel("Designation").fill("Lecturer");
+  await teacher.getByRole("button", { name: /^Save/ }).click();
+  await expect(teacher.getByText("Saved.")).toBeVisible();
 
   for (const [id, group] of [["990101", "Group 01"], ["990110", "Group 02"]] as const) {
     await openTeam(teacher, id);

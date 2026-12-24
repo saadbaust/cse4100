@@ -439,7 +439,7 @@ export const files = pgTable(
   ],
 );
 
-/** The Word files that the app fills in, and the rubrics page, which stays as it is. */
+/** Forms that were uploaded before the app took them from the folder "forms". Nothing reads or writes them any more. */
 export const formFiles = pgTable(
   "form_files",
   {
