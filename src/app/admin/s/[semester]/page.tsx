@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
+import { sheetLink } from "@/components/sheet";
 import { Card, Label, linkClass, Numbers, PageHeading, quietButtonClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { isReplyLate, progressOf } from "@/lib/progress";
@@ -35,19 +36,19 @@ function TeamList({ title, empty, teams, base, note }: { title: string; empty: s
       {teams.length === 0 ? (
         <p className="text-muted">{empty}</p>
       ) : (
-        <ul>
+        <ul className="divide-y divide-slate-100 text-xs">
           {teams.slice(0, 8).map((team) => (
-            <li key={team.id} className="flex flex-wrap items-center justify-between gap-x-3">
-              <Link href={`${base}/teams/${team.id}`} className={linkClass}>
-                {team.groupNumber !== null && `${groupName(team.groupNumber)}, `}
+            <li key={team.id} className="flex flex-wrap items-center justify-between gap-x-3 py-1">
+              <Link href={`${base}/teams/${team.id}`} className={sheetLink}>
+                {team.groupNumber !== null && <span className="mr-2 font-semibold whitespace-nowrap">{groupName(team.groupNumber)} </span>}
                 {team.leader.name}
               </Link>
-              <span className="flex flex-wrap gap-1 text-xs text-muted">{note(team)}</span>
+              <span className="flex flex-wrap gap-1 text-muted">{note(team)}</span>
             </li>
           ))}
           {teams.length > 8 && (
-            <li>
-              <Link href={`${base}/teams`} className={linkClass}>
+            <li className="py-1">
+              <Link href={`${base}/teams`} className={`${sheetLink} text-brand-700`}>
                 See all teams
               </Link>
             </li>
