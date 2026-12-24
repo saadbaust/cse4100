@@ -7,6 +7,7 @@ import { HandInNote } from "@/components/team-files";
 import { buttonClass, Card, Message, PageHeading } from "@/components/ui";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { progressOf } from "@/lib/progress";
+import { FullCompanies } from "@/components/full-companies";
 import { SemesterInfo } from "@/components/semester-info";
 import { requireUser } from "@/server/auth/viewer";
 import { findOwnTeam, listMembers } from "@/server/services/registration";
@@ -44,6 +45,8 @@ export default async function TeamPage() {
   ];
 
   return (
+    <div className="space-y-5">
+    <FullCompanies names={info.fullCompanies} registered />
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-5">
       <PageHeading title={groupName(team.groupNumber!)}>{semester.name}</PageHeading>
@@ -118,6 +121,7 @@ export default async function TeamPage() {
       </Link>
       </div>
       <SemesterInfo semester={info} />
+    </div>
     </div>
   );
 }

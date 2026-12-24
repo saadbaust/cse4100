@@ -8,7 +8,7 @@ import { courseAccess, files, semesters, studentLocks, students, teamMembers, te
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { ensurePendingFolder } from "./drive-folders";
-import { listFullCompanies, requireFreeCompany } from "./full-companies";
+import { fillMain, listCompanyChoices, withMain } from "./semester-companies";
 import { isDuplicate, UserError } from "./errors";
 import { discardUnusedFiles, startUpload, uploadSchema } from "./files";
 import { isDriveReady } from "./google-connections";
@@ -82,7 +82,8 @@ export async function listMembers(teamId: string) {
     .orderBy(asc(students.studentId));
 }
 
-const listFullNames = async (semesterId: string) => (await listFullCompanies(semesterId)).map(({ name }) => name);
+/** Reads the details of a main company that the leader has chosen. */
+export const fillChosenCompany = (input: unknown, userId: string) => fillMain(input, async () => (await requireAccess(userId)).id);
 
 /** What the leader sees on the registration page. It holds only the leader's own team. */
 export async function getRegistration(userId: string) {
@@ -91,11 +92,11 @@ export async function getRegistration(userId: string) {
     const { team, placement } = own;
     const members = await listMembers(team.id);
     if (team.status !== "rejected") return { step: team.status, team, placement, members };
-    return { step: "form" as const, previous: { team, placement, members }, full: await listFullNames(own.semester.id) };
+    return { step: "form" as const, previous: { team, placement, members }, choices: await listCompanyChoices(own.semester.id) };
   }
   const [access, active] = await Promise.all([findAccess(userId), listActiveSemesters()]);
   if (access?.state.open) {
-    return { step: "form" as const, previous: null, full: await listFullNames(access.semester.id) };
+    return { step: "form" as const, previous: null, choices: await listCompanyChoices(access.semester.id) };
   }
   if (active.some(({ state }) => state.open)) return { step: "code" as const };
   return { step: "closed" as const, label: (access ?? active[0])?.state.label ?? "Registration is closed" };
@@ -215,8 +216,7 @@ export async function registerTeam(values: Registration, viewer: Viewer, ip: str
       if (!before && semester.registrationPausedAt) return true;
       if (!before && !registrationState(semester, driveReady).open) throw new UserError(CLOSED);
       await checkMembers(tx, semesterId, ids);
-      const placement = readPlacement(values);
-      await requireFreeCompany(tx, semesterId, placement.companyName);
+      const placement = await withMain(tx, semesterId, readPlacement(values), "leader");
       if (!before && (await pauseIfTooMany(tx, semester))) return true;
 
       const details = {

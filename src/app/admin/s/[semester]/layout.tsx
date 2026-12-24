@@ -30,6 +30,7 @@ export default async function SemesterLayout({ children, params }: LayoutProps<"
           { label: "Dashboard", href: base, exact: true },
           { label: "Teams", href: `${base}/teams` },
           { label: "Students", href: `${base}/students` },
+          { label: "Companies", href: `${base}/companies` },
           { label: "Emails", href: `${base}/emails` },
         ]}
       />

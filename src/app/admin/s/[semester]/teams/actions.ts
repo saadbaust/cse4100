@@ -7,8 +7,9 @@ import { type Step, STEPS } from "@/lib/progress";
 import { placementSchema } from "@/lib/registration";
 import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
-import { saveForm } from "@/server/save-form";
+import { saveForm, withMessage } from "@/server/save-form";
 import { approveRequest, refuseRequest } from "@/server/services/change-requests";
+import { fillMain } from "@/server/services/semester-companies";
 import { setStep } from "@/server/services/steps";
 import {
   addNote,
@@ -128,7 +129,9 @@ export async function declineRequest(
 
 export async function saveCompany(semesterId: string, teamId: string, input: unknown): Promise<FormState> {
   const { viewer, semester } = await requireSemester(semesterId);
-  return saveForm(placementSchema, input, (placement) => editPlacement(semester.id, id.parse(teamId), placement, viewer));
+  return withMessage(async () =>
+    saveForm(placementSchema, await fillMain(input, async () => semester.id), (placement) => editPlacement(semester.id, id.parse(teamId), placement, viewer)),
+  );
 }
 
 export async function saveNumber(semesterId: string, teamId: string, _state: FormState, form: FormData): Promise<FormState> {

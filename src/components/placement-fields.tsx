@@ -1,22 +1,28 @@
 "use client";
 
-import { useState } from "react";
-import { Field, FormPart } from "@/components/form";
-import { fullCompanyText, isFullCompany } from "@/lib/company-name";
+import { type ReactNode, useState } from "react";
+import { Field, FormPart, SelectField } from "@/components/form";
+import { fullCompanyText, isFullCompany, isSameCompany } from "@/lib/company-name";
 import type { PlacementInput } from "@/lib/registration";
 
-export type PlacementValues = {
+/** What all groups of a company share. */
+export type CompanyValues = {
   companyName: string;
   website: string | null;
   address: string;
-  startsOn: string | null;
-  endsOn: string | null;
-} & Omit<PlacementInput, "company" | "startsOn" | "endsOn">;
+} & Pick<PlacementInput, "contactName" | "contactDesignation" | "contactEmail" | "contactPhone">;
+export type PlacementValues = CompanyValues & { typeOfWork: string; startsOn: string | null; endsOn: string | null };
+/** The main companies that a teacher has chosen, and the names of the full ones. */
+export type Choices = { mains: { id: string; name: string; address: string; website: string | null; isFull: boolean }[]; full: string[] };
 
-/** Reads the fields below from a form. */
-export function readPlacement(form: FormData): PlacementInput {
+const OTHER = "other";
+
+/** Reads the fields below from a form. Of a main company, only the ID is sent. The server knows its details. */
+export function readPlacement(form: FormData): PlacementInput & { mainId?: string } {
   const text = (name: string) => String(form.get(name) ?? "");
+  const mainId = text("mainId");
   return {
+    ...(mainId && mainId !== OTHER ? { mainId } : {}),
     company: { name: text("companyName"), website: text("website"), address: text("address") },
     contactName: text("contactName"),
     contactDesignation: text("contactDesignation"),
@@ -28,27 +34,24 @@ export function readPlacement(form: FormData): PlacementInput {
   };
 }
 
-type Props = { values?: PlacementValues; titles: [string, string]; /** Companies that a leader can't choose. */ full?: string[] };
-
-export function PlacementFields({ values, titles, full = [] }: Props) {
-  const [company, setCompany] = useState(values?.companyName ?? "");
+export function CompanyFields({ values, note }: { values?: CompanyValues; /** A message about the name while it is typed. */ note?: (name: string) => ReactNode }) {
+  const [name, setName] = useState(values?.companyName ?? "");
   return (
     <>
-      <FormPart title={titles[0]}>
-        <div>
-          <Field
-            label="Company name"
-            name="companyName"
-            defaultValue={values?.companyName ?? ""}
-            onChange={({ target }) => setCompany(target.value)}
-            autoComplete="organization"
-            required
-            maxLength={150}
-          />
-          <p role="alert" className="mt-1 text-xs font-medium wrap-anywhere text-error empty:hidden">
-            {isFullCompany(company, full) && fullCompanyText(company)}
-          </p>
+      <div>
+        <Field
+          label="Company name"
+          name="companyName"
+          defaultValue={values?.companyName ?? ""}
+          onChange={({ target }) => setName(target.value)}
+          autoComplete="organization"
+          required
+          maxLength={150}
+        />
+        <div role="alert" className="mt-1 text-xs wrap-anywhere empty:hidden">
+          {note?.(name)}
         </div>
+      </div>
         <Field label="Website (optional)" name="website" defaultValue={values?.website ?? ""} inputMode="url" autoCapitalize="none" maxLength={200} />
         <Field label="Company address" name="address" defaultValue={values?.address ?? ""} autoComplete="off" required maxLength={300} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -87,6 +90,55 @@ export function PlacementFields({ values, titles, full = [] }: Props) {
           maxLength={25}
         />
         </div>
+    </>
+  );
+}
+
+type Props = {
+  values?: PlacementValues;
+  titles: [string, string];
+  choices: Choices;
+  /** Leaders can't choose a full company, but teachers can. */
+  forLeader?: boolean;
+};
+
+export function PlacementFields({ values, titles, choices: { mains, full }, forLeader }: Props) {
+  const [chosen, setChosen] = useState(() => {
+    if (mains.length === 0) return OTHER;
+    if (!values?.companyName) return "";
+    return mains.find(({ name }) => isSameCompany(name, values.companyName))?.id ?? OTHER;
+  });
+  const main = mains.find(({ id }) => id === chosen);
+  const note = (name: string) => {
+    if (forLeader && isFullCompany(name, full)) return <p className="font-medium text-error">{fullCompanyText(name)}</p>;
+    return mains.some((other) => isSameCompany(other.name, name)) && <p className="text-muted">This company is in the list above. Its saved details are used.</p>;
+  };
+  return (
+    <>
+      <FormPart title={titles[0]}>
+        {mains.length > 0 && (
+          <SelectField
+            label="Company"
+            name="mainId"
+            value={chosen}
+            onChange={({ target }) => setChosen(target.value)}
+            required
+            options={[
+              { value: "", label: "Choose a company" },
+              ...mains.map(({ id, name, isFull }) => ({ value: id, label: isFull ? `${name} (full)` : name, disabled: forLeader && isFull })),
+              { value: OTHER, label: "Another company (write its details)" },
+            ]}
+          />
+        )}
+        {main && (
+          <div className="rounded-lg bg-page p-3 wrap-anywhere">
+            <p className="font-semibold">{main.name}</p>
+            <p>{main.address}</p>
+            {main.website && <p className="text-muted">{main.website}</p>}
+            {forLeader && main.isFull && <p className="text-xs font-medium text-error">{fullCompanyText(main.name)}</p>}
+          </div>
+        )}
+        {chosen === OTHER && <CompanyFields values={values} note={note} />}
         <Field label="Work that your team will do there" hint="A few words, for example: web development or networking." name="typeOfWork" defaultValue={values?.typeOfWork ?? ""} required maxLength={200} />
       </FormPart>
 

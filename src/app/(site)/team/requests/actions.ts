@@ -3,8 +3,9 @@
 import type { FormState } from "@/lib/form-state";
 import { memberChangeSchema, placementSchema } from "@/lib/registration";
 import { requireUser } from "@/server/auth/viewer";
-import { saveForm } from "@/server/save-form";
+import { saveForm, withMessage } from "@/server/save-form";
 import { askForCompany, askForMembers } from "@/server/services/change-requests";
+import { fillChosenCompany } from "@/server/services/registration";
 
 export async function sendMembers(input: unknown): Promise<FormState> {
   const viewer = await requireUser();
@@ -13,5 +14,5 @@ export async function sendMembers(input: unknown): Promise<FormState> {
 
 export async function sendCompany(input: unknown): Promise<FormState> {
   const viewer = await requireUser();
-  return saveForm(placementSchema, input, (placement) => askForCompany(placement, viewer.userId));
+  return withMessage(async () => saveForm(placementSchema, await fillChosenCompany(input, viewer.userId), (placement) => askForCompany(placement, viewer.userId)));
 }

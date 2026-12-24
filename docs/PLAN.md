@@ -51,7 +51,7 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 | `teams` | Group number, leader, phone, "can take more members", decision, submission email, time and IP, reason of a rejection | Group number is unique in a semester; one active registration per account and semester |
 | `team_members` | Students named in a registration | Pending teams may overlap |
 | `student_locks` | Students in **approved** teams | **Unique by semester and student.** This stops two approvals from taking the same student |
-| `full_companies` | Companies that take no more students in a semester | `simple_name` finds every spelling. Unique per semester |
+| `full_companies` | The companies that a teacher has marked in a semester: main ones with their details, and full ones | `simple_name` finds every spelling. Unique per semester |
 | `team_placements` | Copy of the company details, contact person, type of work, dates, and the steps with this company: emailed, confirmed, documents ready, collected, declined | Old companies stay as history; one active per team; the steps must be in order |
 | `team_notes` | Private admin notes | Never sent to the leader |
 | `change_requests` | Requested member or company changes | Applied only when approved |
@@ -107,7 +107,7 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin/semesters` | Create, lock and delete semesters (admins only) |
 | `/admin/semesters/[semester]` | Dates, course code, teachers (admins only) |
 | `/admin/semesters/[semester]/forms` | Printed forms and who signs the letter (admins only) |
-| `/admin/companies` | All companies, merge spellings (admins only) |
+| `/admin/s/[semester]/companies` | Companies of the semester: merge, main, edit, full, delete |
 | `/admin/people` | Admins and course teachers (admins only) |
 | `/admin/settings` | App details, Head, pictures, Google login (admins only) |
 | `/admin/settings/drive` | Google Drive (admins only) |

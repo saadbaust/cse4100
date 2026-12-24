@@ -165,8 +165,12 @@ export const importantDates = pgTable(
   (table) => [index("important_dates_semester").on(table.semesterId, table.at)],
 );
 
-/** Companies that take no more students in a semester. */
-export const fullCompanies = pgTable(
+/**
+ * The companies of a semester that a teacher has marked. Main companies are offered to the leaders, with their details.
+ * Full ones take no more teams. All other companies exist only in the forms of the teams.
+ * The table was first made for full companies only, so it has their name.
+ */
+export const semesterCompanies = pgTable(
   "full_companies",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -176,8 +180,22 @@ export const fullCompanies = pgTable(
     name: text("name").notNull(),
     /** Without capitals, spaces and endings such as "Ltd.", so that every spelling is found. */
     simpleName: text("simple_name").notNull(),
+    isFull: boolean("is_full").notNull().default(true),
+    isMain: boolean("is_main").notNull().default(false),
+    website: text("website"),
+    address: text("address"),
+    contactName: text("contact_name"),
+    contactDesignation: text("contact_designation"),
+    contactEmail: text("contact_email"),
+    contactPhone: text("contact_phone"),
   },
-  (table) => [unique("full_companies_once").on(table.semesterId, table.simpleName)],
+  (table) => [
+    unique("full_companies_once").on(table.semesterId, table.simpleName),
+    check(
+      "full_companies_main_is_complete",
+      sql`NOT ${table.isMain} OR (${table.address} IS NOT NULL AND ${table.contactName} IS NOT NULL AND ${table.contactDesignation} IS NOT NULL AND ${table.contactEmail} IS NOT NULL AND ${table.contactPhone} IS NOT NULL)`,
+    ),
+  ],
 );
 
 export const students = pgTable(

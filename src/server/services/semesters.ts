@@ -6,7 +6,7 @@ import { sameCode, simplifyCode } from "@/lib/course-code";
 import { fromDhakaInput } from "@/lib/dates";
 import { semesterAddress } from "@/lib/semester-address";
 import { getDb, type Transaction } from "@/server/db";
-import { courseAccess, driveFolders, files, importantDates, semesters, semesterTeachers, staff, studentLocks, students, teams, users } from "@/server/db/schema";
+import { courseAccess, driveFolders, files, importantDates, semesterCompanies, semesters, semesterTeachers, staff, studentLocks, students, teams, users } from "@/server/db/schema";
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { trashFolder } from "./drive-folders";
@@ -257,8 +257,13 @@ export async function getPublicSemester(now = new Date()) {
 /** Contacts and dates for the people who take part. It must never include the course code. */
 export async function describeSemester(semester: Semester, now = new Date()) {
   const driveReady = await isDriveReady();
-  const [dates, teachers] = await Promise.all([
+  const [dates, full, teachers] = await Promise.all([
     listImportantDates(semester.id),
+    getDb()
+      .select({ name: semesterCompanies.name })
+      .from(semesterCompanies)
+      .where(and(eq(semesterCompanies.semesterId, semester.id), semesterCompanies.isFull))
+      .orderBy(asc(semesterCompanies.name)),
     getDb()
       .select({
         name: sql<string>`coalesce(${staff.displayName}, ${users.name})`,
@@ -288,5 +293,7 @@ export async function describeSemester(semester: Semester, now = new Date()) {
     closesAt: registrationClosesAt,
     dates: allDates.sort((a, b) => a.at.getTime() - b.at.getTime()),
     teachers,
+    /** Shown to signed-in leaders on every page. */
+    fullCompanies: full.map(({ name }) => name),
   };
 }

@@ -6,7 +6,6 @@ import type { FormState } from "@/lib/form-state";
 import { settingsPath } from "@/lib/semester-address";
 import { requireAdmin, requireSemester } from "@/server/auth/viewer";
 import { saveForm } from "@/server/save-form";
-import { addFullCompany, fullCompanySchema, removeFullCompany } from "@/server/services/full-companies";
 import {
   addImportantDate,
   importantDateSchema,
@@ -44,18 +43,6 @@ export async function removeDate(semesterId: string, dateId: string): Promise<Fo
   const viewer = await requireAdmin();
   const { semester } = await requireSemester(semesterId);
   return saveForm(id, dateId, (value) => removeImportantDate(semester.id, value, viewer.userId));
-}
-
-export async function markFull(semesterId: string, _state: FormState, form: FormData): Promise<FormState> {
-  const viewer = await requireAdmin();
-  const { semester } = await requireSemester(semesterId);
-  return saveForm(fullCompanySchema, Object.fromEntries(form), ({ name }) => addFullCompany(semester.id, name, viewer.userId));
-}
-
-export async function openAgain(semesterId: string, companyId: string): Promise<FormState> {
-  const viewer = await requireAdmin();
-  const { semester } = await requireSemester(semesterId);
-  return saveForm(id, companyId, (value) => removeFullCompany(semester.id, value, viewer.userId));
 }
 
 export async function resume(semesterId: string): Promise<FormState> {

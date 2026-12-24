@@ -2,7 +2,6 @@
 
 import { type ComponentProps, type ReactNode, startTransition, useActionState, useId, useRef, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
-import { sheetButton } from "@/components/sheet";
 import { buttonClass, Card, dangerButtonClass, Message, quietButtonClass } from "@/components/ui";
 import type { FormState } from "@/lib/form-state";
 
@@ -73,7 +72,7 @@ export function TextArea({ label, hint, ...area }: ComponentProps<"textarea"> & 
   );
 }
 
-type SelectProps = ComponentProps<"select"> & { label: string; options: { value: string | number; label: string }[] };
+type SelectProps = ComponentProps<"select"> & { label: string; options: { value: string | number; label: string; disabled?: boolean }[] };
 
 export function SelectField({ label, options, ...select }: SelectProps) {
   const id = useId();
@@ -84,7 +83,7 @@ export function SelectField({ label, options, ...select }: SelectProps) {
       </label>
       <select {...select} id={id} className={inputClass}>
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
         ))}
@@ -111,8 +110,8 @@ type ActionFormProps = {
   confirm?: string;
   /** Empties the fields after saving, for forms that add things to a list. */
   clearAfterSaving?: boolean;
-  /** "quiet" is a white button, "danger" a red one that takes something away, and "row" a small one for a list. */
-  look?: "quiet" | "danger" | "row";
+  /** "quiet" is a white button, "danger" a red one that takes something away. */
+  look?: "quiet" | "danger";
   /** Tells a screen reader more than the short text on the button. */
   label?: string;
   /** Puts the fields and the button in one row on a computer. */
@@ -121,7 +120,7 @@ type ActionFormProps = {
   id?: string;
 };
 
-const looks = { quiet: quietButtonClass, danger: dangerButtonClass, row: sheetButton };
+const looks = { quiet: quietButtonClass, danger: dangerButtonClass };
 
 /** Keeps what the person typed when something has to be corrected. React would empty the fields. */
 export function ActionForm({ action, submit, busy = "Saving…", children, confirm, clearAfterSaving, look, inline, id, label }: ActionFormProps) {

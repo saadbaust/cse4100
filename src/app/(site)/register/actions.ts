@@ -8,7 +8,7 @@ import { clientAddress, currentOrigin } from "@/server/auth/origin";
 import { requireUser } from "@/server/auth/viewer";
 import { saveForm, withMessage } from "@/server/save-form";
 import { cancelUpload, finishUpload } from "@/server/services/files";
-import { enterCourseCode, registerTeam, startIdCardUpload } from "@/server/services/registration";
+import { enterCourseCode, fillChosenCompany, registerTeam, startIdCardUpload } from "@/server/services/registration";
 import { tidyUp } from "@/server/services/tidy";
 
 const codeSchema = z.object({ code: z.string().max(100, "This code is too long.") });
@@ -42,5 +42,7 @@ export async function cancelIdCard(fileId: string): Promise<FormState> {
 
 export async function register(input: unknown): Promise<FormState> {
   const viewer = await requireUser();
-  return saveForm(registrationSchema, input, async (values) => registerTeam(values, viewer, await clientAddress()));
+  return withMessage(async () =>
+    saveForm(registrationSchema, await fillChosenCompany(input, viewer.userId), async (values) => registerTeam(values, viewer, await clientAddress())),
+  );
 }

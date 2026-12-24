@@ -16,8 +16,7 @@ const company = z.object({
 /** Leaders wrote a phone number or an email in these fields. */
 const noContactDetails = (text: string) => !text.includes("@") && (text.match(/\p{Nd}/gu) ?? []).length < 5;
 
-const placementFields = z.object({
-  company,
+const contact = {
   contactName: line("Enter the name of the HR officer or responsible person.", 120, "The name of the HR officer or responsible person is too long.").refine(
     noContactDetails,
     "Write a person's name in “Name of the HR officer or responsible person”, not a phone number or an email.",
@@ -28,6 +27,11 @@ const placementFields = z.object({
   ),
   contactEmail: z.string().trim().toLowerCase().pipe(z.email("Enter the email address of the company, such as hr@example.com.").max(200)),
   contactPhone: phone("the company's"),
+};
+
+const placementFields = z.object({
+  company,
+  ...contact,
   typeOfWork: line("Enter the work that your team will do there.", 200, "The work that your team will do is too long. Write a few words."),
   startsOn: z.iso.date("Choose the start date."),
   endsOn: z.iso.date("Choose the end date."),
@@ -43,6 +47,10 @@ const longEnough = [
 export const placementSchema = placementFields.refine(...inOrder).refine(...longEnough);
 export type Placement = z.output<typeof placementSchema>;
 export type PlacementInput = z.input<typeof placementSchema>;
+
+/** What all groups of a company share. The kind of work and the dates belong to each group. */
+export const companyInfoSchema = z.object({ companyName: company.shape.name, website, address: company.shape.address, ...contact });
+export type CompanyInfo = z.output<typeof companyInfoSchema>;
 
 const memberIds = z.array(z.uuid()).max(MAX_MEMBERS, `A team can name at most ${MAX_MEMBERS} other members.`);
 

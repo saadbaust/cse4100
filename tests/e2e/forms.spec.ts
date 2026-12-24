@@ -336,20 +336,39 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await expect(owner.getByText("Group 02")).toHaveCount(0);
 });
 
-test("an admin merges two spellings of a company, and a teacher can't", async ({ browser }) => {
-  await owner.goto("/admin/companies");
-  const rows = owner.getByRole("region", { name: "Companies" }).getByRole("row");
-  const names = await owner.getByRole("checkbox").evaluateAll((boxes) => boxes.map((box) => box.getAttribute("aria-label")!));
-  expect(names.length).toBeGreaterThan(1);
-  await noProblems(owner);
-  for (const name of names.slice(0, 2)) await owner.getByRole("checkbox", { name, exact: true }).check();
-  await owner.getByRole("button", { name: "Merge", exact: true }).click();
-  // The heading, one company less, and the total.
-  await expect(rows).toHaveCount(names.length + 1);
-  await noProblems(owner);
+test("a teacher merges and edits companies in the own semester, and all their groups change", async ({ browser }) => {
   const teacher = await newPage(browser);
+  teacher.on("dialog", (dialog) => dialog.accept());
   await signIn(teacher, people.teacher);
   await expect(teacher).toHaveURL("/admin");
-  await teacher.goto("/admin/companies");
-  await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await teacher.goto(`${semester}/companies`);
+  const rows = teacher.getByRole("region", { name: "Companies" }).getByRole("row");
+  const boxes = teacher.getByRole("checkbox");
+  const before = await boxes.count();
+  expect(before).toBeGreaterThan(1);
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await expect(teacher.getByRole("heading", { name: "Merge 2 companies into one" })).toBeVisible();
+  await noProblems(teacher);
+  await teacher.getByRole("button", { name: "Merge", exact: true }).click();
+  // The heading, one company less, and the total.
+  await expect(rows).toHaveCount(before + 1);
+  await expect(teacher.getByText("Main", { exact: true }).last()).toBeVisible();
+
+  await rows.nth(1).getByRole("link", { name: /^Edit/ }).click();
+  await teacher.getByLabel("Company name").fill("Changed Invented Company");
+  await teacher.getByLabel("Name of the HR officer").fill("01000000000");
+  await teacher.getByRole("button", { name: "Save company" }).click();
+  await expect(teacher.getByText("Write a person's name in")).toBeVisible();
+  await teacher.getByLabel("Name of the HR officer").fill("Changed Contact");
+  await noProblems(teacher);
+  await teacher.getByRole("button", { name: "Save company" }).click();
+  await expect(rows.nth(1)).toContainText("Changed Invented Company");
+  await rows.nth(1).getByRole("link", { name: "Group 01" }).click();
+  await expect(teacher.getByText("Changed Contact, ")).toBeVisible();
+
+  for (const path of [`/admin/s/${semesters.other.id}/companies`, "/admin/companies"]) {
+    await teacher.goto(path);
+    await expect(teacher.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  }
 });
