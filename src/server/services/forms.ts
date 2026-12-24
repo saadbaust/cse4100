@@ -11,6 +11,7 @@ import { convertToPdf } from "@/server/google/drive";
 import { logActivity } from "./activity";
 import { UserError } from "./errors";
 import { requireEditable, type Semester } from "./semesters";
+import { getAppIdentity } from "./settings";
 import { lockSettings } from "./setup";
 import { groupName } from "./teams";
 
@@ -71,8 +72,8 @@ export async function getHead(): Promise<Signer> {
   return head ?? { name: null, title: null };
 }
 
-/** Who signs the letter: the chosen teacher, or the first one assigned to the semester. */
-export async function getSigners(semester: Semester): Promise<{ teacher: Signer; head: Signer }> {
+/** Who signs the letter: the chosen teacher, or the first one assigned to the semester. The first one is also the coordinator on the mark sheets. */
+export async function getSigners(semester: Semester): Promise<{ teacher: Signer; coordinator: Signer; head: Signer }> {
   const person = { name: sql<string>`coalesce(${staff.displayName}, ${users.name})`, title: staff.designation };
   const people = () => getDb().select(person).from(staff).innerJoin(users, eq(users.id, staff.userId));
   const [[chosen], [assigned], head] = await Promise.all([
@@ -85,11 +86,12 @@ export async function getSigners(semester: Semester): Promise<{ teacher: Signer;
     getHead(),
   ]);
   const { letterTeacher: name, letterTeacherTitle: title } = semester;
-  return { teacher: chosen ?? (name ? { name, title } : assigned) ?? { name: null, title: null }, head };
+  const teacher = chosen ?? (name ? { name, title } : assigned) ?? { name: null, title: null };
+  return { teacher, coordinator: assigned ?? teacher, head };
 }
 
 /** What still has to be entered before a letter can be printed. */
-export function missingSigners({ teacher, head }: Awaited<ReturnType<typeof getSigners>>) {
+export function missingSigners({ teacher, head }: Pick<Awaited<ReturnType<typeof getSigners>>, "teacher" | "head">) {
   return [
     !teacher.name && "the name of the course teacher",
     !teacher.title && "the designation of the course teacher",
@@ -112,12 +114,15 @@ export async function readFormFile(semesterId: string, kind: FormKind): Promise<
 /** 23-12-2026, the way letters are dated. */
 const letterDate = (now = new Date()) => toDhakaInput(now).slice(0, 10).split("-").reverse().join("-");
 
+/** Something that is not entered yet can still be written by hand. */
+const BLANK = "_".repeat(24);
+
 /** One file for one approved team, or for all of them in the order of their numbers. */
 export async function fillForms(semester: Semester, kind: "letter" | "marks", teamId: string): Promise<Download | null> {
   if (teamId !== "all" && !z.uuid().safeParse(teamId).success) return null;
   const isApproved = and(eq(teams.semesterId, semester.id), eq(teams.status, "approved"), teamId === "all" ? undefined : eq(teams.id, teamId));
   const db = getDb();
-  const [found, file, members, signers] = await Promise.all([
+  const [found, file, members, signers, app] = await Promise.all([
     db
       .select({ id: teams.id, groupNumber: teams.groupNumber, placement: teamPlacements })
       .from(teams)
@@ -133,6 +138,7 @@ export async function fillForms(semester: Semester, kind: "letter" | "marks", te
       .where(isApproved)
       .orderBy(asc(students.studentId)),
     getSigners(semester),
+    getAppIdentity(),
   ]);
   if (found.length === 0 || !file) return null;
   // A letter needs somebody to write to. The page says which groups are left out.
@@ -149,6 +155,11 @@ export async function fillForms(semester: Semester, kind: "letter" | "marks", te
     teacher_title: signers.teacher.title ?? "",
     head: signers.head.name ?? "",
     head_title: signers.head.title ?? "",
+    semester: semester.name,
+    course_title: app.title,
+    course_code: semester.courseCode,
+    coordinator: signers.coordinator.name ?? BLANK,
+    coordinator_title: signers.coordinator.title ?? BLANK,
   };
   const copies = rows.flatMap(({ id, groupNumber, placement }) => {
     const own = members.filter((member) => member.teamId === id);

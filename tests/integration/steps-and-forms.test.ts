@@ -10,6 +10,7 @@ import { findOwnTeam, registerTeam } from "@/server/services/registration";
 import { setLocked, createSemester, semesterSchema } from "@/server/services/semesters";
 import { setStep } from "@/server/services/steps";
 import { approveTeam, listTeams, undoApproval } from "@/server/services/teams";
+import { updateAppDetails } from "@/server/services/settings";
 import { useTestDatabase } from "../support/database";
 import { makeWord, readWord, readXml } from "../support/docx";
 import { drive } from "../support/fake-drive";
@@ -122,6 +123,22 @@ describe("printed forms", () => {
       "Name: O'Invented রহিম", "ID: ____", "Name: Invented Student 2", "ID: ____", "Name: Invented Student 3", "ID: ____",
     ]);
     expect(readXml(sheets.data).match(/w:top="1440"/g)).toHaveLength(3);
+  });
+
+  it("fill the ID, the semester, the course and the first course teacher into the mark sheet", async () => {
+    const team = await approved("a", 0);
+    await save("marks", makeWord([["{{student}} {{student_id}}"], ["{{semester}}, {{course_title}}, {{course_code}}"], ["{{coordinator}}, {{coordinator_title}}"]]));
+    await updateAppDetails({ title: "Invented Course", department: "" }, admin.userId);
+    const filled = async () => readWord((await fillForms((await getDb().select().from(semesters))[0]!, "marks", team.id))!.data);
+    // Without a teacher, the line can be filled in by hand.
+    expect((await filled()).slice(0, 3)).toEqual(["O'Invented রহিম 990001", "Invented, Invented Course, XYZ 1234", `${"_".repeat(24)}, ${"_".repeat(24)}`]);
+    const [first, second] = [await person("first", "teacher"), await person("second", "teacher")];
+    await getDb().update(staff).set({ displayName: "First Teacher", designation: "Lecturer" }).where(eq(staff.userId, first.userId));
+    await getDb().insert(semesterTeachers).values([second, first].map(({ userId }) => ({ semesterId: semester.id, userId })));
+    expect((await filled())[2]).toBe("First Teacher, Lecturer");
+    // Another person may sign the letter. The coordinator stays the same.
+    await saveLetterTeacher(semester.id, second.userId, admin.userId);
+    expect((await filled())[2]).toBe("First Teacher, Lecturer");
   });
 
   it("take the course teacher of the semester and the Head from the settings", async () => {
