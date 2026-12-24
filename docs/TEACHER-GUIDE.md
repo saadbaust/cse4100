@@ -1,6 +1,6 @@
 # Guide for course teachers
 
-Sign in with the Google account that the admin entered for you. You see only your own semesters. Choose one. It has four parts: **Dashboard**, **Teams**, **Students** and **Emails**.
+Sign in with the Google account that the admin entered for you. You see only your own semesters. Choose one. It has five parts: **Dashboard**, **Teams**, **Students**, **Companies** and **Emails**.
 
 ## Before the first email
 
@@ -17,6 +17,18 @@ Sign in with the Google account that the admin entered for you. You see only you
 - Rejected by mistake? Open the team and use **Approve anyway**. To decide later, press **Change to pending**. The leader does not send the form again.
 - Red **Conflict**: another team names the same student. Call both leaders before you decide.
 - The app sends no email to students. They see the answer when they sign in.
+
+## Companies
+
+**Companies** lists what the waiting and approved groups have entered.
+
+| What | How |
+|---|---|
+| The same company is there more than once | Tick its rows, choose the main one, and press **Merge**. All its groups get the same details |
+| Offer a company to the leaders | **Make main**. Leaders choose it from a list and don't type its details |
+| Correct a company | **Edit**. It changes for all its groups |
+| A company takes no more students | **Full**. Leaders see a red box, and the app refuses it. Groups that are already there stay |
+| A company without a group | **Delete** |
 
 ## Write to the company
 

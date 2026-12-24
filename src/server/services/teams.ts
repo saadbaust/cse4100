@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isSameCompany } from "@/lib/company-name";
 import { line, phone } from "@/lib/contact";
 import { cleanName, FILE_TYPES, type FileType } from "@/lib/files";
 import { groupName, NO_COMPANY } from "@/lib/groups";
@@ -28,6 +29,7 @@ import { ensureTeamPart, ensureTeamRoot, teamFolderName, trashFolder } from "./d
 import { isDuplicate, UserError } from "./errors";
 import { discardLater, type StoredFile } from "./files";
 import { checkMembers, listMembers, readPlacement } from "./registration";
+import { withMain } from "./semester-companies";
 import { requireEditable } from "./semesters";
 import { pattern } from "./students";
 import { renameTeamFiles } from "./team-files";
@@ -525,14 +527,16 @@ export async function editPlacement(semesterId: string, id: string, values: Plac
     const team = await lockTeam(tx, semesterId, id);
     const active = and(eq(teamPlacements.teamId, id), teamPlacements.isActive);
     const [before] = await tx.select().from(teamPlacements).where(active);
-    const details = readPlacement(values);
-    const same = before!.companyName.toLowerCase() === details.companyName.toLowerCase();
+    const details = await withMain(tx, semesterId, readPlacement(values), "teacher");
+    const same = isSameCompany(before!.companyName, details.companyName);
+    const renamed = team.status === "approved" && before!.companyName !== details.companyName;
     if (same || team.status !== "approved") {
       const checked = same ? {} : { verifiedAt: null };
       await tx.update(teamPlacements).set({ ...details, companyId: same ? before!.companyId : null, ...checked }).where(active);
+      if (renamed) await tx.update(teams).set({ filedAt: null }).where(eq(teams.id, id));
     } else await replacePlacement(tx, id, details);
     await logActivity(tx, "Changed a team", userId, { semesterId, teamId: id, detail: "Company" });
-    return !same && team.status === "approved";
+    return renamed;
   });
   if (approved) await tryToFile(id);
 }

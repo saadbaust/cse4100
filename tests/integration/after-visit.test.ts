@@ -2,16 +2,15 @@ import { zipSync } from "fflate";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/server/db";
-import { activityLog, companies, files, semesters, semesterTeachers, staff, teamPlacements, teams } from "@/server/db/schema";
+import { files, semesters, semesterTeachers, staff, teams } from "@/server/db/schema";
 import type { Viewer } from "@/server/services/accounts";
-import { listCompanies, mergeCompanies } from "@/server/services/companies";
 import { getEmailText, listCompanyEmails, saveEmailText } from "@/server/services/company-email";
 import { getCrLists } from "@/server/services/cr-lists";
 import { findFile, finishUpload } from "@/server/services/files";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
 import { createSemester, semesterSchema, setLocked } from "@/server/services/semesters";
 import { finishTeamFile, listTeamFiles, removeTeamFile, startTeamFile } from "@/server/services/team-files";
-import { approveTeam, changeGroupNumber, changeLeader, deleteTeam, listTeams, moveStudent, rejectTeams, tryToFile, undoApproval, verifyCompany } from "@/server/services/teams";
+import { approveTeam, changeGroupNumber, changeLeader, deleteTeam, listTeams, moveStudent, rejectTeams, undoApproval } from "@/server/services/teams";
 import { tidyUp } from "@/server/services/tidy";
 import { useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
@@ -199,43 +198,6 @@ it("signs the email as the course teacher of the semester, whoever sends it", as
   expect(await body(second)).toBe("second\nEmail: second@example.test");
   await getDb().update(staff).set({ showPhone: true }).where(eq(staff.userId, first.userId));
   expect(await body(owner)).toContain("Contact No: 01000000009");
-});
-
-describe("companies", () => {
-  it("are listed with their groups, and several spellings become one", async () => {
-    const a = await approved("a", 0, [], "ABC Tech Ltd.");
-    const b = await approved("b", 1, [], "abc tech");
-    const c = await approved("c", 2, [], "ABC TECH LTD.");
-    await approved("d", 3, [], "Other Company");
-    await verifyCompany(semester.id, a.id, owner);
-    await getDb().update(teamPlacements).set({ emailedAt: new Date() }).where(eq(teamPlacements.teamId, b.id));
-
-    const before = await listCompanies();
-    expect(before.map(({ name, similar, entries }) => [name, similar, entries.length])).toEqual([["abc tech", true, 1], ["ABC Tech Ltd.", true, 2], ["Other Company", false, 1]]);
-    const renamed = await mergeCompanies({ keys: [before[0]!.key, before[1]!.key], keep: before[1]!.key }, owner.userId);
-    expect(renamed).toEqual([b.id]);
-    for (const id of renamed) await tryToFile(id);
-    const after = await listCompanies();
-    expect(after.map(({ name, similar, entries }) => [name, similar, entries.length])).toEqual([["ABC Tech Ltd.", false, 3], ["Other Company", false, 1]]);
-    const [moved] = await getDb().select().from(teamPlacements).where(eq(teamPlacements.teamId, b.id));
-    expect(moved).toMatchObject({ companyName: "ABC Tech Ltd.", address: "Road of ABC Tech Ltd.", contactEmail: "hr@example.test", emailedAt: expect.any(Date) });
-    expect([...drive.items.values()].some(({ name }) => name === "Group 02 - ABC Tech Ltd")).toBe(true);
-    expect(await getDb().select().from(companies)).toHaveLength(1);
-    expect((await getDb().select().from(activityLog).where(eq(activityLog.action, "Merged companies")))[0]!.detail).toBe("abc tech → ABC Tech Ltd.");
-    expect(c.id).toBeTruthy();
-  });
-
-  it("stay as written in a locked semester, and an old page can't merge twice", async () => {
-    await approved("a", 0, [], "First Name");
-    await approved("b", 1, [], "Second Name");
-    await setLocked(semester.id, true, owner.userId);
-    const list = await listCompanies();
-    const input = { keys: list.map(({ key }) => key), keep: list.find(({ name }) => name === "First Name")!.key };
-    expect(await mergeCompanies(input, owner.userId)).toEqual([]);
-    expect((await listCompanies()).map(({ name, entries }) => [name, entries.length])).toEqual([["First Name", 2]]);
-    expect((await getDb().select().from(teamPlacements)).map(({ companyName }) => companyName).sort()).toEqual(["First Name", "Second Name"]);
-    await expect(mergeCompanies(input, owner.userId)).rejects.toThrow("changed in the meantime");
-  });
 });
 
 it("writes messages for the CR without phone numbers or emails", async () => {

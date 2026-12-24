@@ -202,30 +202,44 @@ test("a rejected leader reads the reason, corrects the filled form and sends it 
   await expect(owner.getByText("Rejected on")).toBeVisible();
   await expect(owner.getByText("There is no photo.")).toBeVisible();
 
-  // An admin marks the company of this team as full, and later opens it again.
-  await owner.goto(`/admin/semesters/${semesters.assigned.id}`);
-  await owner.getByRole("button", { name: "Mark as full: Invented Company" }).click();
-  await expect(owner.getByRole("button", { name: "Open again: Invented Company" })).toBeVisible();
-  await owner.getByLabel("Another company that is full").fill("Never Used Ltd.");
+  // A teacher marks a company as full, and another one as the main company.
+  const companies = teams.replace(/teams$/, "companies");
+  await owner.goto(companies);
+  await owner.getByLabel("A full company that is not in the list").fill("Never Used Ltd.");
   await owner.getByRole("button", { name: "Add as full" }).click();
   await expect(owner.getByRole("button", { name: "Open again: Never Used Ltd." })).toBeVisible();
+  await owner.getByRole("button", { name: "Full: Invented Company" }).first().click();
+  await owner.getByRole("button", { name: "Make main: Invented Company" }).first().click();
+  await expect(owner.getByRole("button", { name: "Not main: Invented Company" })).toBeVisible();
+  await expect(owner.getByRole("cell", { name: "Main Full", exact: true })).toBeVisible();
   await noProblems(owner);
   await leader.goto("/register");
-  await expect(leader.getByText("These companies are full.")).toBeVisible();
+  await expect(leader.getByText("These companies are full. You can't apply there:")).toBeVisible();
   const refusal = leader.getByText("is full and takes no more students");
+  await expect(refusal).toHaveCount(1);
+  await expect(leader.getByRole("option", { name: "Invented Company (full)" })).toBeDisabled();
+  await leader.getByLabel("Company", { exact: true }).selectOption("Another company (write its details)");
+  await leader.getByLabel("Company name").fill("INVENTED company Ltd");
   await expect(refusal).toHaveCount(1);
   await leader.getByLabel("Company name").fill("Free Company");
   await expect(refusal).toHaveCount(0);
-  await leader.getByLabel("Company name").fill("INVENTED company Ltd");
-  await leader.getByLabel("Photo of your own student ID card").setInputFiles(photo);
-  await leader.getByRole("button", { name: "Send registration" }).click();
-  await expect(refusal).toHaveCount(2);
   await noProblems(leader);
-  await owner.getByRole("button", { name: "Open again: Invented Company" }).click();
-  await expect(owner.getByRole("button", { name: "Mark as full: Invented Company" })).toBeVisible();
 
+  // Opened again, the main company needs no typing.
+  await owner.getByRole("button", { name: "Open again: Invented Company" }).first().click();
+  await expect(owner.getByRole("button", { name: "Full: Invented Company" }).first()).toBeVisible();
   await leader.goto("/register");
   await expect(leader.getByText("This company is full.")).toBeVisible();
+  await expect(leader.getByLabel("Company", { exact: true })).toHaveValue(/^[0-9a-f-]{36}$/);
+  await expect(leader.getByLabel("Company name")).toHaveCount(0);
+  await expect(leader.getByText("Invented Road 1")).toBeVisible();
+  await noProblems(leader);
+  await owner.getByRole("button", { name: "Not main: Invented Company" }).click();
+  await expect(owner.getByRole("button", { name: "Not main: Invented Company" })).toHaveCount(0);
+  await owner.getByRole("button", { name: "Delete: Never Used Ltd." }).click();
+  await expect(owner.getByText("Never Used Ltd.")).toHaveCount(0);
+
+  await leader.goto("/register");
   await expect(leader.getByText("The company address is wrong.")).toBeVisible();
   await expect(leader.getByText("990103 Invented Member 3")).toBeVisible();
   await expect(leader.getByLabel("Company name")).toHaveValue("Invented Company");

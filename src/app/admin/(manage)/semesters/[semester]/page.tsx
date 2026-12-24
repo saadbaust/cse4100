@@ -4,12 +4,10 @@ import { ActionForm, Field, SelectField } from "@/components/form";
 import { Card, linkClass, Message, PageHeading } from "@/components/ui";
 import { formatDateTime } from "@/lib/dates";
 import { requireAdmin, requireSemester } from "@/server/auth/viewer";
-import { listCompanyUse } from "@/server/services/full-companies";
 import { isDriveReady } from "@/server/services/google-connections";
 import { listImportantDates, registrationState } from "@/server/services/semesters";
 import { listPeople } from "@/server/services/staff";
 import { SemesterFields } from "../semester-fields";
-import { CompanyLimits } from "./company-limits";
 import { addDate, assignTeacher, removeDate, resume, saveSemester, unassignTeacher } from "./actions";
 
 export const metadata: Metadata = { title: "Semester settings" };
@@ -17,7 +15,7 @@ export const metadata: Metadata = { title: "Semester settings" };
 export default async function SemesterSettingsPage({ params }: PageProps<"/admin/semesters/[semester]">) {
   await requireAdmin();
   const { semester } = await requireSemester((await params).semester);
-  const [dates, people, driveReady, companies] = await Promise.all([listImportantDates(semester.id), listPeople(), isDriveReady(), listCompanyUse(semester.id)]);
+  const [dates, people, driveReady] = await Promise.all([listImportantDates(semester.id), listPeople(), isDriveReady()]);
   const teachers = people.filter((person) => person.semesters.some(({ id }) => id === semester.id));
   const canEdit = !semester.archivedAt;
   const others = people.filter((person) => !teachers.includes(person));
@@ -69,8 +67,6 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
           </dl>
         )}
       </Card>
-
-      <CompanyLimits companies={companies} semesterId={semester.id} canEdit={canEdit} />
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
       <Card className="space-y-4">

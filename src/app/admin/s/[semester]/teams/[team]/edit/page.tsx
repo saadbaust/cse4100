@@ -6,6 +6,7 @@ import { CompanyForm } from "@/components/team-forms";
 import { Card, linkClass, PageHeading } from "@/components/ui";
 import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
+import { listCompanyChoices } from "@/server/services/semester-companies";
 import { findTeam, groupName } from "@/server/services/teams";
 import { deleteGroup, saveCompany, saveNumber } from "../../actions";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Edit group" };
 
 export default async function EditTeamPage({ params }: PageProps<"/admin/s/[semester]/teams/[team]/edit">) {
   const { semester } = await requireSemester((await params).semester);
-  const found = await findTeam(semester.id, (await params).team);
+  const [found, choices] = await Promise.all([findTeam(semester.id, (await params).team), listCompanyChoices(semester.id)]);
   if (!found || semester.archivedAt) notFound();
   const { team, placement } = found;
   const name = team.groupNumber === null ? "this team" : groupName(team.groupNumber);
@@ -48,13 +49,18 @@ export default async function EditTeamPage({ params }: PageProps<"/admin/s/[seme
       </div>
       <CompanyForm
         values={placement}
+        choices={choices}
         titles={["Company", "Dates"]}
         send={saveCompany.bind(null, semester.id, team.id)}
         submit="Save company"
         saved="The company was changed."
       />
       <p className="text-xs text-muted">
-        If you enter another company name for an approved team, its steps start again, because the new company has to be asked too.
+        If you enter another company name for an approved team, its steps start again, because the new company has to be asked too. The details of a main company are the same for all its groups. Change them under{" "}
+        <Link href={`${semesterPath(semester)}/companies`} className="text-green underline underline-offset-2">
+          Companies
+        </Link>
+        .
       </p>
     </div>
   );

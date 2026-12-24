@@ -6,9 +6,9 @@ import { getDb } from "@/server/db";
 import { changeRequests, students, teamMembers, teams } from "@/server/db/schema";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
-import { requireFreeCompany } from "./full-companies";
 import { takeAttempt } from "./rate-limits";
 import { checkMembers, findOwnTeam, readPlacement } from "./registration";
+import { withMain } from "./semester-companies";
 import { requireEditable } from "./semesters";
 import { changeMembers, lockTeam, markVerified, replacePlacement, tryToFile } from "./teams";
 
@@ -58,8 +58,7 @@ export async function askForCompany(placement: Placement, userId: string) {
   const team = await requireApproved(userId);
   await getDb().transaction(async (tx) => {
     await requireEditable(tx, team.semesterId);
-    await requireFreeCompany(tx, team.semesterId, placement.company.name);
-    await save(tx, team, "company", readPlacement(placement), userId);
+    await save(tx, team, "company", await withMain(tx, team.semesterId, readPlacement(placement), "leader"), userId);
   });
 }
 
@@ -107,7 +106,7 @@ export async function approveRequest(semesterId: string, teamId: string, request
       if (request.kind === "members") {
         await changeMembers(tx, team, memberChangeSchema.parse(request.details));
       } else {
-        await replacePlacement(tx, teamId, savedPlacement.parse(request.details));
+        await replacePlacement(tx, teamId, await withMain(tx, semesterId, savedPlacement.parse(request.details), "teacher"));
         if (companyVerified) await markVerified(tx, semesterId, teamId, userId);
       }
       await logActivity(tx, "Approved a change", userId, { semesterId, teamId, detail: labels[request.kind] });

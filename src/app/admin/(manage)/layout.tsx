@@ -4,7 +4,6 @@ import { requireAdmin } from "@/server/auth/viewer";
 const tabs = [
   { label: "Semesters", href: "/admin/semesters" },
   { label: "People", href: "/admin/people" },
-  { label: "Companies", href: "/admin/companies" },
   { label: "App details", href: "/admin/settings" },
   { label: "Google Drive", href: "/admin/settings/drive" },
   { label: "Backup", href: "/admin/backup" },

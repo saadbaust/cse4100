@@ -80,9 +80,12 @@ export default async function RegisterPage() {
   const own = await findOwnTeam(viewer.userId);
   const semester = own ? await describeSemester(own.semester) : await getPublicSemester();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">
-      <RegisterContent registration={registration} email={viewer.email} />
-      {semester && <SemesterInfo semester={semester} />}
+    <div className="space-y-5">
+      {semester && <FullCompanies names={semester.fullCompanies} registered={registration.step === "pending"} />}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">
+        <RegisterContent registration={registration} email={viewer.email} />
+        {semester && <SemesterInfo semester={semester} />}
+      </div>
     </div>
   );
 }
@@ -105,10 +108,9 @@ function RegisterContent({ registration, email }: { registration: Awaited<Return
           Your earlier answers are filled in. Correct what is wrong, choose the photo of your ID card again, and send the form. The
           earlier photo was deleted.
         </p>
-        <FullCompanies names={registration.full} />
         <RegistrationForm
           email={email}
-          full={registration.full}
+          choices={registration.choices}
           previous={{
             leader,
             members: members.filter(({ id }) => id !== leader?.id),
@@ -145,12 +147,7 @@ function RegisterContent({ registration, email }: { registration: Awaited<Return
           </ActionForm>
         </Card>
       )}
-      {registration.step === "form" && (
-        <div className="space-y-5">
-          <FullCompanies names={registration.full} />
-          <RegistrationForm email={email} previous={null} full={registration.full} />
-        </div>
-      )}
+      {registration.step === "form" && <RegistrationForm email={email} previous={null} choices={registration.choices} />}
     </div>
   );
 }

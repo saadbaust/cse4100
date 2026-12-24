@@ -6,8 +6,11 @@ export function simpleCompanyName(name: string) {
   return words.replace(ENDINGS, " ").replace(/\s+/g, "") || words.replace(/\s+/g, "");
 }
 
+/** Two spellings of one name. */
+export const isSameCompany = (a: string, b: string) => simpleCompanyName(a) === simpleCompanyName(b);
+
 /** Finds the company also in another spelling, but not when it has another name. */
-export const isFullCompany = (name: string, full: string[]) => name.trim() !== "" && full.some((other) => simpleCompanyName(other) === simpleCompanyName(name));
+export const isFullCompany = (name: string, full: string[]) => name.trim() !== "" && full.some((other) => isSameCompany(other, name));
 
 /** For teachers: also "ABC Tech Dhaka" when "ABC Tech" is full. It may be another company, so nothing is refused. */
 export function mayBeFullCompany(name: string, full: string[]) {

@@ -175,7 +175,7 @@ test("both teams see green ticks and hand in everything", async () => {
     await teacher.goto(semester + path);
     await noProblems(teacher);
   }
-  await owner.goto("/admin/companies");
+  await owner.goto(`${semester}/companies`);
   await noProblems(owner);
 });
 

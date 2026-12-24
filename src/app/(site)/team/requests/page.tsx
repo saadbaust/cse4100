@@ -6,7 +6,7 @@ import { RequestDetails } from "@/components/request-details";
 import { Card, Label, linkClass, Message, PageHeading } from "@/components/ui";
 import { requireUser } from "@/server/auth/viewer";
 import { listRequests } from "@/server/services/change-requests";
-import { listFullCompanies } from "@/server/services/full-companies";
+import { listCompanyChoices } from "@/server/services/semester-companies";
 import { findOwnTeam, listMembers } from "@/server/services/registration";
 import { CompanyForm, MembersForm } from "@/components/team-forms";
 
@@ -24,8 +24,7 @@ export default async function RequestsPage() {
   const viewer = await requireUser();
   const own = await findOwnTeam(viewer.userId);
   if (own?.team.status !== "approved") redirect("/register");
-  const [members, requests, companies] = await Promise.all([listMembers(own.team.id), listRequests(own.team.id), listFullCompanies(own.semester.id)]);
-  const full = companies.map(({ name }) => name);
+  const [members, requests, choices] = await Promise.all([listMembers(own.team.id), listRequests(own.team.id), listCompanyChoices(own.semester.id)]);
   const isOpen = (kind: string) => requests.some((request) => request.kind === kind && request.status === "open");
   const replaces = <Message tone="info">You already sent such a request. A new one replaces it.</Message>;
 
@@ -34,6 +33,7 @@ export default async function RequestsPage() {
       <Link href="/team" className={linkClass}>
         Back to your team
       </Link>
+      <FullCompanies names={choices.full} registered />
       <PageHeading title="Ask for a change">Nothing changes until a course teacher agrees.</PageHeading>
 
       {requests.length > 0 && (
@@ -65,8 +65,7 @@ export default async function RequestsPage() {
           <summary className={`${linkClass} cursor-pointer`}>Go to another company</summary>
           <div className="space-y-4 pt-3">
             {isOpen("company") && replaces}
-            <FullCompanies names={full} />
-            <CompanyForm full={full} send={sendCompany} titles={["New company", "Dates"]} submit="Send request" saved="Your request was sent." />
+            <CompanyForm choices={choices} forLeader send={sendCompany} titles={["New company", "Dates"]} submit="Send request" saved="Your request was sent." />
           </div>
         </details>
       </Card>
