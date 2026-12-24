@@ -47,9 +47,9 @@ export function MembersForm({ members, leaderId, send, submit, saved }: MembersP
   );
 }
 
-type CompanyProps = Texts & { send: Send; values?: PlacementValues; titles: [string, string] };
+type CompanyProps = Texts & { send: Send; values?: PlacementValues; titles: [string, string]; full?: string[] };
 
-export function CompanyForm({ send, values, titles, submit, saved }: CompanyProps) {
+export function CompanyForm({ send, values, titles, submit, saved, full }: CompanyProps) {
   return (
     <ActionForm
       action={async (_state, form) => {
@@ -59,7 +59,7 @@ export function CompanyForm({ send, values, titles, submit, saved }: CompanyProp
       submit={submit}
       clearAfterSaving={!values}
     >
-      <PlacementFields values={values} titles={titles} />
+      <PlacementFields values={values} titles={titles} full={full} />
     </ActionForm>
   );
 }

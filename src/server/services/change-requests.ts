@@ -6,6 +6,7 @@ import { getDb } from "@/server/db";
 import { changeRequests, students, teamMembers, teams } from "@/server/db/schema";
 import { logActivity } from "./activity";
 import { isDuplicate, UserError } from "./errors";
+import { requireFreeCompany } from "./full-companies";
 import { takeAttempt } from "./rate-limits";
 import { checkMembers, findOwnTeam, readPlacement } from "./registration";
 import { requireEditable } from "./semesters";
@@ -57,6 +58,7 @@ export async function askForCompany(placement: Placement, userId: string) {
   const team = await requireApproved(userId);
   await getDb().transaction(async (tx) => {
     await requireEditable(tx, team.semesterId);
+    await requireFreeCompany(tx, team.semesterId, placement.company.name);
     await save(tx, team, "company", readPlacement(placement), userId);
   });
 }

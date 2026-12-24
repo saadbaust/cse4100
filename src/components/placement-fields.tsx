@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Field, FormPart } from "@/components/form";
+import { fullCompanyText, isFullCompany } from "@/lib/company-name";
 import type { PlacementInput } from "@/lib/registration";
 
 export type PlacementValues = {
@@ -26,13 +28,27 @@ export function readPlacement(form: FormData): PlacementInput {
   };
 }
 
-type Props = { values?: PlacementValues; titles: [string, string] };
+type Props = { values?: PlacementValues; titles: [string, string]; /** Companies that a leader can't choose. */ full?: string[] };
 
-export function PlacementFields({ values, titles }: Props) {
+export function PlacementFields({ values, titles, full = [] }: Props) {
+  const [company, setCompany] = useState(values?.companyName ?? "");
   return (
     <>
       <FormPart title={titles[0]}>
-        <Field label="Company name" name="companyName" defaultValue={values?.companyName ?? ""} autoComplete="organization" required maxLength={150} />
+        <div>
+          <Field
+            label="Company name"
+            name="companyName"
+            defaultValue={values?.companyName ?? ""}
+            onChange={({ target }) => setCompany(target.value)}
+            autoComplete="organization"
+            required
+            maxLength={150}
+          />
+          <p role="alert" className="mt-1 text-xs font-medium wrap-anywhere text-error empty:hidden">
+            {isFullCompany(company, full) && fullCompanyText(company)}
+          </p>
+        </div>
         <Field label="Website (optional)" name="website" defaultValue={values?.website ?? ""} inputMode="url" autoCapitalize="none" maxLength={200} />
         <Field label="Company address" name="address" defaultValue={values?.address ?? ""} autoComplete="off" required maxLength={300} />
         <div className="grid gap-4 sm:grid-cols-2">
