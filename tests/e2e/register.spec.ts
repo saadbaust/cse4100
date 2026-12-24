@@ -215,7 +215,7 @@ test("a team is approved only with the needed ticks, and the leader sees the gro
   await expect(owner.getByText("Correct Road 7")).toBeVisible();
   await expect(owner.getByText("No team has used this company before.")).toBeVisible();
   await owner.getByRole("button", { name: "Approve this team" }).click();
-  await expect(owner.getByText("Tick that the ID card matches.")).toBeVisible();
+  await expect(owner.getByText("Tick that you checked the leader.")).toBeVisible();
   await owner.getByLabel("The ID card matches").check();
   await owner.getByLabel("The class group has no objection").check();
   await owner.getByLabel("The company is verified").check();
@@ -278,6 +278,12 @@ test("a teacher approves a rejected team, and the leader has nothing to send aga
   await owner.getByRole("button", { name: "Reject this team" }).click();
   await expect(owner.getByRole("heading", { name: "Approve anyway" })).toBeVisible();
   await noProblems(owner);
+  await owner.getByRole("button", { name: "Change to pending" }).click();
+  await expect(owner.getByLabel("I checked the students myself, without an ID card photo")).toBeVisible();
+  await leader.goto("/continue");
+  await expect(leader.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
+  await owner.getByLabel("Reason").fill("Rejected by mistake.");
+  await owner.getByRole("button", { name: "Reject this team" }).click();
   await owner.getByRole("button", { name: "Approve this rejected team" }).click();
   await expect(owner.getByText("Tick that you checked the students yourself.")).toBeVisible();
   await owner.getByLabel("I checked the students myself").check();

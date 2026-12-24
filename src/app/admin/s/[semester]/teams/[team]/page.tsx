@@ -19,7 +19,7 @@ import { type CompanyEmail, listCompanyEmails } from "@/server/services/company-
 import { listTeamFiles } from "@/server/services/team-files";
 import { getSigners, missingSigners } from "@/server/services/forms";
 import { findTeam, groupName, NO_COMPANY } from "@/server/services/teams";
-import { acceptRequest, approve, approveRejected, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
+import { acceptRequest, approve, approveRejected, backToPending, block, declineRequest, makeFolder, markStep, reject, saveLeader, saveNote, undo, verify } from "../actions";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -145,7 +145,9 @@ function Decision({ team, semesterId, teamId }: { team: Team } & Ids) {
         <ActionForm action={approve.bind(null, semesterId, teamId)} submit="Approve this team" busy="Approving…">
           <input type="hidden" name="submittedAt" value={team.team.submittedAt.toISOString()} />
           <div>
-            <Checkbox name="idCard">The ID card matches the name and the ID</Checkbox>
+            <Checkbox name="idCard">
+              {team.idCard ? "The ID card matches the name and the ID" : "I checked the students myself, without an ID card photo"}
+            </Checkbox>
             <Checkbox name="noObjection">The class group has no objection</Checkbox>
             <Checkbox name="companyVerified">The company is verified (you can also do this later)</Checkbox>
           </div>
@@ -186,6 +188,18 @@ function ApproveAnyway({ team, semesterId, teamId }: { team: Team["team"] } & Id
           <Checkbox name="companyVerified">The company is verified (you can also do this later)</Checkbox>
         </div>
       </ActionForm>
+    </Card>
+  );
+}
+
+function BackToPending({ semesterId, teamId }: Ids) {
+  return (
+    <Card className="space-y-4">
+      <h2 className="text-base font-semibold">Change back to pending</h2>
+      <p className="text-muted">
+        The team waits for your decision again, with the same details. The reason is removed, and the leader can&apos;t change the form while it waits.
+      </p>
+      <ActionForm action={backToPending.bind(null, semesterId, teamId)} submit="Change to pending" look="quiet" />
     </Card>
   );
 }
@@ -260,7 +274,12 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       )}
 
       {canEdit && team.status === "pending" && <Decision team={found} {...ids} />}
-      {canEdit && team.status === "rejected" && !login?.blockedAt && <ApproveAnyway team={team} {...ids} />}
+      {canEdit && team.status === "rejected" && !login?.blockedAt && (
+        <>
+          <ApproveAnyway team={team} {...ids} />
+          <BackToPending {...ids} />
+        </>
+      )}
 
       {canEdit && (
         <Card className="py-3!">

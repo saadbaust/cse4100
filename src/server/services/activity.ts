@@ -33,6 +33,7 @@ type Action =
   | "Corrected a registration"
   | "Approved a team"
   | "Approved a rejected team"
+  | "Undid a rejection"
   | "Rejected a team"
   | "Undid an approval"
   | "Verified a company"
