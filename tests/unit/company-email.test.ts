@@ -26,6 +26,11 @@ describe("the email to a company", () => {
     expect(email).toEqual({ subject: "A B", body: "{{address}} $&\n\n<teacher>\n<group>\n\nEnd" });
   });
 
+  it("leaves out a label without a value, but never a sentence", () => {
+    const body = "Contact No: {{teacher_phone}}\nEmail: {{ teacher_email }}\nWe call {{teacher_phone}} soon.\nEnd";
+    expect(fillEmail({ subject: "x", body }, { ...values, teacher_phone: "" }).body).toBe("Email: <teacher_email>\nWe call  soon.\nEnd");
+  });
+
   it("opens a draft whose address can't be broken by special characters", () => {
     const text = { subject: "A & B?", body: "Line 1\nরহিম & to=evil@example.test#x" };
     const gmail = new URL(gmailAddress("me@example.test", "hr@example.test", text));

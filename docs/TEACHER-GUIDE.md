@@ -5,7 +5,7 @@ Sign in with the Google account that the admin entered for you. You see only you
 ## Before the first email
 
 1. Press your name at the top.
-2. Enter your name, designation and phone number. Students see them. The phone number is hidden until you tick the box.
+2. Enter your name, designation and phone number. Students see them. The phone number is hidden until you tick the box. All of this is also the signature of the emails to companies.
 
 ## Approve a team
 
