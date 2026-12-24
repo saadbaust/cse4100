@@ -64,7 +64,7 @@ export function Numbers({ items }: { items: { label: string; value: ReactNode }[
 
 export const linkClass = "inline-flex min-h-11 items-center text-green underline underline-offset-2 hover:text-green-dark sm:min-h-7";
 
-const button = "inline-flex min-h-11 items-center cursor-pointer justify-center rounded-md px-3 text-center font-medium shadow-sm transition";
+const button = "inline-flex min-h-11 items-center cursor-pointer justify-center rounded-md px-3 text-center font-medium shadow-sm";
 export const buttonClass = `${button} bg-green text-white hover:bg-green-dark sm:min-h-8`;
 export const quietButtonClass = `${button} border border-field bg-white text-slate-700 hover:bg-slate-50 sm:min-h-8.5`;
 /** For buttons that take something away. */
