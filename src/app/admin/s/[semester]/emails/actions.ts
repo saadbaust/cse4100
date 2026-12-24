@@ -1,7 +1,7 @@
 "use server";
 
 import type { FormState } from "@/lib/form-state";
-import { emailTextSchema } from "@/lib/company-email";
+import { emailTextSchema } from "@/lib/company-email-schema";
 import { requireSemester } from "@/server/auth/viewer";
 import { saveForm, withMessage } from "@/server/save-form";
 import { saveEmailText } from "@/server/services/company-email";

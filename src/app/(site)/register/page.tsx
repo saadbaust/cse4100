@@ -29,7 +29,7 @@ function SentRegistration({ team, placement, members }: Omit<Sent, "step">) {
       </Card>
       <Card className="space-y-4">
         <h2 className="text-base font-semibold">What you sent</h2>
-        <dl className="space-y-4 break-words">
+        <dl className="space-y-4 wrap-anywhere">
           <div>
             <dt className="text-xs text-muted">Team leader</dt>
             <dd className="font-medium">
@@ -98,7 +98,7 @@ function RegisterContent({ registration, email }: { registration: Awaited<Return
         <PageHeading title="Please correct your registration">A course teacher could not approve it yet.</PageHeading>
         <Message tone="warning">
           <strong className="block">What the teacher wrote:</strong>
-          <span className="break-words whitespace-pre-line">{team.rejectionReason}</span>
+          <span className="wrap-anywhere whitespace-pre-line">{team.rejectionReason}</span>
         </Message>
         <p>
           Your earlier answers are filled in. Correct what is wrong, choose the photo of your ID card again, and send the form. The

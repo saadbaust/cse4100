@@ -22,10 +22,7 @@ Done on 24 Dec 2026 in the form the owner chose (decisions 119 to 122). Left out
 
 ## Phases 10 to 13
 
-- [ ] Phase 10: strict review of the whole code and the full Git history, written in `REVIEW.md`.
-- [ ] Phase 11: run every scenario in section 14 of the spec.
-- [ ] Phase 12: measure and improve speed. Target: Lighthouse mobile score of 90 or more.
-- [ ] Phase 13: guide for teachers, setup guide, and removal of sample data.
+Done on 24 Dec 2026: `REVIEW.md`, `TEACHER-GUIDE.md` and `SETUP-GUIDE.md`. New parts need the same checks.
 
 ## No longer planned
 

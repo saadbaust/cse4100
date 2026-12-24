@@ -30,7 +30,7 @@ export function FileLinks({ files }: Pick<TeamFileGroup, "files">) {
   return (
     <ul className="mt-1">
       {files.map((file) => (
-        <li key={file.id} className="break-words">
+        <li key={file.id} className="wrap-anywhere">
           <a href={`/api/files/${file.id}`} target="_blank" rel="noopener" className={`${linkClass} break-all`}>
             {file.name}
           </a>

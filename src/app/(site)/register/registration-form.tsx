@@ -115,7 +115,7 @@ export function RegistrationForm({ email, previous }: Props) {
       <Card className="space-y-4">
         <p>
           Please check everything. You can&apos;t change it after sending. This Google account will manage the team:{" "}
-          <strong className="break-words">{email}</strong>
+          <strong className="wrap-anywhere">{email}</strong>
         </p>
         {percent !== null && <UploadProgress percent={percent} />}
         <FormError message={error} />

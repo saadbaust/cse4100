@@ -1,0 +1,60 @@
+# Guide for course teachers
+
+Sign in with the Google account that the admin entered for you. You see only your own semesters. Choose one. It has four parts: **Dashboard**, **Teams**, **Students** and **Emails**.
+
+## Before the first email
+
+1. Press your name at the top.
+2. Enter your name, designation and phone number. Students see them. The phone number is hidden until you tick the box.
+
+## Approve a team
+
+1. Open **Dashboard**. New teams are under **Waiting for approval**.
+2. Open the team. Compare the photo of the ID card with the name and the ID.
+3. Tick the boxes and press **Approve this team**. It gets the next group number.
+
+- Is something wrong? Write a reason and press **Reject this team**. The leader reads it, corrects the form and sends it again.
+- Red **Conflict**: another team names the same student. Call both leaders before you decide.
+- The app sends no email to students. They see the answer when they sign in.
+
+## Write to the company
+
+1. Open **Emails**. Change the text once if you like, and press **Save text**. Words such as `{{company}}` are filled in for each group.
+2. Press **Send email** beside a group. Check the address, the subject and the text.
+3. Press **Open in Gmail**. On a phone, press **Open in the email app** instead.
+4. Press **Send** in Gmail.
+5. Come back and press **Yes, mark as emailed**.
+
+When the company answers, open the group and press **The company confirmed** or **The company declined**. After "declined", the leader enters a new company, and you approve it.
+
+## Print the documents
+
+1. Open the group. Under **Forms to print**, choose Word or PDF.
+2. Print the letter and the mark sheets on the pad, and the rubrics page on normal paper.
+3. After signing, press **Documents are ready**. The leader then sees a tick.
+4. When the team takes them, press **The team collected them**.
+
+All groups in one file: open **Teams** and scroll to **Print for all approved groups**.
+
+## After the visit
+
+The leader uploads the group photos, the signed marking and the presentation. You see them on the page of the group. In the table under **Teams**, the column **Files** shows how many of the three have arrived.
+
+## Change a group
+
+| What | Where |
+|---|---|
+| Move a student, or take a student out | **Students**, column **Group**, then **Save** |
+| Make a new group | **Students**, choose **+ New group**, then enter the company on its page |
+| Change the company, dates or number, or delete the group | The group, then **Edit or delete** |
+| Change the leader or the login email | The group, then **Change the leader or the login email** |
+
+## Messages for the class
+
+**Dashboard** has **Copy for CR**: students without a team, teams that wait, and groups with missing documents. Press **Copy** and paste the message into the class group. It holds no phone numbers.
+
+## When something goes wrong
+
+- **"Google Drive is not connected"**: tell an admin.
+- **"Registration is paused"**: many teams came within an hour. Check that they are real. An admin can resume it.
+- **A folder is not ready**: open the group and press **Make the folder now**. Nothing was lost.

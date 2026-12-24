@@ -44,7 +44,7 @@ export default async function HomePage() {
   return (
     <section className="mx-auto max-w-xl overflow-hidden rounded-xl border border-line bg-white shadow-sm sm:my-6">
       {/* eslint-disable-next-line @next/next/no-img-element -- served from the database */}
-      <img src={banner.url} alt="" width={banner.width} height={banner.height} className="aspect-video w-full object-cover" />
+      <img src={banner.url} alt="" width={banner.width} height={banner.height} fetchPriority="high" className="aspect-video w-full object-cover" />
       <div className="space-y-7 px-5 py-6 text-center sm:px-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{title}</h1>

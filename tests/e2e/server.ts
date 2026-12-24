@@ -69,6 +69,16 @@ async function openRegistration(databaseUrl: string) {
   await db.end();
 }
 
+/** Names as difficult as they can be: 120 letters without a space, Bangla with an apostrophe, and signs of web pages. */
+async function addLongNames(databaseUrl: string) {
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  const names = { "990102": "X".repeat(120), "990103": "রহিম O'Invented উদ্দিন", "990104": "<b>Bold</b> & \"Quoted\" {{group}}" };
+  for (const [id, name] of Object.entries(names)) await db.query("UPDATE students SET name = $1 WHERE student_id = $2", [name, id]);
+  await db.query("UPDATE semesters SET registrations_per_hour = 100");
+  await db.end();
+}
+
 /** Two approved teams that go to the same verified company. */
 async function approveTeams(databaseUrl: string) {
   const db = new pg.Client({ connectionString: databaseUrl });
@@ -89,15 +99,16 @@ async function approveTeams(databaseUrl: string) {
   await db.end();
 }
 
-if (["ready", "manage", "register", "forms", "setup", "recover"].includes(situation!)) {
+if (["ready", "manage", "register", "forms", "journey", "setup", "recover"].includes(situation!)) {
   const database = await createTestDatabase();
   drop = database.drop;
   await runMigrations(database.url, "drizzle");
   env.DATABASE_URL = database.url;
-  if (["ready", "manage", "register", "forms"].includes(situation!)) await finishedSetup(database.url);
-  if (["ready", "register", "forms"].includes(situation!)) await addSemesters(database.url);
-  if (situation === "register" || situation === "forms") await openRegistration(database.url);
+  if (["ready", "manage", "register", "forms", "journey"].includes(situation!)) await finishedSetup(database.url);
+  if (["ready", "register", "forms", "journey"].includes(situation!)) await addSemesters(database.url);
+  if (["register", "forms", "journey"].includes(situation!)) await openRegistration(database.url);
   if (situation === "forms") await approveTeams(database.url);
+  if (situation === "journey") await addLongNames(database.url);
   // The values were saved while the database had another password.
   if (situation === "recover") await finishedSetup(database.url, database.url.replace(/:[^:@]+@/, ":old-password@"));
 } else if (situation === "broken" || situation === "preview") {

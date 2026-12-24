@@ -43,7 +43,7 @@ export function EmailDialog({ from, email, markSent, look = "main" }: Props) {
           <h2 id={title} className="text-lg font-bold">
             Email for {group}
           </h2>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 break-words">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 wrap-anywhere">
             <dt className="text-muted">From</dt>
             <dd className="font-medium">{from}</dd>
             <dt className="text-muted">To</dt>
@@ -51,7 +51,7 @@ export function EmailDialog({ from, email, markSent, look = "main" }: Props) {
             <dt className="text-muted">Subject</dt>
             <dd className="font-medium">{subject}</dd>
           </dl>
-          <div tabIndex={0} role="region" aria-label="Text of the email" className="max-h-[42dvh] overflow-y-auto rounded-lg border border-line bg-page p-3 break-words whitespace-pre-line">
+          <div tabIndex={0} role="region" aria-label="Text of the email" className="max-h-[42dvh] overflow-y-auto rounded-lg border border-line bg-page p-3 wrap-anywhere whitespace-pre-line">
             {body}
           </div>
           <p className="text-muted">Nothing is sent yet. Your Gmail opens with this draft, and you press Send there. You can still change it.</p>
