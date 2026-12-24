@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmailDialog } from "@/components/email-dialog";
 import { ActionForm, Field, TextArea } from "@/components/form";
-import { groupColour, Sheet, sheetLink } from "@/components/sheet";
-import { Card, EmptyState, Label, linkClass, PageHeading } from "@/components/ui";
+import { groupColour, serialCell, Sheet, SheetBar, sheetLink, StatusText } from "@/components/sheet";
+import { Card, EmptyState, linkClass, PageHeading } from "@/components/ui";
 import { EMAIL_WORDS } from "@/lib/company-email";
 import { formatDateTime } from "@/lib/dates";
 import { NO_COMPANY } from "@/lib/groups";
@@ -19,6 +19,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
   const { viewer, semester } = await requireSemester((await params).semester);
   const [emails, signer] = await Promise.all([listCompanyEmails(semester, viewer), getEmailSigner(semester, viewer)]);
   const text = getEmailText(semester);
+  const sent = emails.filter(({ emailedAt }) => emailedAt).length;
   const canEdit = !semester.archivedAt;
   return (
     <div className="space-y-5">
@@ -29,20 +30,29 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
       {emails.length === 0 ? (
         <EmptyState title="No approved groups yet">Each approved group gets a “Send email” button here.</EmptyState>
       ) : (
+        <>
+        <SheetBar
+          items={[
+            { label: "Groups", value: emails.length },
+            { label: "Emailed", value: `${sent} / ${emails.length}`, strong: sent === emails.length },
+            { label: "Without a company", value: emails.filter(({ company }) => !company).length },
+          ]}
+        />
         <Sheet label="Emails to companies">
           <thead>
             <tr>
-              {["Group", "Company", "Contact person", "Email", "Status", "Send"].map((heading) => (
-                <th key={heading} scope="col">
+              {["SL", "Group", "Company", "Contact person", "Email", "Status", "Send"].map((heading) => (
+                <th key={heading} scope="col" className={heading === "SL" ? "text-center" : undefined}>
                   {heading}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {emails.map((email) => (
-              <tr key={email.teamId} className={groupColour(Number(email.group.replace(/\D/g, "")))}>
-                <td className="whitespace-nowrap">
+            {emails.map((email, index) => (
+              <tr key={email.teamId}>
+                <td className={serialCell}>{index + 1}</td>
+                <td className={`font-bold whitespace-nowrap ${groupColour(Number(email.group.replace(/\D/g, "")))}`}>
                   <Link href={`${semesterPath(semester)}/teams/${email.teamId}`} className={sheetLink}>
                     {email.group}
                   </Link>
@@ -52,13 +62,14 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
                 <td>{email.to}</td>
                 <td className="whitespace-nowrap">
                   {email.declinedAt ? (
-                    <Label tone="error">Company declined</Label>
+                    <StatusText tone="error">Company declined</StatusText>
                   ) : email.emailedAt ? (
                     <>
-                      <Label tone="success">Emailed</Label> <span className="text-xs">{formatDateTime(email.emailedAt)}</span>
+                      <StatusText tone="success">Emailed</StatusText>
+                      <span className="text-xs text-muted">{formatDateTime(email.emailedAt)}</span>
                     </>
                   ) : (
-                    <Label tone="warning">Not emailed</Label>
+                    <StatusText tone="warning">Not emailed</StatusText>
                   )}
                 </td>
                 <td className="whitespace-nowrap">
@@ -75,6 +86,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
             ))}
           </tbody>
         </Sheet>
+        </>
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">

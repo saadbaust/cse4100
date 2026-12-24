@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ActionForm, SelectField } from "@/components/form";
-import { Sheet, sheetLink } from "@/components/sheet";
-import { Card, Label } from "@/components/ui";
+import { serialCell, Sheet, SheetBar, sheetLink, SheetTotal, tints } from "@/components/sheet";
+import { Card } from "@/components/ui";
 import { groupName } from "@/lib/groups";
 import { semesterPath } from "@/lib/semester-address";
 import type { Company } from "@/server/services/companies";
@@ -18,12 +18,23 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
   const names = [...chosen].sort((a, b) => b.entries.length - a.entries.length);
   return (
     <div className="space-y-5">
+      <SheetBar
+        items={[
+          { label: "Companies", value: companies.length },
+          { label: "Maybe the same", value: companies.filter(({ similar }) => similar).length },
+        ]}
+        legend={[
+          { tint: "amber", label: "nearly the same name" },
+          { tint: "green", label: "ticked" },
+        ]}
+      />
       <Sheet label="Companies">
         <thead>
           <tr>
             <th scope="col">
               <span className="sr-only">Choose</span>
             </th>
+            <th scope="col" className="text-center">SL</th>
             <th scope="col">Company</th>
             <th scope="col">Address</th>
             <th scope="col">Website</th>
@@ -31,9 +42,9 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
           </tr>
         </thead>
         <tbody>
-          {companies.map((company) => (
-            <tr key={company.key} className={ticked.includes(company.key) ? "bg-green-light" : company.similar ? "bg-warning-light" : undefined}>
-              <td>
+          {companies.map((company, index) => (
+            <tr key={company.key}>
+              <td className={ticked.includes(company.key) ? tints.green : undefined}>
                 <input
                   type="checkbox"
                   checked={ticked.includes(company.key)}
@@ -42,8 +53,9 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
                   className="block size-6 accent-green sm:size-4"
                 />
               </td>
-              <td className="min-w-48 font-medium">
-                {company.name} {company.similar && <Label tone="gold">Maybe the same</Label>}
+              <td className={serialCell}>{index + 1}</td>
+              <td className={`min-w-48 font-bold ${company.similar ? tints.amber : ""}`}>
+                {company.name} {company.similar && <span className="block text-xs text-warning">Maybe the same</span>}
               </td>
               <td className="min-w-48">{company.address}</td>
               <td>
@@ -67,6 +79,7 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
             </tr>
           ))}
         </tbody>
+        <SheetTotal columns={6}>Total {companies.length === 1 ? "1 company" : `${companies.length} companies`}</SheetTotal>
       </Sheet>
       {chosen.length > 1 ? (
         <Card className="sticky bottom-3 z-2 space-y-3 border-green! shadow-lg">

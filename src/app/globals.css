@@ -12,6 +12,8 @@
   --color-gold: #7a4300;
   --color-gold-light: #fdf0c3;
   --color-slate: #e2e8f0;
+  --color-head: #f1f5f9;
+  --color-band: #effaf3;
   --color-error-light: #fde3e1;
   --color-ink: #0f172a;
   --color-muted: #526076;
@@ -21,6 +23,11 @@
   --color-info: #1f4e87;
   --color-info-light: #e6eef8;
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* The typewriter font is loaded only on the pages of the teachers. */
+@theme inline {
+  --font-mono: var(--font-geist-mono, ui-monospace), ui-monospace, monospace;
 }
 
 @layer base {

@@ -281,7 +281,7 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await group("990105").selectOption("No group");
   await owner.getByRole("button", { name: "Save the group of 990105" }).click();
   await expect(row("990105")).not.toContainText("Saved Invented Company");
-  const colour = (id: string) => row(id).evaluate((element) => getComputedStyle(element).backgroundColor);
+  const colour = (id: string) => row(id).getByRole("cell").nth(4).evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(await colour("990101")).toBe(await colour("990111"));
   expect(await colour("990101")).not.toBe(await colour("990102"));
   await noProblems(owner);
@@ -336,7 +336,8 @@ test("an admin merges two spellings of a company, and a teacher can't", async ({
   await noProblems(owner);
   for (const name of names.slice(0, 2)) await owner.getByRole("checkbox", { name, exact: true }).check();
   await owner.getByRole("button", { name: "Merge", exact: true }).click();
-  await expect(rows).toHaveCount(names.length);
+  // The heading, one company less, and the total.
+  await expect(rows).toHaveCount(names.length + 1);
   await noProblems(owner);
   const teacher = await newPage(browser);
   await signIn(teacher, people.teacher);

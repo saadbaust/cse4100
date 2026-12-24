@@ -57,17 +57,6 @@ export function Numbers({ items }: { items: { label: string; value: ReactNode }[
   );
 }
 
-/** Wide tables scroll inside their own box, also with the keyboard. "relative" keeps hidden text inside it too. */
-export function TableBox({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div role="region" aria-label={label} tabIndex={0} className="relative overflow-x-auto rounded-xl border border-line bg-white shadow-xs">
-      <table className="w-full text-left [&_td]:border-t [&_td]:border-line [&_td]:px-3 [&_td]:py-1.5 [&_th]:bg-page [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-semibold [&_th]:whitespace-nowrap">
-        {children}
-      </table>
-    </div>
-  );
-}
-
 export const linkClass = "inline-flex min-h-11 items-center font-medium text-green underline underline-offset-2 hover:text-green-dark sm:min-h-7";
 
 const button = "inline-flex min-h-11 items-center justify-center rounded-md px-3 text-center font-medium shadow-xs sm:min-h-8.5";

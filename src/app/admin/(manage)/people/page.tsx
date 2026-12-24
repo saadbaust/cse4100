@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { ActionForm } from "@/components/form";
-import { Card, Label, linkClass, PageHeading, TableBox } from "@/components/ui";
+import { serialCell, Sheet, SheetBand, SheetBar, sheetLink, StatusText, tints } from "@/components/sheet";
+import { Card, Label, PageHeading } from "@/components/ui";
 import { formatDate } from "@/lib/dates";
 import { requireAdmin } from "@/server/auth/viewer";
 import { listSemesters } from "@/server/services/semesters";
@@ -17,6 +19,10 @@ export default async function PeoplePage() {
   const viewer = await requireAdmin();
   const [people, semesters] = await Promise.all([listPeople(), listSemesters(viewer)]);
   const admins = people.filter(({ role }) => role !== "teacher");
+  const bands = ([["super-admin", "Super admins"], ["admin", "Admins"], ["teacher", "Course teachers"]] as const)
+    .map(([role, title]) => ({ title, rows: people.filter((person) => person.role === role) }))
+    .filter(({ rows }) => rows.length > 0);
+  const order = bands.flatMap(({ rows }) => rows);
   const roles: Role[] = viewer.isSuperAdmin ? ["admin", "super-admin"] : ["admin"];
   return (
     <div className="space-y-5">
@@ -60,42 +66,49 @@ export default async function PeoplePage() {
         <p className="text-xs text-muted">A course teacher sees only the assigned semesters. Everyone in this list can be chosen to sign the letter.</p>
       </Card>
 
-      <TableBox label="All people">
+      <SheetBar items={[{ label: "People", value: people.length }, ...bands.map(({ title, rows }) => ({ label: title, value: rows.length }))]} />
+      <Sheet label="All people">
         <thead>
           <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Designation</th>
-            <th scope="col">Google email</th>
-            <th scope="col">Role</th>
-            <th scope="col">Course teacher of</th>
-            <th scope="col">Last sign-in</th>
+            {["SL", "Name", "Designation", "Google email", "Course teacher of", "Last sign-in"].map((heading) => (
+              <th key={heading} scope="col" className={heading === "SL" ? "text-center" : undefined}>
+                {heading}
+              </th>
+            ))}
             <th scope="col">
               <span className="sr-only">Change</span>
             </th>
           </tr>
         </thead>
         <tbody>
-          {people.map((person) => (
-            <tr key={person.userId}>
-              <td className="min-w-36 font-medium">{person.name}</td>
-              <td>{person.designation ?? "–"}</td>
-              <td className="whitespace-nowrap">{person.email}</td>
-              <td>
-                <Label tone={tones[person.role]}>{roleNames[person.role]}</Label>
-              </td>
-              <td className="min-w-36">{person.semesters.map(({ name }) => name).join(", ") || "–"}</td>
-              <td className="whitespace-nowrap">{person.lastSignInAt ? formatDate(person.lastSignInAt) : "Never"}</td>
-              <td>
-                {(viewer.isSuperAdmin || person.role !== "super-admin") && (
-                  <Link href={`/admin/people/${person.userId}`} className={linkClass}>
-                    Edit<span className="sr-only">&nbsp;{person.name}</span>
-                  </Link>
-                )}
-              </td>
-            </tr>
+          {bands.map(({ title, rows }) => (
+            <Fragment key={title}>
+              <SheetBand columns={7} title={title}>
+                {rows.length === 1 ? "1 person" : `${rows.length} people`}
+              </SheetBand>
+              {rows.map((person) => (
+                <tr key={person.userId}>
+                  <td className={serialCell}>{order.indexOf(person) + 1}</td>
+                  <td className="min-w-36 font-bold">{person.name}</td>
+                  <td>{person.designation ?? <span className="text-muted">Not entered yet</span>}</td>
+                  <td className="whitespace-nowrap">{person.email}</td>
+                  <td className={`min-w-36 ${person.semesters.length > 0 ? tints.blue : tints.empty}`}>{person.semesters.map(({ name }) => name).join(", ")}</td>
+                  <td className="whitespace-nowrap">
+                    {person.lastSignInAt ? formatDate(person.lastSignInAt) : <StatusText tone="warning">Never</StatusText>}
+                  </td>
+                  <td className="text-center">
+                    {(viewer.isSuperAdmin || person.role !== "super-admin") && (
+                      <Link href={`/admin/people/${person.userId}`} className={sheetLink}>
+                        Edit<span className="sr-only">&nbsp;{person.name}</span>
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </Fragment>
           ))}
         </tbody>
-      </TableBox>
+      </Sheet>
     </div>
   );
 }
