@@ -131,7 +131,7 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef 
               onClick={() => pick(student, input.current)}
               className={`flex min-h-11 items-center justify-between gap-3 px-3 py-2 ${index === active ? "bg-green-light" : ""} ${disabled ? "text-muted" : "cursor-pointer hover:bg-green-light"}`}
             >
-              <span className="min-w-0 break-words">
+              <span className="min-w-0 wrap-anywhere">
                 <span className="font-medium">{student.studentId}</span> {student.name}
               </span>
               {disabled && <span className="shrink-0 text-xs">{disabled}</span>}
@@ -149,7 +149,7 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef 
 export function Chosen({ student, action, onClick }: { student: Student; action: string; onClick: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg bg-green-light px-3 py-2">
-      <span className="min-w-0 break-words">
+      <span className="min-w-0 wrap-anywhere">
         <span className="font-medium">{student.studentId}</span> {student.name}
       </span>
       <button type="button" onClick={onClick} className={`${quietButtonClass} shrink-0`}>

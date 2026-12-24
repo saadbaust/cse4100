@@ -91,7 +91,7 @@ export default async function TeamPage() {
           <h2 className="text-base font-semibold">Members</h2>
           <ul className="space-y-1">
             {members.map((member) => (
-              <li key={member.id} className="break-words">
+              <li key={member.id} className="wrap-anywhere">
                 <span className="font-medium">{member.studentId}</span> {member.name}
                 {member.id === team.leaderStudentId && <span className="text-muted"> (leader)</span>}
               </li>

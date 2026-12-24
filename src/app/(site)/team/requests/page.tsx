@@ -41,7 +41,7 @@ export default async function RequestsPage() {
               <li key={request.id} className="space-y-3 py-4">
                 <Label tone={states[request.status].tone}>{states[request.status].text}</Label>
                 <RequestDetails request={request} />
-                {request.answer && <p className="break-words">Answer: {request.answer}</p>}
+                {request.answer && <p className="wrap-anywhere">Answer: {request.answer}</p>}
               </li>
             ))}
           </ul>

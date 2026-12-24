@@ -4,10 +4,13 @@ A tracking system for a university industrial attachment course: team registrati
 
 This repository holds **code only**. A new deployment starts empty, and all data is entered through the app.
 
+- [Guide for course teachers](docs/TEACHER-GUIDE.md)
+- [Setup guide](docs/SETUP-GUIDE.md)
 - [Specification](docs/SPEC.md)
 - [Plan: tables, pages, folders](docs/PLAN.md)
 - [Decisions](docs/DECISIONS.md)
-- [Progress](docs/PROGRESS.md)
+- [Progress](docs/PROGRESS.md) and [what is left](docs/TODO.md)
+- [Review](docs/REVIEW.md)
 
 ## Development
 

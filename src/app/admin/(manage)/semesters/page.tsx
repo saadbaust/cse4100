@@ -37,7 +37,7 @@ export default async function ManageSemestersPage() {
             <li key={semester.id}>
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold break-words">
+                  <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold wrap-anywhere">
                     {semester.name}
                     {isLocked ? <Label tone="error">Locked</Label> : <Label tone={registration.open ? "success" : "neutral"}>{registration.label}</Label>}
                   </h2>

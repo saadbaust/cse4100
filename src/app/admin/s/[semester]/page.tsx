@@ -117,7 +117,7 @@ export default async function DashboardPage({ params }: PageProps<"/admin/s/[sem
               {total > 0 && (
                 <details>
                   <summary className={`${linkClass} cursor-pointer`}>Show the message</summary>
-                  <p className="max-h-80 overflow-y-auto rounded-lg bg-page p-3 break-words whitespace-pre-wrap">{text}</p>
+                  <p className="max-h-80 overflow-y-auto rounded-lg bg-page p-3 wrap-anywhere whitespace-pre-wrap">{text}</p>
                 </details>
               )}
             </li>

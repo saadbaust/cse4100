@@ -47,7 +47,7 @@ export function ResumeForm() {
 export function RecoveryCode({ code }: { code: string }) {
   return (
     <div className="space-y-3">
-      <p className="rounded-lg border border-line bg-page p-4 text-center font-mono text-base font-semibold break-words" data-testid="recovery-code">
+      <p className="rounded-lg border border-line bg-page p-4 text-center font-mono text-base font-semibold wrap-anywhere" data-testid="recovery-code">
         {code}
       </p>
       <CopyButton text={code} what="the recovery code" />

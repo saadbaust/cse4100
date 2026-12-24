@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { FILE_TYPES, type FileType } from "./files";
 
 const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
@@ -37,7 +36,6 @@ export const TEAM_FILES = {
 
 export type TeamFileKind = keyof typeof TEAM_FILES;
 export const TEAM_FILE_KINDS = Object.keys(TEAM_FILES) as TeamFileKind[];
-export const teamFileKindSchema = z.enum(["photo", "marking", "presentation"]);
 
 /** Every file gets the same kind of name, whatever it was called before: "Group 03 - Photo 2.jpg". */
 export function teamFileName(group: string, kind: TeamFileKind, slot: number, type: string) {

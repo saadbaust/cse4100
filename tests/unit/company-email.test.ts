@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_WORDS, type EmailWord, emailTextSchema, fillEmail, FIRST_EMAIL, gmailAddress, mailtoAddress } from "@/lib/company-email";
+import { EMAIL_WORDS, type EmailWord, fillEmail, FIRST_EMAIL, gmailAddress, mailtoAddress } from "@/lib/company-email";
+import { emailTextSchema } from "@/lib/company-email-schema";
 import { simpleCompanyName } from "@/lib/company-name";
 
 const values = Object.fromEntries(Object.keys(EMAIL_WORDS).map((word) => [word, `<${word}>`])) as Record<EmailWord, string>;

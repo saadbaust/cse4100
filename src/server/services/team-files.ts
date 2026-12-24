@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { FILE_TYPES } from "@/lib/files";
-import { maxBytes, TEAM_FILE_KINDS, TEAM_FILES, teamFileKindSchema, type TeamFileKind, teamFileName } from "@/lib/team-files";
+import { maxBytes, TEAM_FILE_KINDS, TEAM_FILES, type TeamFileKind, teamFileName } from "@/lib/team-files";
 import { getDb } from "@/server/db";
 import { files } from "@/server/db/schema";
 import { placeFile } from "@/server/google/drive";
@@ -15,6 +15,7 @@ import { findOwnTeam } from "./registration";
 import { requireEditable } from "./semesters";
 import { groupName, lockTeam } from "./teams";
 
+const teamFileKindSchema = z.enum(["photo", "marking", "presentation"]);
 const startSchema = uploadSchema.omit({ size: true }).extend({ kind: teamFileKindSchema, size: z.number().int().min(1, "The file is empty.") });
 
 const finished = (teamId: string) => and(eq(files.teamId, teamId), ne(files.kind, "id-card"), isNotNull(files.checkedAt));

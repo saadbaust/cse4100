@@ -1,0 +1,209 @@
+// The whole way of a team without a break, as in section 14 of docs/SPEC.md.
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import sharp from "sharp";
+import { zipSync } from "fflate";
+import { makeWord, readWord } from "../support/docx";
+import { people, semesters } from "../support/invented";
+import { noProblems } from "./no-problems";
+import { actAs, passUploads, signIn } from "./sign-in";
+
+test.describe.configure({ mode: "serial" });
+
+let owner: Page;
+let teacher: Page;
+let leader: Page;
+let solo: Page;
+let photo: { name: string; mimeType: string; buffer: Buffer };
+const baseURL = "http://localhost:3109";
+const phone = async (browser: Browser) => (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
+const semester = `/admin/s/${semesters.assigned.id}`;
+const LONG = "X".repeat(120);
+
+test.beforeAll(async ({ browser }) => {
+  [owner, teacher, leader, solo] = [await phone(browser), await phone(browser), await phone(browser), await phone(browser)];
+  photo = { name: "IMG_1.jpg", mimeType: "image/jpeg", buffer: await sharp({ create: { width: 90, height: 60, channels: 3, background: "#0a7a3b" } }).jpeg().toBuffer() };
+  for (const page of [owner, teacher, leader]) page.on("dialog", (dialog) => dialog.accept());
+  await Promise.all([passUploads(leader, 4109), passUploads(solo, 4109)]);
+  await signIn(owner, people.owner);
+  await expect(owner).toHaveURL("/admin");
+  await signIn(teacher, people.teacher);
+  await expect(teacher).toHaveURL("/admin");
+});
+
+const openTeam = async (page: Page, id: string) => {
+  await page.goto(`${semester}/teams`);
+  await page.getByRole("link", { name: new RegExp(`^${id}`) }).click();
+  await expect(page.getByRole("heading", { name: "Private notes" })).toBeVisible();
+};
+const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+
+async function approve(id: string) {
+  await openTeam(teacher, id);
+  await teacher.getByLabel("The ID card matches").check();
+  await teacher.getByLabel("The class group has no objection").check();
+  // A double click must do one thing only.
+  await teacher.getByRole("button", { name: "Approve this team" }).dblclick();
+  await expect(teacher.getByRole("heading", { level: 1, name: /^Group / })).toBeVisible();
+}
+
+test("a team of four registers, with names as difficult as they can be", async () => {
+  await signIn(leader, people.student);
+  await leader.getByLabel("Course code").fill("sample1234");
+  await press(leader, "Continue");
+  const choose = async (field: string, id: string) => {
+    await leader.getByRole("combobox", { name: field }).fill(id);
+    await leader.getByRole("option", { name: id }).click();
+  };
+  await choose("Your own student ID", "990101");
+  for (const id of ["990102", "990103", "990104"]) await choose("Other members", id);
+  await expect(leader.getByText(`<b>Bold</b> & "Quoted" {{group}}`)).toBeVisible();
+  await noProblems(leader);
+  const values = {
+    "Your phone number": "+880 1000 000000", "Company name": `Company ${LONG}`, "Company address": "Invented Road 1", "HR or contact person": "O'Contact রহিম",
+    "Designation": "HR Manager", "Official email": "hr@example.test", "Company phone": "01000000000", "Type of work": "Web", "Start date": "2031-01-10", "End date": "2031-02-10",
+  };
+  for (const [label, value] of Object.entries(values)) await leader.getByLabel(label, { exact: true }).fill(value);
+  await leader.getByLabel("Photo of your own student ID card").setInputFiles(photo);
+  await leader.getByRole("button", { name: "Send registration" }).dblclick();
+  await expect(leader.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
+  await noProblems(leader);
+});
+
+test("a student who goes alone registers with the keyboard only", async () => {
+  /** Presses Tab until the wanted field has the focus, as a person without a mouse does. */
+  const tabTo = async (target: Locator) => {
+    for (let i = 0; i < 60; i++) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await solo.keyboard.press("Tab");
+    }
+    throw new Error("This field can't be reached with the keyboard.");
+  };
+  const type = async (label: string, text: string) => {
+    await tabTo(solo.getByLabel(label, { exact: true }).and(solo.locator("input")));
+    await solo.keyboard.type(text);
+  };
+  await actAs(solo, { ...people.student, sub: "solo", email: "solo@example.test" });
+  await solo.goto("/");
+  await tabTo(solo.getByRole("button", { name: "Sign in with Google" }));
+  await solo.keyboard.press("Enter");
+  await expect(solo.getByLabel("Course code")).toBeVisible();
+  await type("Course code", semesters.assigned.code);
+  await solo.keyboard.press("Enter");
+  await expect(solo.getByText("1. Your team")).toBeVisible();
+  await type("Your own student ID", "990110");
+  await expect(solo.getByRole("option", { name: "990110" })).toBeVisible();
+  await solo.keyboard.press("ArrowDown");
+  await solo.keyboard.press("Enter");
+  await expect(solo.getByText("You (team leader)")).toBeVisible();
+  await type("Your phone number", "01000000000");
+  const card = solo.getByLabel("Photo of your own student ID card");
+  await tabTo(card);
+  await card.setInputFiles(photo);
+  for (const [label, text] of Object.entries({
+    "Company name": "Solo Company", "Company address": "Road 2", "HR or contact person": "Contact", "Designation": "HR", "Official email": "hr@example.test", "Company phone": "01000000000", "Type of work": "Web",
+  })) await type(label, text);
+  // A date field takes the month, the day and the year one after the other.
+  await type("Start date", "01102031");
+  await type("End date", "02102031");
+  await tabTo(solo.getByRole("button", { name: "Send registration" }));
+  await solo.keyboard.press("Enter");
+  await expect(solo.getByRole("heading", { level: 1, name: "Waiting for approval" })).toBeVisible();
+});
+
+test("a teacher approves both, writes to the companies and prints", async () => {
+  await approve("990101");
+  await expect(teacher.getByText("Group 01").first()).toBeVisible();
+  await noProblems(teacher);
+  await approve("990110");
+  await expect(teacher.getByRole("heading", { level: 1, name: "Group 02" })).toBeVisible();
+
+  await owner.goto("/admin/settings");
+  await owner.getByLabel("Name of the Head").fill("Dr. Invented Head");
+  await owner.getByLabel("Designation of the Head").fill("Professor");
+  await press(owner, "Save Head");
+  await expect(owner.getByText("Saved.")).toBeVisible();
+  await owner.goto(`/admin/semesters/${semesters.assigned.id}/forms`);
+  await owner.locator('input[type="file"]').first().setInputFiles({ name: "letter.docx", mimeType: "application/octet-stream", buffer: makeWord([["To {{company}}"], ["{{students}}"]]) });
+  await owner.getByRole("button", { name: "Save file" }).first().click();
+  await expect(owner.getByText("Uploaded", { exact: true })).toBeVisible();
+
+  for (const [id, group] of [["990101", "Group 01"], ["990110", "Group 02"]] as const) {
+    await openTeam(teacher, id);
+    await teacher.getByRole("button", { name: `Send email for ${group}` }).click();
+    const popup = teacher.getByRole("dialog");
+    await noProblems(teacher);
+    await teacher.context().route("https://mail.google.com/**", (route) => route.fulfill({ body: "Gmail" }));
+    const tab = teacher.context().waitForEvent("page");
+    await popup.getByRole("link", { name: "Open in Gmail" }).click();
+    await (await tab).close();
+    await popup.getByRole("button", { name: "Yes, mark as emailed" }).dblclick();
+    await press(teacher, "The company confirmed");
+    const letter = await teacher.request.get(`/api/forms/${semesters.assigned.id}/letter?team=${teacher.url().split("/").pop()}`);
+    const text = readWord(await letter.body()).join("\n");
+    if (id === "990101") expect(text).toContain(`&lt;b&gt;Bold&lt;/b&gt; &amp; "Quoted" {{group}} (ID 990104)`);
+    await press(teacher, "Documents are ready");
+    await press(teacher, "The team collected them");
+    await expect(teacher.getByRole("button", { name: "Not collected yet" })).toBeVisible();
+  }
+});
+
+test("both teams see green ticks and hand in everything", async () => {
+  const slides = Buffer.from(zipSync({ "[Content_Types].xml": new Uint8Array(3), "ppt/presentation.xml": new Uint8Array(3) }));
+  for (const [page, group] of [[leader, "Group 01"], [solo, "Group 02"]] as const) {
+    await page.goto("/team");
+    for (const word of ["Approved", "Sent", "Ready"]) await expect(page.getByText(word, { exact: true })).toBeVisible();
+    await expect(page.getByText("Missing", { exact: true })).toHaveCount(3);
+    const fields = page.locator('input[type="file"]');
+    await fields.nth(0).setInputFiles([photo, photo, photo]);
+    await page.getByRole("button", { name: "Upload Group photos" }).click();
+    await expect(page.getByRole("link", { name: `${group} - Photo 3.jpg` })).toBeVisible();
+    await fields.nth(1).setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
+    await page.getByRole("button", { name: "Upload Signed marking" }).click();
+    await expect(page.getByRole("link", { name: `${group} - Signed marking.pdf` })).toBeVisible();
+    // Some phones don't say what kind of file it is.
+    await fields.nth(2).setInputFiles({ name: "Final FINAL.pptx", mimeType: "", buffer: slides });
+    await page.getByRole("button", { name: "Upload Presentation" }).click();
+    await expect(page.getByRole("link", { name: `${group} - Presentation.pptx` })).toBeVisible();
+    await expect(page.getByText("Missing", { exact: true })).toHaveCount(0);
+    await noProblems(page);
+  }
+  await teacher.goto(`${semester}/teams`);
+  await expect(teacher.getByText("3 of 3")).toHaveCount(2);
+  await noProblems(teacher);
+  for (const path of ["", "/students", "/emails"]) {
+    await teacher.goto(semester + path);
+    await noProblems(teacher);
+  }
+  await owner.goto("/admin/companies");
+  await noProblems(owner);
+});
+
+test("a leader reaches nothing of another team or of the teachers", async () => {
+  const own = (await solo.getByRole("link", { name: "Group 02 - Signed marking.pdf" }).getAttribute("href"))!;
+  const other = (await leader.getByRole("link", { name: "Group 01 - Signed marking.pdf" }).getAttribute("href"))!;
+  expect((await solo.request.get(own)).status()).toBe(200);
+  expect((await solo.request.get(other)).status()).toBe(404);
+  await openTeam(teacher, "990101");
+  const page = await solo.request.get(new URL(teacher.url()).pathname);
+  expect(await page.text()).not.toContain("O'Contact");
+  await solo.goto(`${semester}/emails`);
+  await expect(solo.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  const card = (await teacher.getByRole("link", { name: /ID card/ }).getAttribute("href"))!;
+  expect((await teacher.request.get(card)).status()).toBe(200);
+  expect((await leader.request.get(card)).status()).toBe(404);
+});
+
+test("the semester is locked, and everybody can only read it", async () => {
+  await owner.goto("/admin/semesters");
+  await owner.locator("li, section").filter({ hasText: semesters.assigned.name }).getByRole("button", { name: "Lock", exact: true }).first().click();
+  await expect(owner.getByText("Locked", { exact: true })).toBeVisible();
+  // The page of the leader was still open.
+  await leader.getByRole("button", { name: "Remove Group 01 - Photo 1.jpg" }).click();
+  await expect(leader.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
+  await teacher.goto(`${semester}/teams`);
+  await expect(teacher.getByText("This semester is locked.")).toBeVisible();
+  await expect(teacher.getByText("3 of 3")).toHaveCount(2);
+  await teacher.goto(`${semester}/emails`);
+  await expect(teacher.getByRole("button", { name: /Save text|Send/ })).toHaveCount(0);
+  await noProblems(teacher);
+});

@@ -108,7 +108,7 @@ export default async function SemesterSettingsPage({ params }: PageProps<"/admin
         {teachers.length > 0 ? (
           <ul className="space-y-2">
             {teachers.map((person) => (
-              <li key={person.userId} className="flex flex-wrap items-center justify-between gap-2 break-words">
+              <li key={person.userId} className="flex flex-wrap items-center justify-between gap-2 wrap-anywhere">
                 <span>
                   {person.name} <span className="break-all text-muted">({person.email})</span>
                 </span>

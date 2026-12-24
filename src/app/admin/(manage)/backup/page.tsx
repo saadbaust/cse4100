@@ -35,8 +35,8 @@ export default async function BackupPage() {
           return (
             <li key={semester.id}>
               <Card className="space-y-3">
-                <h2 className="text-base font-semibold break-words">{semester.name}</h2>
-                <p className="break-words text-muted">
+                <h2 className="text-base font-semibold wrap-anywhere">{semester.name}</h2>
+                <p className="wrap-anywhere text-muted">
                   {backup ? `Last backup: ${formatDateTime(backup.at)}` : "No backup yet"}
                 </p>
                 {driveReady && <ActionForm action={backUp.bind(null, semester.id)} submit="Back up now" busy="Saving in Google Drive…" />}

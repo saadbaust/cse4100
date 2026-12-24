@@ -85,7 +85,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
               <TextArea label="Text" name="body" defaultValue={text.body} required maxLength={3000} rows={18} />
             </ActionForm>
           ) : (
-            <p className="break-words whitespace-pre-line">{text.body}</p>
+            <p className="wrap-anywhere whitespace-pre-line">{text.body}</p>
           )}
         </Card>
         <Card className="space-y-3">

@@ -65,7 +65,7 @@ export default async function SemestersPage() {
                 className={`flex flex-col rounded-xl p-5 ${isCurrent ? "border-3 border-green-line bg-green-tint" : "border border-line bg-white shadow-xs"}`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-lg font-semibold break-words">{semester.name}</h3>
+                  <h3 className="text-lg font-semibold wrap-anywhere">{semester.name}</h3>
                   {semester.archivedAt ? (
                     <Label tone="error">Locked</Label>
                   ) : (

@@ -318,7 +318,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
       {team.status === "rejected" && (
         <Message tone="info">
           Rejected{team.decidedAt && ` on ${formatDateTime(team.decidedAt)}`}. The leader can correct the form and send it again. Reason:{" "}
-          <span className="break-words">{team.rejectionReason}</span>
+          <span className="wrap-anywhere">{team.rejectionReason}</span>
         </Message>
       )}
       {login?.blockedAt && <Message tone="warning">The leader&apos;s Google account is blocked. It can&apos;t sign in.</Message>}
@@ -346,7 +346,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           </div>
           <div className="space-y-4">
             <h2 className="text-base font-semibold">Team leader</h2>
-            <div className="rounded-lg bg-green-light p-4 text-base break-words">
+            <div className="rounded-lg bg-green-light p-4 text-base wrap-anywhere">
               <p className="font-semibold">{leader.studentId}</p>
               <p>{leader.name}</p>
             </div>
@@ -370,7 +370,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
         ) : (
           <ul className="space-y-1">
             {others.map((member) => (
-              <li key={member.id} className="break-words">
+              <li key={member.id} className="wrap-anywhere">
                 <span className="font-medium">{member.studentId}</span> {member.name}
               </li>
             ))}
@@ -427,7 +427,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
           <ul className="space-y-3">
             {notes.map((note) => (
               <li key={note.id} className="rounded-lg bg-page p-3">
-                <p className="break-words whitespace-pre-line">{note.text}</p>
+                <p className="wrap-anywhere whitespace-pre-line">{note.text}</p>
                 <p className="mt-1 text-xs text-muted">
                   {note.by}, {formatDateTime(note.at)}
                 </p>
@@ -446,7 +446,7 @@ export default async function TeamPage({ params }: PageProps<"/admin/s/[semester
         <h2 className="text-base font-semibold">History</h2>
         <ul className="space-y-3">
           {history.map((entry) => (
-            <li key={entry.id} className="break-words">
+            <li key={entry.id} className="wrap-anywhere">
               {entry.action}
               {entry.detail && `: ${entry.detail}`}
               <span className="block text-xs text-muted">

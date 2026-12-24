@@ -9,7 +9,7 @@ export function PageHeading({ title, children, side }: { title: string; children
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {children && <p className="mt-1 max-w-3xl break-words text-muted">{children}</p>}
+        {children && <p className="mt-1 max-w-3xl wrap-anywhere text-muted">{children}</p>}
       </div>
       {side}
     </div>
