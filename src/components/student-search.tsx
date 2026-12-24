@@ -108,7 +108,7 @@ export function StudentSearch({ label, hint, required, chosen, onPick, inputRef 
         value={text}
         onChange={(event) => change(event.currentTarget)}
         onKeyDown={useKey}
-        className="mt-1 block min-h-11 w-full rounded-md border border-field bg-white px-2.5 text-base shadow-xs sm:min-h-8.5 sm:text-sm"
+        className="mt-1 block min-h-11 w-full rounded-md border border-field bg-white px-2.5 text-base shadow-sm sm:min-h-8.5 sm:text-sm"
       />
       <ul
         id={`${id}-list`}

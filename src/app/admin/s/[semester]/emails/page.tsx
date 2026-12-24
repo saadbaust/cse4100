@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmailDialog } from "@/components/email-dialog";
 import { ActionForm, Field, TextArea } from "@/components/form";
-import { groupColour, serialCell, Sheet, SheetBar, sheetLink, StatusText } from "@/components/sheet";
+import { groupColour, OneLine, serialCell, Sheet, SheetBar, sheetLink, StatusText } from "@/components/sheet";
 import { Card, EmptyState, linkClass, PageHeading } from "@/components/ui";
 import { EMAIL_WORDS } from "@/lib/company-email";
 import { formatDateTime } from "@/lib/dates";
@@ -34,8 +34,8 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
         <SheetBar
           items={[
             { label: "Groups", value: emails.length },
-            { label: "Emailed", value: `${sent} / ${emails.length}`, strong: sent === emails.length },
-            { label: "Without a company", value: emails.filter(({ company }) => !company).length },
+            { label: "Emailed", value: `${sent} / ${emails.length}`, bad: sent < emails.length },
+            { label: "Without a company", value: emails.filter(({ company }) => !company).length, bad: emails.some(({ company }) => !company) },
           ]}
         />
         <Sheet label="Emails to companies">
@@ -52,13 +52,15 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
             {emails.map((email, index) => (
               <tr key={email.teamId}>
                 <td className={serialCell}>{index + 1}</td>
-                <td className={`whitespace-nowrap ${groupColour(Number(email.group.replace(/\D/g, "")))}`}>
+                <td className={`font-semibold whitespace-nowrap ${groupColour(Number(email.group.replace(/\D/g, "")))}`}>
                   <Link href={`${semesterPath(semester)}/teams/${email.teamId}`} className={sheetLink}>
                     {email.group}
                   </Link>
                 </td>
-                <td className="min-w-40">{email.company || NO_COMPANY}</td>
-                <td className="min-w-32">{email.contact}</td>
+                <td>
+                  <OneLine>{email.company || NO_COMPANY}</OneLine>
+                </td>
+                <td className="whitespace-nowrap text-slate-600">{email.contact}</td>
                 <td>{email.to}</td>
                 <td className="whitespace-nowrap">
                   {email.declinedAt ? (
@@ -66,7 +68,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
                   ) : email.emailedAt ? (
                     <>
                       <StatusText tone="success">Emailed</StatusText>
-                      <span className="text-xs text-muted">{formatDateTime(email.emailedAt)}</span>
+                      <span className="text-[11px] text-muted">{formatDateTime(email.emailedAt)}</span>
                     </>
                   ) : (
                     <StatusText tone="warning">Not emailed</StatusText>
@@ -75,6 +77,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
                 <td className="whitespace-nowrap">
                   {email.company && !email.declinedAt && canEdit && (
                     <EmailDialog
+                      inRow
                       from={viewer.email}
                       email={email}
                       look={email.emailedAt ? "quiet" : "main"}

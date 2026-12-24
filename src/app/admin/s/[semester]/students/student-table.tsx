@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { centerCell, codeText, groupColour, OneLine, serialCell, Sheet, SheetBand, sheetLink, SheetTotal, StatusText } from "@/components/sheet";
+import { centerCell, codeText, groupColour, OneLine, serialCell, Sheet, SheetBand, sheetButton, sheetLink, SheetTotal, StatusText } from "@/components/sheet";
 import type { listWithTeams } from "@/server/services/students";
 import { groupName, NO_COMPANY } from "@/server/services/teams";
 import { move } from "./actions";
@@ -55,8 +55,8 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
                     <td>
                       <OneLine>{name}</OneLine>
                     </td>
-                    <td className={`${centerCell} text-muted`}>{section}</td>
-                    <td className={`whitespace-nowrap ${groupColour(current?.groupNumber)}`}>
+                    <td className={centerCell}>{section}</td>
+                    <td className={`whitespace-nowrap ${canEdit && !current?.isLeader ? "p-0!" : "font-semibold"} ${groupColour(current?.groupNumber) ?? ""}`}>
                       {canEdit && !current?.isLeader ? (
                         <GroupSelect
                           // A saved change starts the field again with the new group.
@@ -68,15 +68,15 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
                           move={move.bind(null, semesterId, id)}
                         />
                       ) : current ? (
-                        <span>{groupName(current.groupNumber!)}</span>
+                        groupName(current.groupNumber!)
                       ) : (
-                        <span className="text-muted">{none}</span>
+                        <span className="font-normal text-slate-500">{none}</span>
                       )}
                     </td>
-                    <td className={team?.isLeader ? undefined : "text-muted"}>{team && (team.isLeader ? "Leader" : "Member")}</td>
+                    <td className={team?.isLeader ? "font-semibold" : "text-slate-600"}>{team && (team.isLeader ? "Leader" : "Member")}</td>
                     <td>
                       {team && (
-                        <Link href={`${base}/teams/${team.id}`} className={`${sheetLink} text-ink!`}>
+                        <Link href={`${base}/teams/${team.id}`} className={sheetLink}>
                           <OneLine className="max-w-64">{team.companyName || NO_COMPANY}</OneLine>
                         </Link>
                       )}
@@ -84,7 +84,7 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
                     <td>{team && <StatusText tone={current ? "success" : "warning"}>{current ? "Approved" : "Pending"}</StatusText>}</td>
                     {canEdit && (
                       <td className="text-center">
-                        <Link href={`${base}/students/${id}`} className={sheetLink}>
+                        <Link href={`${base}/students/${id}`} className={sheetButton}>
                           Edit<span className="sr-only">&nbsp;{studentId}</span>
                         </Link>
                       </td>

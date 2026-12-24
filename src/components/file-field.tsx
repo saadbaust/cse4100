@@ -105,7 +105,7 @@ export function FileField({ label, name, accept, hint, maxMegabytes, maxFiles = 
               {chosen ? formatSize(chosen.size) : <span className="max-sm:hidden">{maxFiles > 1 ? "or drop them here" : "or drop it here"}</span>}
             </span>
           </span>
-          <span aria-hidden="true" className="shrink-0 rounded-md border border-field bg-white px-3 py-1.5 text-xs font-medium shadow-xs">
+          <span aria-hidden="true" className="shrink-0 rounded-md border border-field bg-white px-3 py-1.5 text-xs font-medium shadow-sm">
             {chosen ? "Change" : "Browse"}
           </span>
         </div>

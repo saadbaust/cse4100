@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { ActionForm, Field, SelectField } from "@/components/form";
 import { FormDownloads } from "@/components/form-downloads";
-import { centerCell, codeText, groupColour, OneLine, serialCell, Sheet, SheetBand, SheetBar, sheetLink, SheetTotal, StatusText, tints } from "@/components/sheet";
+import { centerCell, codeText, groupColour, OneLine, serialCell, Sheet, SheetBand, SheetBar, sheetButton, sheetLink, SheetTotal, StatusText, tints } from "@/components/sheet";
 import { TeamStatusText } from "@/components/team-status";
 import { Card, EmptyState, Message, PageHeading, quietButtonClass } from "@/components/ui";
 import { formatPeriod } from "@/lib/dates";
@@ -45,7 +45,8 @@ const countStudents = (teams: Row[]) => {
 };
 
 function fileTint({ status, uploaded }: Row) {
-  if (status !== "approved" || uploaded.length === 0) return "text-muted";
+  if (status !== "approved") return "";
+  if (uploaded.length === 0) return tints.empty;
   return uploaded.length === TEAM_FILE_KINDS.length ? tints.green : tints.amber;
 }
 
@@ -70,14 +71,15 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
 
       <SheetBar
         items={[
-          { label: "Approved groups", value: approved.length, strong: true },
-          { label: "Students assigned", value: count.assigned },
+          { label: "Approved groups", value: approved.length },
+          { label: "Students assigned", value: count.assigned, bad: false },
           { label: "Students pending", value: count.pending },
-          { label: "Students without a team", value: count.without },
+          { label: "Students without a team", value: count.without, bad: count.without > 0 },
         ]}
         legend={[
           { tint: "green", label: "all files" },
           { tint: "amber", label: "some files" },
+          { tint: "empty", label: "no files" },
         ]}
       />
 
@@ -144,8 +146,8 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                       </td>
                     )}
                     <td className={serialCell}>{teams.indexOf(team) + 1}</td>
-                    <td className={`whitespace-nowrap ${team.status === "approved" ? groupColour(team.groupNumber) : ""}`}>
-                      {team.groupNumber === null ? <span className="text-muted">–</span> : groupName(team.groupNumber)}
+                    <td className={`font-semibold whitespace-nowrap ${team.status === "approved" ? groupColour(team.groupNumber) : ""}`}>
+                      {team.groupNumber === null ? <span className="text-slate-500">–</span> : groupName(team.groupNumber)}
                     </td>
                     <td className={codeText}>{team.leader.studentId}</td>
                     <td>
@@ -155,25 +157,25 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
                       </Link>
                     </td>
                     <td className={centerCell}>{team.members}</td>
-                    <td className={`${codeText} text-muted`}>{team.phone}</td>
+                    <td className={"whitespace-nowrap text-slate-600 tabular-nums"}>{team.phone}</td>
                     <td>
                       <OneLine className="max-w-48">{team.companyName || NO_COMPANY}</OneLine>
                     </td>
-                    <td className="whitespace-nowrap text-muted">{formatPeriod(team.startsOn, team.endsOn)}</td>
+                    <td className="whitespace-nowrap text-slate-600">{formatPeriod(team.startsOn, team.endsOn)}</td>
                     <td>
                       <TeamStatusText status={progressOf(team.status, team.steps)} />
                       {isReplyLate(progressOf(team.status, team.steps), team.steps) && <StatusText tone="warning">No reply</StatusText>}
                       {team.hasConflict && <StatusText tone="error">Conflict</StatusText>}
                       {team.hasRequest && <StatusText tone="info">Asked for a change</StatusText>}
                     </td>
-                    <td className="whitespace-nowrap text-muted">{missing(team)}</td>
+                    <td className="whitespace-nowrap text-slate-600">{missing(team)}</td>
                     <td className={`${centerCell} ${fileTint(team)}`} title={team.status === "approved" ? files(team) : undefined}>
                       {team.status === "approved" && `${team.uploaded.length}/${TEAM_FILE_KINDS.length}`}
                       {team.status === "approved" && <span className="sr-only">. {files(team)}</span>}
                     </td>
                     {canEdit && (
                       <td className="text-center">
-                        <Link href={`${semesterPath(semester)}/teams/${team.id}/edit`} className={sheetLink}>
+                        <Link href={`${semesterPath(semester)}/teams/${team.id}/edit`} className={sheetButton}>
                           Edit<span className="sr-only">&nbsp;the team of {team.leader.studentId}</span>
                         </Link>
                       </td>

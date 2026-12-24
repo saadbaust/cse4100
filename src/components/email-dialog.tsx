@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { ActionForm } from "@/components/form";
+import { sheetButton } from "@/components/sheet";
 import { buttonClass, Message, quietButtonClass } from "@/components/ui";
 import { gmailAddress, mailtoAddress } from "@/lib/company-email";
 import type { FormState } from "@/lib/form-state";
@@ -13,10 +14,12 @@ type Props = {
   /** Records that the email was sent. Left out when it is already recorded, or when nothing can be changed. */
   markSent?: () => Promise<FormState>;
   look?: "main" | "quiet";
+  /** A small button for a list. */
+  inRow?: boolean;
 };
 
 /** Shows the finished email first. Gmail then opens with a draft, and only the teacher can send it. */
-export function EmailDialog({ from, email, markSent, look = "main" }: Props) {
+export function EmailDialog({ from, email, markSent, look = "main", inRow }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const title = useId();
@@ -25,7 +28,7 @@ export function EmailDialog({ from, email, markSent, look = "main" }: Props) {
     <>
       <button
         type="button"
-        className={look === "main" ? buttonClass : quietButtonClass}
+        className={inRow ? sheetButton : look === "main" ? buttonClass : quietButtonClass}
         onClick={() => {
           setOpened(false);
           dialog.current?.showModal();

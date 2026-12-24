@@ -21,7 +21,7 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
       <SheetBar
         items={[
           { label: "Companies", value: companies.length },
-          { label: "Maybe the same", value: companies.filter(({ similar }) => similar).length },
+          { label: "Maybe the same", value: companies.filter(({ similar }) => similar).length, bad: companies.some(({ similar }) => similar) },
         ]}
         legend={[
           { tint: "amber", label: "nearly the same name" },
@@ -54,13 +54,13 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
                 />
               </td>
               <td className={serialCell}>{index + 1}</td>
-              <td className={`min-w-48 ${company.similar ? tints.amber : ""}`}>
-                {company.name} {company.similar && <span className="block text-xs text-warning">Maybe the same</span>}
+              <td className={`min-w-48 font-semibold ${company.similar ? tints.amber : ""}`}>
+                {company.name} {company.similar && <span className="block text-[11px] text-amber-800">Maybe the same</span>}
               </td>
-              <td className="min-w-48">{company.address}</td>
+              <td className="min-w-48 text-slate-600">{company.address}</td>
               <td>
                 {company.website && (
-                  <a href={company.website} target="_blank" rel="noopener noreferrer" className={`${sheetLink} break-all`}>
+                  <a href={company.website} target="_blank" rel="noopener noreferrer" className={`${sheetLink} text-brand-700 break-all`}>
                     {company.website.replace(/^https?:\/\/(www\.)?|\/$/g, "")}
                   </a>
                 )}

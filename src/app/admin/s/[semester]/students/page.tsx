@@ -41,7 +41,7 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
       </PageHeading>
 
       {canEdit && (
-          <Card className="py-1!">
+        <Card className="py-1!">
             <details>
               <summary className="flex min-h-11 cursor-pointer items-center font-medium text-green underline underline-offset-2">Add one student by hand</summary>
               <div className="py-3">
@@ -60,9 +60,9 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
           <SheetBar
             items={[
               { label: "Students", value: total },
-              { label: "In a group", value: count.assigned, strong: true },
+              { label: "In a group", value: count.assigned, bad: false },
               { label: "Waiting", value: count.pending },
-              { label: "Without a group", value: count.without },
+              { label: "Without a group", value: count.without, bad: count.without > 0 },
               { label: "Groups", value: groups.length },
             ]}
             legend={[

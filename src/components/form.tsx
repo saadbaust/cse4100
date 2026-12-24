@@ -7,7 +7,7 @@ import type { FormState } from "@/lib/form-state";
 
 /** Large enough for a thumb, and small on a computer. Phones zoom in when the text is smaller than 16 px. */
 const inputClass =
-  "mt-1 block min-h-11 w-full rounded-md border border-field bg-white px-2.5 text-base shadow-xs placeholder:text-muted sm:min-h-8.5 sm:text-sm";
+  "mt-1 block min-h-11 w-full rounded-md border border-field bg-white px-2.5 text-base shadow-sm outline-none placeholder:text-muted focus:border-brand-500 focus:ring-2 focus:ring-brand-200 disabled:bg-slate-100 disabled:text-slate-500 sm:min-h-8.5 sm:text-sm";
 export const labelClass = "block text-xs font-medium text-muted";
 
 type FieldProps = ComponentProps<"input"> & { label: string; hint?: ReactNode };
