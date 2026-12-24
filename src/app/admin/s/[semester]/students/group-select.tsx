@@ -24,7 +24,7 @@ export function GroupSelect({ student, current, none, groups, move }: Props) {
         value={chosen}
         disabled={pending}
         onChange={(event) => setChosen(event.currentTarget.value)}
-        className="min-h-11 rounded border border-field bg-white px-1.5 text-base font-medium sm:min-h-7 sm:text-sm"
+        className="min-h-11 rounded border border-line bg-white/70 px-1 text-base sm:min-h-6 sm:text-[12.5px]"
       >
         <option value="">{none}</option>
         {groups.map(({ id, name }) => (
@@ -35,7 +35,7 @@ export function GroupSelect({ student, current, none, groups, move }: Props) {
         <option value="new">+ New group</option>
       </select>
       {(chosen !== current || pending) && (
-        <button type="submit" disabled={pending} className="min-h-11 rounded bg-green px-2 font-medium text-white hover:bg-green-dark sm:min-h-7">
+        <button type="submit" disabled={pending} className="min-h-11 rounded bg-green px-2 text-white hover:bg-green-dark sm:min-h-6">
           {pending ? "…" : "Save"}
           <span className="sr-only"> the group of {student}</span>
         </button>

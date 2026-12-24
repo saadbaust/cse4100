@@ -67,8 +67,6 @@ export default async function StudentsPage({ params, searchParams }: PageProps<"
             ]}
             legend={[
               { tint: "blue", label: "each group has its own colour" },
-              { tint: "empty", label: "no group" },
-              { tint: "outline", label: "leader" },
             ]}
           />
           <form className="grid items-end gap-3 sm:grid-cols-[minmax(0,24rem)_auto_auto_auto] sm:justify-start" role="search">

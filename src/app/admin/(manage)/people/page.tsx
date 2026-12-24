@@ -89,10 +89,10 @@ export default async function PeoplePage() {
               {rows.map((person) => (
                 <tr key={person.userId}>
                   <td className={serialCell}>{order.indexOf(person) + 1}</td>
-                  <td className="min-w-36 font-bold">{person.name}</td>
+                  <td className="whitespace-nowrap">{person.name}</td>
                   <td>{person.designation ?? <span className="text-muted">Not entered yet</span>}</td>
                   <td className="whitespace-nowrap">{person.email}</td>
-                  <td className={`min-w-36 ${person.semesters.length > 0 ? tints.blue : tints.empty}`}>{person.semesters.map(({ name }) => name).join(", ")}</td>
+                  <td className={`min-w-36 ${person.semesters.length > 0 ? tints.blue : ""}`}>{person.semesters.map(({ name }) => name).join(", ")}</td>
                   <td className="whitespace-nowrap">
                     {person.lastSignInAt ? formatDate(person.lastSignInAt) : <StatusText tone="warning">Never</StatusText>}
                   </td>

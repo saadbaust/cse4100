@@ -54,7 +54,7 @@ export function CompanyTable({ companies }: { companies: Company[] }) {
                 />
               </td>
               <td className={serialCell}>{index + 1}</td>
-              <td className={`min-w-48 font-bold ${company.similar ? tints.amber : ""}`}>
+              <td className={`min-w-48 ${company.similar ? tints.amber : ""}`}>
                 {company.name} {company.similar && <span className="block text-xs text-warning">Maybe the same</span>}
               </td>
               <td className="min-w-48">{company.address}</td>

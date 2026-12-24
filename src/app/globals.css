@@ -12,8 +12,9 @@
   --color-gold: #7a4300;
   --color-gold-light: #fdf0c3;
   --color-slate: #e2e8f0;
-  --color-head: #f1f5f9;
-  --color-band: #effaf3;
+  --color-head: #f4f7fa;
+  --color-band: #f3faf5;
+  --color-cell: #e9eef4;
   --color-error-light: #fde3e1;
   --color-ink: #0f172a;
   --color-muted: #526076;
@@ -25,9 +26,18 @@
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* The typewriter font is loaded only on the pages of the teachers. */
-@theme inline {
-  --font-mono: var(--font-geist-mono, ui-monospace), ui-monospace, monospace;
+/*
+ * On a computer, all text is a little smaller, so that it fits the compact lists. Phones keep the larger
+ * sizes: small text is hard to read there, and an iPhone zooms in when the text of a field is below 16 px.
+ */
+@media (width >= 40rem) {
+  :root {
+    --text-sm: 0.8125rem;
+    --text-base: 0.875rem;
+    --text-lg: 0.9375rem;
+    --text-2xl: 1.25rem;
+    --text-3xl: 1.625rem;
+  }
 }
 
 @layer base {

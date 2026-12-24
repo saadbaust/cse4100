@@ -168,7 +168,7 @@ test("the leader sees boxes with ticks and warnings, and hands in the files", as
   expect(await (await owner.request.get(file)).text()).toBe("%PDF-1.7 signed");
   await noProblems(owner);
   await owner.goto(`${semester}/teams`);
-  await expect(owner.getByRole("row").filter({ hasText: "990101" })).toContainText("2 of 3");
+  await expect(owner.getByRole("row").filter({ hasText: "990101" })).toContainText("2/3");
 });
 
 test("a teacher sees the finished email first, then Gmail opens with the draft", async () => {

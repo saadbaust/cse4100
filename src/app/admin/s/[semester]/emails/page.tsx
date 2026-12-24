@@ -52,7 +52,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
             {emails.map((email, index) => (
               <tr key={email.teamId}>
                 <td className={serialCell}>{index + 1}</td>
-                <td className={`font-bold whitespace-nowrap ${groupColour(Number(email.group.replace(/\D/g, "")))}`}>
+                <td className={`whitespace-nowrap ${groupColour(Number(email.group.replace(/\D/g, "")))}`}>
                   <Link href={`${semesterPath(semester)}/teams/${email.teamId}`} className={sheetLink}>
                     {email.group}
                   </Link>

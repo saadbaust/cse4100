@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { centerCell, codeText, groupColour, outlinedCell, serialCell, Sheet, SheetBand, sheetLink, SheetTotal, StatusText } from "@/components/sheet";
+import { centerCell, codeText, groupColour, OneLine, serialCell, Sheet, SheetBand, sheetLink, SheetTotal, StatusText } from "@/components/sheet";
 import type { listWithTeams } from "@/server/services/students";
 import { groupName, NO_COMPANY } from "@/server/services/teams";
 import { move } from "./actions";
@@ -24,7 +24,7 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
       <thead>
         <tr>
           {headings.map((heading) => (
-            <th key={heading} scope="col" className={["SL", "Sec", "Role"].includes(heading) ? "text-center" : undefined}>
+            <th key={heading} scope="col" className={["SL", "Sec"].includes(heading) ? "text-center" : undefined}>
               {heading}
             </th>
           ))}
@@ -52,8 +52,10 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
                   <tr key={id}>
                     <td className={serialCell}>{serial.get(id)}</td>
                     <td className={codeText}>{studentId}</td>
-                    <td className="min-w-44">{name}</td>
-                    <td className={centerCell}>{section}</td>
+                    <td>
+                      <OneLine>{name}</OneLine>
+                    </td>
+                    <td className={`${centerCell} text-muted`}>{section}</td>
                     <td className={`whitespace-nowrap ${groupColour(current?.groupNumber)}`}>
                       {canEdit && !current?.isLeader ? (
                         <GroupSelect
@@ -66,16 +68,16 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
                           move={move.bind(null, semesterId, id)}
                         />
                       ) : current ? (
-                        <span className="font-bold">{groupName(current.groupNumber!)}</span>
+                        <span>{groupName(current.groupNumber!)}</span>
                       ) : (
                         <span className="text-muted">{none}</span>
                       )}
                     </td>
-                    <td className={`${centerCell} ${team?.isLeader ? `font-bold ${outlinedCell}` : "text-muted"}`}>{team && (team.isLeader ? "Leader" : "Member")}</td>
-                    <td className="min-w-40">
+                    <td className={team?.isLeader ? undefined : "text-muted"}>{team && (team.isLeader ? "Leader" : "Member")}</td>
+                    <td>
                       {team && (
-                        <Link href={`${base}/teams/${team.id}`} className={sheetLink}>
-                          {team.companyName || NO_COMPANY}
+                        <Link href={`${base}/teams/${team.id}`} className={`${sheetLink} text-ink!`}>
+                          <OneLine className="max-w-64">{team.companyName || NO_COMPANY}</OneLine>
                         </Link>
                       )}
                     </td>

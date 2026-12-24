@@ -37,3 +37,10 @@ export function fromDhakaInput(text: string): Date | null {
 
 /** Shows a plain date such as 2027-01-10, which has no time. */
 export const formatDay = (day: string | null) => (day === null ? "not set" : formatDate(new Date(`${day}T00:00:00${OFFSET}`)));
+
+/** "6 Jan – 21 Jan 2027". The first year is written only when it is another one. */
+export function formatPeriod(first: string | null, last: string | null) {
+  if (!first || !last) return "";
+  const [from, to] = [formatDay(first), formatDay(last)];
+  return `${first.slice(0, 4) === last.slice(0, 4) ? from.slice(0, -5) : from} – ${to}`;
+}

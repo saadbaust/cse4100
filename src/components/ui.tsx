@@ -8,7 +8,7 @@ export function PageHeading({ title, children, side }: { title: string; children
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {children && <p className="mt-1 max-w-3xl wrap-anywhere text-muted">{children}</p>}
       </div>
       {side}
@@ -50,7 +50,7 @@ export function Numbers({ items }: { items: { label: string; value: ReactNode }[
       {items.map(({ label, value }) => (
         <div key={label} className="flex flex-col-reverse justify-end rounded-xl border border-line bg-white px-4 py-3.5 shadow-xs">
           <dt className="text-xs text-muted">{label}</dt>
-          <dd className="text-2xl font-bold tracking-tight">{value}</dd>
+          <dd className="text-2xl font-semibold tracking-tight">{value}</dd>
         </div>
       ))}
     </dl>
