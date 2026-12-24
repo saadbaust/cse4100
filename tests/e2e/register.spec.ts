@@ -40,11 +40,11 @@ async function fillIn(page: Page, own: string) {
   await choose(page, "Your own student ID", own);
   await page.getByLabel("Your phone number").fill("+880 1000 000000");
   await page.getByLabel("Photo of your own student ID card").setInputFiles(photo);
-  await page.getByLabel("HR or contact person").fill("Invented Contact");
-  await page.getByLabel("Designation").fill("HR Manager");
-  await page.getByLabel("Official email").fill("hr@example.test");
-  await page.getByLabel("Company phone").fill("01000000000");
-  await page.getByLabel("Type of work").fill("Web development");
+  await page.getByLabel("Name of the HR officer").fill("Invented Contact");
+  await page.getByLabel("Job title of this person").fill("HR Manager");
+  await page.getByLabel("Email address of the company").fill("hr@example.test");
+  await page.getByLabel("Phone number of the company").fill("01000000000");
+  await page.getByLabel("Work that your team will do").fill("Web development");
   await page.getByLabel("Start date").fill("2031-01-10");
   await page.getByLabel("End date").fill("2031-02-10");
 }
@@ -104,6 +104,10 @@ test("mistakes are explained and nothing that was typed is lost", async () => {
   await fillIn(leader, "990103");
   await leader.getByLabel("Company name").fill("Invented Company");
   await leader.getByLabel("Company address").fill("Invented Road 1");
+  await leader.getByLabel("Name of the HR officer").fill("+880 1000 000000");
+  await send(leader);
+  await expect(leader.getByText("Write a person's name in")).toBeVisible();
+  await leader.getByLabel("Name of the HR officer").fill("Invented Contact");
   await leader.getByLabel("End date").fill("2031-01-20");
   await send(leader);
   await expect(leader.getByText("The dates must cover at least 14 days.")).toBeVisible();

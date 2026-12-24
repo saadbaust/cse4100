@@ -300,7 +300,7 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await owner.getByLabel("Number", { exact: true }).fill("1");
   await owner.getByRole("button", { name: "Save number" }).click();
   await expect(owner.getByText("Another team already has Group 01.")).toBeVisible();
-  await owner.getByLabel("Type of work").fill("Networking");
+  await owner.getByLabel("Work that your team will do").fill("Networking");
   await owner.getByRole("button", { name: "Save company" }).click();
   await expect(owner.getByText("The company was changed.")).toBeVisible();
   await noProblems(owner);
@@ -317,11 +317,11 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await owner.getByRole("link", { name: "Enter the company" }).click();
   await owner.getByLabel("Company name").fill("Invented New Company");
   await owner.getByLabel("Company address").fill("New Road 9");
-  await owner.getByLabel("HR or contact person").fill("Invented Contact");
-  await owner.getByLabel("Designation").fill("HR");
-  await owner.getByLabel("Official email").fill("hr@example.test");
-  await owner.getByLabel("Company phone").fill("01000000000");
-  await owner.getByLabel("Type of work").fill("Web");
+  await owner.getByLabel("Name of the HR officer").fill("Invented Contact");
+  await owner.getByLabel("Job title of this person").fill("HR");
+  await owner.getByLabel("Email address of the company").fill("hr@example.test");
+  await owner.getByLabel("Phone number of the company").fill("01000000000");
+  await owner.getByLabel("Work that your team will do").fill("Web");
   await owner.getByLabel("Start date").fill("2031-01-10");
   await owner.getByLabel("End date").fill("2031-02-10");
   await owner.getByRole("button", { name: "Save company" }).click();

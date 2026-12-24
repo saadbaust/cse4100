@@ -33,6 +33,14 @@ describe("the registration form", () => {
     expect(problem({ memberIds: [] })).toBeUndefined();
   });
 
+  it("refuses a phone number or an email where a name or a job title belongs", () => {
+    for (const wrong of ["+880 1000 000000", "01000000000", "০১০০০০০০০০০", "Invented Contact 01000000000", "hr@example.test"]) {
+      expect(problem({ contactName: wrong }), wrong).toContain("Write a person's name");
+      expect(problem({ contactDesignation: wrong }), wrong).toContain("Write a job title");
+    }
+    for (const right of ["রহিম", "Md. Invented-Name Jr. 2", "O'Invented"]) expect(problem({ contactName: right }), right).toBeUndefined();
+  });
+
   it("needs at least 14 days, and both ends count", () => {
     expect(countDays("2031-01-10", "2031-01-23")).toBe(14);
     expect(countDays("2032-02-20", "2032-03-04")).toBe(14);
@@ -50,10 +58,10 @@ describe("the registration form", () => {
   it("explains what is missing", () => {
     expect(problem({ leaderId: "" })).toContain("your own student ID");
     expect(problem({ phone: "call me" })).toContain("your phone number");
-    expect(problem({ contactEmail: "nobody" })).toContain("official email");
+    expect(problem({ contactEmail: "nobody" })).toContain("email address of the company");
     expect(problem(company({ name: "  " }))).toContain("company name");
     expect(problem(company({ address: "" }))).toContain("company address");
-    expect(problem({ contactName: "\u200B" })).toContain("contact person");
+    expect(problem({ contactName: "\u200B" })).toContain("HR officer");
   });
 
   it("accepts only normal web addresses", () => {
@@ -67,7 +75,7 @@ describe("the registration form", () => {
 
   it("removes line breaks, which could add lines to an email", () => {
     const text = "Invented\r\nBcc: someone@example.test";
-    expect(registrationSchema.parse({ ...valid, contactName: text }).contactName).toBe("Invented Bcc: someone@example.test");
+    expect(registrationSchema.parse({ ...valid, typeOfWork: text }).typeOfWork).toBe("Invented Bcc: someone@example.test");
     expect(registrationSchema.safeParse({ ...valid, contactEmail: "a@example.test\nBcc: b@example.test" }).success).toBe(false);
   });
 });

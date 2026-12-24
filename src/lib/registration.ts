@@ -13,13 +13,22 @@ const company = z.object({
   address: line("Enter the company address.", 300, "The company address is too long."),
 });
 
+/** Leaders wrote a phone number or an email in these fields. */
+const noContactDetails = (text: string) => !text.includes("@") && (text.match(/\p{Nd}/gu) ?? []).length < 5;
+
 const placementFields = z.object({
   company,
-  contactName: line("Enter the name of the HR or contact person.", 120, "The name of the contact person is too long."),
-  contactDesignation: line("Enter the designation of the contact person.", 120, "The designation is too long."),
-  contactEmail: z.string().trim().toLowerCase().pipe(z.email("Enter the official email of the company, such as hr@example.com.").max(200)),
+  contactName: line("Enter the name of the HR officer or responsible person.", 120, "The name of the HR officer or responsible person is too long.").refine(
+    noContactDetails,
+    "Write a person's name in “Name of the HR officer or responsible person”, not a phone number or an email.",
+  ),
+  contactDesignation: line("Enter the job title of the HR officer or responsible person.", 120, "The job title is too long.").refine(
+    noContactDetails,
+    "Write a job title such as HR Manager in “Job title of this person”, not a phone number or an email.",
+  ),
+  contactEmail: z.string().trim().toLowerCase().pipe(z.email("Enter the email address of the company, such as hr@example.com.").max(200)),
   contactPhone: phone("the company's"),
-  typeOfWork: line("Enter the type of work.", 200, "The type of work is too long."),
+  typeOfWork: line("Enter the work that your team will do there.", 200, "The work that your team will do is too long. Write a few words."),
   startsOn: z.iso.date("Choose the start date."),
   endsOn: z.iso.date("Choose the end date."),
 });
