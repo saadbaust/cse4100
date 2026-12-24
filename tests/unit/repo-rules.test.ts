@@ -20,6 +20,8 @@ describe("findForbiddenFiles", () => {
     "students.xlsx",
     "data/Students.CSV",
     "form.pdf",
+    "forms/another.docx",
+    "2-Mark-Sheet.docx",
     "public/logo.png",
     "src/app/photo.JPG",
     "dump.sql",

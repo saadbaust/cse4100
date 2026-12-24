@@ -27,6 +27,10 @@ client_secret*.json
 *.pdf
 *.doc
 *.docx
+# only the empty forms, which the owner made public
+!forms/1-Application-Letter.docx
+!forms/2-Mark-Sheet.docx
+!forms/3-Rubrics-Page.docx
 *.dump
 *.sql.gz
 *.bak

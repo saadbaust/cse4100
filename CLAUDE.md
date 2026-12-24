@@ -14,6 +14,7 @@ Read `docs/SPEC.md` first. It is the full specification. `docs/DECISIONS.md` rec
 
 - Never commit real names, IDs, emails, phone numbers, logos, forms, rubrics or secrets. Anything pushed must be treated as permanently public.
 - Nothing specific to the department, course, semester or people goes in the code. The footer credit is the only exception. `docs/SPEC.md` may name the department.
+- The three empty forms in `forms/` are the only exception, by the owner's choice. They may hold words such as `{{student}}`, but never a filled-in name, ID, phone number or email. The app does not read them: after a change, the owner uploads the file under Printed forms.
 - Tests create invented data while they run.
 - If real data is committed by mistake, stop and tell the owner. Deleting it does not remove it from the history.
 
