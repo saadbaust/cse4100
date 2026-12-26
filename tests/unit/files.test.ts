@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cleanName, formatSize, realFileType } from "@/lib/files";
+import { cleanName, formatSize, realFileType, zipName } from "@/lib/files";
 
 it("makes names safe for every computer", () => {
   expect(cleanName("  Group 03 -  A/B: <Company>?  ")).toBe("Group 03 - A B Company");
@@ -18,4 +18,11 @@ it("recognises files by their content", () => {
 
 it("shows sizes in simple units", () => {
   expect([10, 2048, 5 * 1024 ** 2, 14 * 1024 ** 3].map(formatSize)).toEqual(["1 KB", "2 KB", "5.0 MB", "14.0 GB"]);
+});
+
+it("names a zip after the project and the day, without spaces and underscores", () => {
+  expect(zipName("Industrial Training", "Database", "2027-01-05")).toBe("Industrial-Training-Database-2027-01-05");
+  expect(zipName(" My_App  - 2/3: test_ ", "Files", "2027-01-05")).toBe("My-App-2-3-test-Files-2027-01-05");
+  expect(zipName("প্রশিক্ষণ", "Files", "2027-01-05")).toBe("প্রশিক্ষণ-Files-2027-01-05");
+  expect(zipName("___", "Files", "2027-01-05")).toBe("App-Files-2027-01-05");
 });

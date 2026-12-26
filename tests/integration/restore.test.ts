@@ -111,7 +111,7 @@ describe("the database", () => {
 
   it("replaces an app that has data only after the confirmation, also a locked semester", async () => {
     await getDb().insert(semesters).values({ name: "Newer semester", courseCode: "X 1", archivedAt: new Date() });
-    await expect(restoreDatabase(pack(copy), me, false)).rejects.toThrow("Read the warning");
+    await expect(restoreDatabase(pack(copy), me, false)).rejects.toThrow("Read the warning again");
     expect((await getDb().select().from(semesters)).map(({ name }) => name)).toEqual(["Newer semester"]);
     await restoreDatabase(pack(copy), me, true);
     expect((await getDb().select().from(semesters)).map(({ name }) => name)).toEqual(["Invented"]);

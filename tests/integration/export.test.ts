@@ -47,7 +47,7 @@ it("knows every table, each one after the tables it needs", async () => {
 it("makes a file that brings back everything in an empty database, without any secret", async () => {
   const team = await fill(admin);
   const { name, data } = await exportDatabase(admin.userId);
-  expect(name).toMatch(/^Invented Training - Database \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$/);
+  expect(name).toMatch(/^Invented-Training-Database-\d{4}-\d\d-\d\d\.zip$/);
   const inside = unzipSync(data);
   expect(Object.keys(inside)).toEqual(["database.json", "database.sql", "READ ME.txt"]);
   const sqlText = strFromU8(inside["database.sql"]!);
@@ -125,7 +125,8 @@ it("lists the files of all teams, each with its own place", async () => {
     { ...file, kind: "test", driveId: "5", name: "Test.pdf" },
     { ...file, kind: "photo", slot: 3, driveId: "6", name: "No team.jpg", teamId: null },
   ]);
-  const { files: list } = await listExportFiles(admin.userId);
+  const { name, files: list } = await listExportFiles(admin.userId);
+  expect(name).toMatch(/^Invented-Training-Files-\d{4}-\d\d-\d\d$/);
   const paths = list.map(({ path }) => path);
   expect(paths).toHaveLength(4);
   expect(paths.every((place) => place.startsWith(`${semester.name}/Group 01/`) && !place.includes(".."))).toBe(true);

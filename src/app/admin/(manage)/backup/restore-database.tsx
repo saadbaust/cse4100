@@ -34,7 +34,7 @@ async function saveCurrent() {
   const response = await fetch("/api/export/database", { cache: "no-store" });
   if (!response.ok) throw new Error("The copy of the current database could not be made, so nothing was changed. Try again.");
   const name = decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "Database.zip");
-  saveFile(`Before the restore - ${name}`, await response.blob());
+  saveFile(name.replace(/-Database-(?=[\d-]+\.zip$)/, "-Before-Restore-"), await response.blob());
 }
 
 const describe = ({ semesters, students, teams }: Counts) =>
@@ -61,8 +61,8 @@ function Warning({ backup, current, busy, onConfirm, onCancel }: { backup: Backu
         </dd>
       </dl>
       <p>
-        The app goes back to that moment. Every registration, approval and change after it is lost, also in locked semesters. Everyone is signed out, you too. The current database is
-        first downloaded to this computer, so keep that file.
+        The app goes back to that moment. Every registration, approval and change after it is lost, also in locked semesters. Everyone is signed out, you too.
+        {current.semesters > 0 && " The current database is first downloaded to this computer, so keep that file."}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -106,10 +106,13 @@ export function RestoreDatabase({ current }: { current: Counts }) {
     if (!backup || busy) return;
     setBusy(true);
     try {
-      if (current.semesters > 0) await saveCurrent();
       const form = new FormData();
       form.set("copy", new File([new Uint8Array(backup.packed)], "copy.gz"));
-      form.set("replaces", "yes");
+      // Without "replaces", the server refuses when somebody has made a semester since this page was opened.
+      if (current.semesters > 0) {
+        await saveCurrent();
+        form.set("replaces", "yes");
+      }
       const result = await restore(form);
       setError(result.error);
       setDone(!result.error);

@@ -192,7 +192,13 @@ Nothing is backed up by itself. Everything is under **Admin settings**, **Backup
 | **Restore the files** | Puts back the files that are missing in the connected Google Drive | Super admin |
 | **Back up now** | One Excel file of a semester, saved in Google Drive. It is for reading and can't be restored | Admin |
 
-The names of the zip files have the date and time. **Keep them private:** they hold real names, phone numbers and ID cards.
+The zip files are named after the project and the day, without spaces and underscores:
+
+- `Industrial-Training-Database-2027-01-05.zip`
+- `Industrial-Training-Files-2027-01-05.zip`, or `…-Part-1.zip`, `…-Part-2.zip` for a large Drive
+- `Industrial-Training-Before-Restore-2027-01-05.zip`, the copy that is made before a restore
+
+**Keep them private:** they hold real names, phone numbers and ID cards.
 
 **In the zip of the database**
 
@@ -377,7 +383,7 @@ The owner, a course teacher, wrote the specification, chose every feature and te
 |---|---|
 | 23 Dec | Specification and plan, app skeleton, setup page, Google login, semesters, student lists, Google Drive, registration, approval, steps with companies, printed forms, admin role, Excel backup |
 | 24 Dec | Uploads after the visit, email drafts, company lists, messages for the class, forms from GitHub, short addresses, lock, new design, Excel export of students, main and full companies, review of security and speed |
-| 26 Dec | Download and restore of the database and all files, sign-out after a restore |
+| 26 Dec | Download and restore of the database and all files, sign-out after a restore, this README, second full check |
 
 **Choices that shaped the app**
 

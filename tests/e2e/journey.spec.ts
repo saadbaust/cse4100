@@ -216,6 +216,7 @@ test("a super admin downloads the database and all files, and nobody else can", 
   await noProblems(owner);
   const database = owner.waitForEvent("download");
   await owner.getByRole("link", { name: "Download the database" }).click();
+  expect((await database).suggestedFilename()).toMatch(/^[^\s_]+-Database-\d{4}-\d\d-\d\d\.zip$/);
   zips.database = (await (await database).path())!;
   const inside = unzipSync(await readFile(zips.database));
   expect(Object.keys(inside)).toEqual(["database.json", "database.sql", "READ ME.txt"]);
@@ -231,7 +232,7 @@ test("a super admin downloads the database and all files, and nobody else can", 
   const all = owner.waitForEvent("download");
   await owner.getByRole("button", { name: "Download all files", exact: true }).click();
   const download = await all;
-  expect(download.suggestedFilename()).toMatch(/ - Files .*\.zip$/);
+  expect(download.suggestedFilename()).toMatch(/^[^\s_]+-Files-\d{4}-\d\d-\d\d\.zip$/);
   zips.files = (await download.path())!;
   const zip = unzipSync(await readFile(zips.files));
   await expect(owner.getByText("in one zip file.")).toBeVisible();
@@ -278,6 +279,19 @@ test("a new app on another hosting gets everything back from the two zip files",
   await database.setInputFiles(await zip(zips.database));
   await moved.getByRole("button", { name: "Restore the database" }).click();
   await expect(moved.getByRole("alertdialog", { name: "Everything in this app will be replaced!" })).toContainText("0 semesters, 0 students, 0 teams");
+  // Somebody makes a semester while this page is open. The page does not know about it, so nothing may be replaced.
+  const other = await moved.context().newPage();
+  await other.goto("/admin/semesters");
+  await other.getByLabel("Semester name").fill("Made meanwhile");
+  await other.getByLabel("Code").fill("SAMPLE 9");
+  await other.getByRole("button", { name: "Create semester" }).click();
+  await expect(other.getByText("Made meanwhile").first()).toBeVisible();
+  await moved.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
+  await expect(moved.getByText("This app has a semester now, so nothing was changed.")).toBeVisible();
+  await moved.reload();
+  await database.setInputFiles(await zip(zips.database));
+  await moved.getByRole("button", { name: "Restore the database" }).click();
+  await expect(moved.getByRole("alertdialog")).toContainText("1 semester, 0 students, 0 teams");
   await moved.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
   await expect(moved.getByText("The database is back, and everyone is signed out.")).toBeVisible();
   await moved.getByRole("button", { name: "Sign in again" }).click();
@@ -349,7 +363,7 @@ test("going back to a backup needs a wait of ten seconds and a confirmation, and
   await warning.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
   expect(Date.now() - start).toBeGreaterThan(9_000);
   const saved = await copy;
-  expect(saved.suggestedFilename()).toMatch(/^Before the restore - .* - Database \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$/);
+  expect(saved.suggestedFilename()).toMatch(/^[^\s_]+-Before-Restore-\d{4}-\d\d-\d\d\.zip$/);
   expect(strFromU8(unzipSync(await readFile((await saved.path())!))["database.sql"]!)).toContain("Added Later");
   await expect(owner.getByText("The database is back, and everyone is signed out.")).toBeVisible();
   // Everybody is signed out, on every device.
