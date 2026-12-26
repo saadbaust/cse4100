@@ -136,6 +136,9 @@ export default async function SetupPage() {
               <Link href="/admin/semesters" className={linkClass}>
                 Create a semester
               </Link>
+              <Link href="/admin/backup" className={linkClass}>
+                Restore a backup
+              </Link>
             </div>
           </>
         )}

@@ -52,22 +52,28 @@ const ROWS_AT_ONCE = 200;
 
 type Reader = Pick<ReturnType<typeof getDb>, "execute">;
 
+/** What the restore page reads. The values are written as PostgreSQL shows them. */
+export type DatabaseCopy = { format: 1; migrations: { tag: string; hash: string }[]; tables: Record<string, { columns: string[]; rows: (string | null)[][] }> };
+
 /** PostgreSQL itself writes the values, so every type comes back exactly. */
 async function writeRows(db: Reader, table: PgTable) {
   const { name } = getTableConfig(table);
   const columns = Object.values(getTableColumns(table));
   const values = columns.map((column) => sql`quote_nullable((${LEFT_OUT.get(column) ?? sql`${column}`})::text)`);
-  const { rows } = await db.execute<{ line: string }>(sql`SELECT concat_ws(', ', ${sql.join(values, sql`, `)}) AS line FROM ${table}`);
+  const texts = columns.map((column) => sql`(${LEFT_OUT.get(column) ?? sql`${column}`})::text`);
+  const { rows } = await db.execute<{ line: string; row: (string | null)[] }>(
+    sql`SELECT concat_ws(', ', ${sql.join(values, sql`, `)}) AS line, json_build_array(${sql.join(texts, sql`, `)}) AS row FROM ${table}`,
+  );
   const into = `INSERT INTO "${name}" (${columns.map((column) => `"${column.name}"`).join(", ")}) VALUES`;
   const parts: string[] = [];
   for (let start = 0; start < rows.length; start += ROWS_AT_ONCE) {
     parts.push(`${into}\n${rows.slice(start, start + ROWS_AT_ONCE).map(({ line }) => `(${line})`).join(",\n")};`);
   }
-  return parts.join("\n");
+  return { name, script: parts.join("\n"), copy: { columns: columns.map((column) => column.name), rows: rows.map(({ row }) => row) } };
 }
 
 /** One file that builds the tables in an empty PostgreSQL database and fills them. */
-export async function writeDatabase(): Promise<string> {
+export async function writeDatabase(): Promise<{ script: string; copy: DatabaseCopy }> {
   const migrations = await readMigrations(path.join(process.cwd(), "drizzle"));
   return getDb().transaction(
     async (tx) => {
@@ -81,9 +87,9 @@ export async function writeDatabase(): Promise<string> {
         if (!migration) throw new UserError("The database and the app don't belong to the same version. Reload the page in a minute.");
         return migration.statements.map((statement) => `${statement.trim().replace(/;$/, "")};`).join("\n");
       });
-      const data: string[] = [];
+      const data: Awaited<ReturnType<typeof writeRows>>[] = [];
       for (const table of sortedTables()) if (!WITHOUT_ROWS.includes(table)) data.push(await writeRows(tx, table));
-      return [
+      const script = [
         "-- A copy of the whole database. Load it into an empty PostgreSQL database. It has personal data, so keep it private.",
         "BEGIN;",
         "SET LOCAL client_encoding = 'UTF8';",
@@ -92,44 +98,51 @@ export async function writeDatabase(): Promise<string> {
         ...steps,
         `${MIGRATIONS_TABLE};`,
         `INSERT INTO schema_migrations (tag, hash, applied_at) VALUES\n${applied.map(({ line }) => `(${line})`).join(",\n")};`,
-        ...data.filter(Boolean),
+        ...data.map((table) => table.script).filter(Boolean),
         "COMMIT;",
         "",
       ].join("\n");
+      const tables = Object.fromEntries(data.map(({ name, copy }) => [name, copy]));
+      return { script, copy: { format: 1, migrations: applied.map(({ tag, hash }) => ({ tag, hash })), tables } };
     },
     // Everything is read as it was at one moment, also while somebody registers.
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
 }
 
-const HOW_TO_MOVE = `HOW TO USE THIS FILE ON ANOTHER HOSTING
+const HOW_TO_MOVE = `MOVE THE APP TO ANOTHER HOSTING
 
-You need: a hosting with Node.js 24 and PostgreSQL, the code from GitHub, and your recovery code.
+You need: a hosting with Node.js 24 and PostgreSQL, the code from GitHub, and the zip files that you downloaded.
 
-1. Make an empty PostgreSQL database. Don't start the app with it yet.
-2. Load the file:
+1. Put the code on the new hosting. Give it an empty PostgreSQL database as DATABASE_URL. Build it with "npm run build" and
+   start it with "npm start".
+2. Open the new website and follow the setup. Sign in with the same Google account that is super admin in the old app. Write
+   down the new recovery code.
+3. Connect Google Drive. Don't create a semester.
+4. Open Admin settings, Backup, "Restore the database", and choose this zip file.
+5. Sign in again. Everything is back, as it was when you downloaded it.
+6. On the same page, press "Restore the files" and choose the zip files with the photos and documents. The app puts back what
+   is not in the Drive.
+7. Close the old website. Two apps must not use the same Google Drive at the same time.
+
+ANOTHER WAY, WITHOUT THE PAGE
+The file database.sql builds and fills an empty PostgreSQL database with common tools:
    psql "ADDRESS-OF-THE-NEW-DATABASE" -f database.sql
-3. Give the app the address of the new database as DATABASE_URL. Build it with "npm run build" and start it with "npm start".
-4. In Google Cloud, add the new website address with /api/auth/callback/google and with /api/google/callback to the
-   authorized redirect URIs.
-5. Open /recover on the new website. Enter the recovery code, the Client ID and the Client Secret.
-6. Sign in. Open Admin settings, Google Drive, and connect the same Google account again. If the files are still in this
-   Drive, the app finds them.
-
-You lost the recovery code? Choose a new one with 25 letters and numbers, but without I, L, O and U. Then run this in the
-new database, with your own code in capital letters:
+Do it before you start the app. Then open /recover on the new website and enter the old recovery code and the Google values.
+If the old recovery code is lost, choose a new one with 25 letters and numbers, but without I, L, O and U, and run this in the
+new database, with your code in capital letters:
    UPDATE app_settings SET recovery_code_hash = encode(sha256('YOURCODE'), 'hex');
 
 NOT IN THIS FILE
-- Photos and documents. Download them with "All files". You need them only if the Google Drive is lost. The app can't put
-  them back by itself yet. The list files.json in that zip says where each file belongs.
-- The Google Client Secret and the permission for Google Drive.
+- Photos and documents. Download them with "All files".
+- The Google Client Secret and the permission for Google Drive. You enter them in the setup.
 
 This file has names, phone numbers and emails of real people. Keep it private, and never put it on GitHub.
 `.replaceAll("\n", "\r\n");
 
 export async function exportDatabase(userId: string) {
-  const data = zipSync({ "database.sql": strToU8(await writeDatabase()), "READ ME.txt": strToU8(HOW_TO_MOVE) });
+  const { script, copy } = await writeDatabase();
+  const data = zipSync({ "database.json": strToU8(JSON.stringify(copy)), "database.sql": strToU8(script), "READ ME.txt": strToU8(HOW_TO_MOVE) });
   const name = `${cleanName(`${(await getAppIdentity()).title} - Database ${stamp()}`, 120)}.zip`;
   await logActivity(getDb(), "Downloaded the database", userId, { detail: name });
   return { name, data };

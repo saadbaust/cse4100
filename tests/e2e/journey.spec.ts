@@ -6,7 +6,7 @@ import { strFromU8, unzipSync, zipSync } from "fflate";
 import { readWord } from "../support/docx";
 import { people, semesters } from "../support/invented";
 import { noProblems } from "./no-problems";
-import { actAs, passUploads, signIn } from "./sign-in";
+import { actAs, connectDrive, passUploads, signIn } from "./sign-in";
 
 test.describe.configure({ mode: "serial" });
 
@@ -14,6 +14,7 @@ let owner: Page;
 let teacher: Page;
 let leader: Page;
 let solo: Page;
+const zips = { database: "", files: "" };
 let photo: { name: string; mimeType: string; buffer: Buffer };
 const baseURL = "http://localhost:3109";
 const phone = async (browser: Browser) => (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
@@ -215,8 +216,9 @@ test("a super admin downloads the database and all files, and nobody else can", 
   await noProblems(owner);
   const database = owner.waitForEvent("download");
   await owner.getByRole("link", { name: "Download the database" }).click();
-  const inside = unzipSync(await readFile((await (await database).path())!));
-  expect(Object.keys(inside)).toEqual(["database.sql", "READ ME.txt"]);
+  zips.database = (await (await database).path())!;
+  const inside = unzipSync(await readFile(zips.database));
+  expect(Object.keys(inside)).toEqual(["database.json", "database.sql", "READ ME.txt"]);
   expect(strFromU8(inside["database.sql"]!)).toContain("O'Contact".replace("'", "''"));
 
   // One file breaks off the first time. It is fetched again.
@@ -227,10 +229,11 @@ test("a super admin downloads the database and all files, and nobody else can", 
     await route.fulfill({ status: 200, body: "half" });
   });
   const all = owner.waitForEvent("download");
-  await owner.getByRole("button", { name: "Download all files" }).click();
+  await owner.getByRole("button", { name: "Download all files", exact: true }).click();
   const download = await all;
   expect(download.suggestedFilename()).toMatch(/ - Files .*\.zip$/);
-  const zip = unzipSync(await readFile((await download.path())!));
+  zips.files = (await download.path())!;
+  const zip = unzipSync(await readFile(zips.files));
   await expect(owner.getByText("in one zip file.")).toBeVisible();
   await expect(owner.getByText("Not saved:")).toHaveCount(0);
   expect(broken).toBe(true);
@@ -255,4 +258,60 @@ test("a super admin downloads the database and all files, and nobody else can", 
   await owner.getByRole("button", { name: "Admin", exact: true }).click();
   await expect(owner.getByRole("heading", { name: "Download everything" })).toHaveCount(0);
   expect((await owner.request.get("/api/export/database")).status()).toBe(404);
+});
+
+test("a new app on another hosting gets everything back from the two zip files", async ({ browser }) => {
+  const moved = await (await browser.newContext({ baseURL: "http://localhost:3110", viewport: { width: 1000, height: 800 } })).newPage();
+  moved.on("dialog", (dialog) => dialog.accept());
+  const zip = async (path: string) => ({ name: "Backup.zip", mimeType: "application/zip", buffer: await readFile(path) });
+  await signIn(moved, people.owner);
+  await moved.getByRole("link", { name: "Restore a backup" }).click();
+  await expect(moved.getByText("First restore the database.")).toBeVisible();
+  await connectDrive(moved, 4110);
+  await expect(moved.getByText("drive@example.test").first()).toBeVisible();
+
+  await moved.goto("/admin/backup");
+  const database = moved.getByLabel("Zip file from “Download the database”");
+  await database.setInputFiles(await zip(zips.files));
+  await moved.getByRole("button", { name: "Restore the database" }).click();
+  await expect(moved.getByText("This is not the zip of the database.")).toBeVisible();
+  await database.setInputFiles(await zip(zips.database));
+  await moved.getByRole("button", { name: "Restore the database" }).click();
+  await expect(moved.getByText("The database is back.")).toBeVisible();
+  await moved.getByRole("button", { name: "Sign in again" }).click();
+  await expect(moved.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await signIn(moved, people.owner);
+  // Not faster than the sign-in.
+  await moved.waitForURL("**/admin");
+  await moved.goto(`${semester}/teams`);
+  await expect(moved.getByText("3/3")).toHaveCount(2);
+  await expect(moved.getByText("This semester is locked.")).toBeVisible();
+
+  await moved.goto("/admin/backup");
+  await expect(moved.getByText("This works only in an app without semesters")).toBeVisible();
+  const files = moved.getByLabel("All zip files from “Download all files”");
+  await files.setInputFiles(await zip(zips.files));
+  await moved.getByRole("button", { name: "Restore the files" }).click();
+  await expect(moved.getByText(/^\d+ files put back\. 0 files already in the Google Drive\.$/)).toBeVisible({ timeout: 30_000 });
+  await moved.getByRole("button", { name: "Restore the files" }).click();
+  await expect(moved.getByText(/^0 files put back\. \d+ files already in the Google Drive\.$/)).toBeVisible({ timeout: 30_000 });
+
+  // Every file is the same as in the old app.
+  const { files: list } = JSON.parse(strFromU8(unzipSync(await readFile(zips.files))["files.json"]!)) as { files: { id: string }[] };
+  for (const { id } of list) {
+    const [old, now] = await Promise.all([owner, moved].map(async (page) => (await page.request.get(`/api/files/${id}`)).body()));
+    expect(now!.length).toBeGreaterThan(0);
+    expect(now!.equals(old!), id).toBe(true);
+  }
+  // The lock came along. Without it, a leader finds the own team in the new app.
+  await moved.goto("/admin/semesters");
+  await moved.locator("li, section").filter({ hasText: semesters.assigned.name }).getByRole("button", { name: "Unlock", exact: true }).first().click();
+  await expect(moved.getByText("Locked", { exact: true })).toHaveCount(0);
+  const again = await (await browser.newContext({ baseURL: "http://localhost:3110", viewport: { width: 360, height: 740 } })).newPage();
+  await signIn(again, people.student);
+  await expect(again.getByRole("heading", { level: 1, name: "Group 01" })).toBeVisible();
+  await expect(again.getByRole("link", { name: "Group 01 - Signed marking.pdf" })).toBeVisible();
+  await moved.goto("/admin/backup");
+  await moved.setViewportSize({ width: 360, height: 740 });
+  await noProblems(moved);
 });

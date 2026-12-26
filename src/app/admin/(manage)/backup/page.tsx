@@ -11,6 +11,8 @@ import { isDriveReady } from "@/server/services/google-connections";
 import { listSemesters } from "@/server/services/semesters";
 import { backUp } from "./actions";
 import { AllFiles } from "./all-files";
+import { RestoreDatabase } from "./restore-database";
+import { RestoreFiles } from "./restore-files";
 
 export const metadata: Metadata = { title: "Backup" };
 
@@ -47,10 +49,40 @@ export default async function BackupPage() {
               <h3 className="text-base font-semibold">2. All files</h3>
               <p className="text-muted">
                 Group photos, signed markings, presentations and ID cards from Google Drive:{" "}
-                {state.files === 0 ? "there are none yet." : `${state.files === 1 ? "1 file" : `${state.files} files`}, ${formatSize(state.bytes)}.`} They stay in your Drive when the app moves, so this copy is for the case that the Drive is lost. Use a computer, not a phone.
+                {state.files === 0 ? "there are none yet." : `${state.files === 1 ? "1 file" : `${state.files} files`}, ${formatSize(state.bytes)}.`} Use a computer, not a phone.
               </p>
               <p className="text-xs text-muted">{when(state.filesAt)}</p>
               {state.files > 0 && driveReady && <AllFiles />}
+            </Card>
+          </div>
+        </section>
+      )}
+
+      {state && (
+        <section aria-labelledby="restore" className="space-y-3">
+          <div>
+            <h2 id="restore" className="text-lg font-semibold">
+              Restore in a new app
+            </h2>
+            <p className="max-w-3xl text-muted">After a move to another hosting: first the database, then the files.</p>
+          </div>
+          <div className="grid items-start gap-5 md:grid-cols-2">
+            <Card className="space-y-3">
+              <h3 className="text-base font-semibold">1. Database</h3>
+              {semesters.length === 0 ? (
+                <RestoreDatabase />
+              ) : (
+                <p className="text-muted">This works only in an app without semesters, so nothing here can be overwritten.</p>
+              )}
+            </Card>
+            <Card className="space-y-3">
+              <h3 className="text-base font-semibold">2. Files</h3>
+              <p className="text-muted">The app looks for each file in the connected Google Drive, and puts back only the missing ones.</p>
+              {state.files > 0 && driveReady ? (
+                <RestoreFiles />
+              ) : (
+                <p className="text-muted">{state.files === 0 ? "First restore the database." : "First connect Google Drive."}</p>
+              )}
             </Card>
           </div>
         </section>

@@ -99,12 +99,13 @@ async function approveTeams(databaseUrl: string) {
   await db.end();
 }
 
-if (["ready", "manage", "register", "forms", "journey", "setup", "recover"].includes(situation!)) {
+if (["ready", "manage", "register", "forms", "journey", "moved", "setup", "recover"].includes(situation!)) {
   const database = await createTestDatabase();
   drop = database.drop;
   await runMigrations(database.url, "drizzle");
   env.DATABASE_URL = database.url;
-  if (["ready", "manage", "register", "forms", "journey"].includes(situation!)) await finishedSetup(database.url);
+  // "moved" is a new app on another hosting. The test at the end of journey.spec.ts restores into it.
+  if (["ready", "manage", "register", "forms", "journey", "moved"].includes(situation!)) await finishedSetup(database.url);
   if (["ready", "register", "forms", "journey"].includes(situation!)) await addSemesters(database.url);
   if (["register", "forms", "journey"].includes(situation!)) await openRegistration(database.url);
   if (situation === "forms") await approveTeams(database.url);

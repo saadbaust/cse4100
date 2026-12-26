@@ -49,7 +49,7 @@ it("starts every action with a permission check", () => {
   const open = actions.filter(({ firstLine }) => !/await require(User|Staff|Admin|SuperAdmin|Semester)\(/.test(firstLine));
   expect(open.map(({ name }) => name).sort()).toEqual(PUBLIC_ACTIONS);
   for (const { file, name, firstLine } of actions) {
-    if (file.startsWith("admin/(manage)/")) expect(firstLine, name).toContain("await requireAdmin(");
+    if (file.startsWith("admin/(manage)/")) expect(firstLine, name).toMatch(/await require(Admin|SuperAdmin)\(/);
     else if (file.startsWith("admin/")) expect(firstLine, name).toMatch(/await require(Staff|Semester)\(/);
   }
 });

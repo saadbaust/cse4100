@@ -46,6 +46,15 @@ export default async function SemestersPage() {
       {semesters.length === 0 ? (
         <EmptyState title="No semesters yet">
           {viewer.isAdmin ? "Create the first semester to start." : "Please ask an admin to assign you to one."}
+          {viewer.isSuperAdmin && (
+            <>
+              {" "}
+              You moved from another hosting?{" "}
+              <Link href="/admin/backup" className={linkClass}>
+                Restore a backup
+              </Link>
+            </>
+          )}
         </EmptyState>
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">

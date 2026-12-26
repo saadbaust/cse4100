@@ -22,6 +22,8 @@ type Action =
   | "Made a backup"
   | "Downloaded the database"
   | "Downloaded all files"
+  | "Restored the database"
+  | "Restored a file"
   | "Added an important date"
   | "Removed an important date"
   | "Added a student"

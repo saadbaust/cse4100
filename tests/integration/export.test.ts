@@ -4,30 +4,24 @@ import { strFromU8, unzipSync } from "fflate";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { hashRecoveryCode } from "@/server/crypto/recovery-code";
-import { encryptSecret } from "@/server/crypto/vault";
 import { getDb } from "@/server/db";
 import { runMigrations } from "@/server/db/migrations";
-import { activityLog, appSettings, assets, files, googleCredentials, rateLimits, semesters, students } from "@/server/db/schema";
+import { activityLog, appSettings, files, googleCredentials, rateLimits } from "@/server/db/schema";
 import type { Viewer } from "@/server/services/accounts";
 import { getDriveAccess, getDriveConnection, saveDriveConnection } from "@/server/services/google-connections";
-import { askForMembers } from "@/server/services/change-requests";
 import { exportDatabase, getExportState, listExportFiles, sortedTables, writeDatabase } from "@/server/services/export";
-import { findOwnTeam, registerTeam } from "@/server/services/registration";
-import { addFullCompany } from "@/server/services/semester-companies";
 import { openFile } from "@/server/services/files";
 import { getSetupState, recoverGoogleLogin } from "@/server/services/setup";
-import { addNote, approveTeam, rejectTeams } from "@/server/services/teams";
 import { createTestDatabase, useTestDatabase } from "../support/database";
 import { drive } from "../support/fake-drive";
 import "../support/fake-google";
 import { client as google } from "../support/invented";
-import { form, leader, people, person, photo, prepareSemester, quickPhoto, semester } from "../support/registration";
+import { CODE, fill, readAll, SECRET } from "../support/everything";
+import { person, prepareSemester, semester } from "../support/registration";
 
 let database: Awaited<ReturnType<typeof useTestDatabase>>;
 let copy: Awaited<ReturnType<typeof createTestDatabase>>;
 let admin: Viewer;
-const CODE = "ABCDE-FGHJK-MNPQR-STVWX-YZ234";
-const SECRET = google.clientSecret;
 beforeAll(async () => {
   database = await useTestDatabase();
   copy = await createTestDatabase();
@@ -42,43 +36,6 @@ beforeEach(async () => {
   admin = await person("owner", "super");
 });
 
-const HARD = `O'Invented "রহিম" \\ back\nnew line; DROP TABLE teams; -- {{word}} $$ NULL`;
-
-/** Something in nearly every table, with everything that is difficult to write into a file. */
-async function fill() {
-  const db = getDb();
-  const [logo] = await db.insert(assets).values({ mimeType: "image/webp", width: 1, height: 1, data: Buffer.from([0, 1, 39, 92, 255]) }).returning();
-  const settings = { appTitle: "Invented Training", logoId: logo!.id, sessionSecret: "session-secret-value", setupTokenHash: "setup-token-value", recoveryCodeHash: hashRecoveryCode(CODE), setupCompletedAt: new Date() };
-  await db.insert(appSettings).values(settings).onConflictDoUpdate({ target: appSettings.id, set: settings });
-  const values = { clientId: google.clientId, encryptedSecret: encryptSecret(SECRET, "google-client-secret") };
-  await db.insert(googleCredentials).values(values).onConflictDoUpdate({ target: googleCredentials.id, set: values });
-  await db.update(students).set({ name: HARD }).where(eq(students.id, people[1]!.id));
-  await db.update(semesters).set({ emailBody: HARD, letterTeacherId: admin.userId, registrationOpensAt: new Date("2026-12-31T18:00:00.123Z") });
-  const [a, b] = [await leader("a"), await leader("b")];
-  await registerTeam(form(await photo(a), 0, [1]), a, "192.0.2.1");
-  await registerTeam(form(await quickPhoto(b), 2, [3]), b, "192.0.2.2");
-  const [first, second] = [(await findOwnTeam(a.userId))!.team, (await findOwnTeam(b.userId))!.team];
-  await approveTeam(semester.id, first.id, { idCard: "on", noObjection: "on", companyVerified: "on", submittedAt: first.submittedAt.toISOString() }, admin);
-  await rejectTeams(semester.id, { ids: [second.id], reason: HARD }, admin);
-  await addNote(semester.id, first.id, HARD, admin);
-  await askForMembers({ add: [people[5]!.id], remove: [] }, a.userId);
-  await addFullCompany(semester.id, "Full Company", admin.userId);
-  return first;
-}
-
-async function readAll(url: string) {
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
-  try {
-    const names = (await client.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map(({ name }) => name);
-    const result: Record<string, string[]> = {};
-    for (const name of names) result[name] = (await client.query<{ row: string }>(`SELECT to_jsonb(t)::text AS row FROM "${name}" t`)).rows.map(({ row }) => row).sort();
-    return result;
-  } finally {
-    await client.end();
-  }
-}
-
 it("knows every table, each one after the tables it needs", async () => {
   const names = sortedTables().map((table) => getTableConfig(table).name);
   expect([...names, "schema_migrations"].sort()).toEqual(Object.keys(await readAll(database.url)));
@@ -88,14 +45,14 @@ it("knows every table, each one after the tables it needs", async () => {
 });
 
 it("makes a file that brings back everything in an empty database, without any secret", async () => {
-  const team = await fill();
+  const team = await fill(admin);
   const { name, data } = await exportDatabase(admin.userId);
   expect(name).toMatch(/^Invented Training - Database \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$/);
   const inside = unzipSync(data);
-  expect(Object.keys(inside)).toEqual(["database.sql", "READ ME.txt"]);
+  expect(Object.keys(inside)).toEqual(["database.json", "database.sql", "READ ME.txt"]);
   const sqlText = strFromU8(inside["database.sql"]!);
   const [saved] = await getDb().select().from(googleCredentials);
-  for (const secret of [SECRET, saved!.encryptedSecret, "session-secret-value", "setup-token-value", "drive-refresh"]) expect(sqlText).not.toContain(secret);
+  for (const secret of [SECRET, saved!.encryptedSecret, "session-secret-value", "setup-token-value", "drive-refresh"]) for (const text of [sqlText, strFromU8(inside["database.json"]!)]) expect(text).not.toContain(secret);
 
   // The export itself is written to the history after the file is made.
   await getDb().delete(activityLog).where(eq(activityLog.action, "Downloaded the database"));
@@ -158,7 +115,7 @@ it("refuses to write a file when the database has another version than the app",
 });
 
 it("lists the files of all teams, each with its own place", async () => {
-  const team = await fill();
+  const team = await fill(admin);
   const file = { semesterId: semester.id, uploadedBy: admin.userId, accountId: "x", folderId: "x", mimeType: "image/jpeg", size: 7, checkedAt: new Date(), teamId: team.id };
   await getDb().insert(files).values([
     { ...file, kind: "photo", slot: 1, driveId: "1", name: "Group 01 - Photo 1.jpg" },
