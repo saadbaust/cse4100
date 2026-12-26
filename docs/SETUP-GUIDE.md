@@ -37,7 +37,7 @@ All of this is under **Admin settings**.
 
 ## End of the semester
 
-1. Press **Back up now**.
+1. Under **Admin settings**, **Backup**, download the database and all files. **Back up now** also saves an Excel file for reading.
 2. **Semesters**, then **Lock**. Everything can still be read, but nothing can be changed.
 3. Delete a semester only when nobody needs it. Its Drive folder stays in Google's trash for 30 days.
 

@@ -29,7 +29,7 @@ it("starts a new zip before one gets too large, and each has its own list", asyn
   const { result, open } = await run([item("a.jpg", 6), item("b.jpg", 6), item("c.jpg", 20), item("d.jpg", 1)], { maxBytes: 12 });
   expect(result).toMatchObject({ saved: 4, parts: 3 });
   expect(open.map(({ name, files }) => [name, Object.keys(files).map((path) => path.split("/").pop())])).toEqual([
-    ["Files - Part 1.zip", ["a.jpg", "b.jpg", "files.json"]], ["Files - Part 2.zip", ["c.jpg", "files.json"]], ["Files - Part 3.zip", ["d.jpg", "files.json"]],
+    ["Files-Part-1.zip", ["a.jpg", "b.jpg", "files.json"]], ["Files-Part-2.zip", ["c.jpg", "files.json"]], ["Files-Part-3.zip", ["d.jpg", "files.json"]],
   ]);
 });
 

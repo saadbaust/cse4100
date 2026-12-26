@@ -45,7 +45,7 @@ export async function zipFiles({ name, items, load, save, onProgress, maxBytes =
     // Says which file of the database each one is, for the day when they have to be put back.
     add("files.json", strToU8(JSON.stringify({ files: inside, failed: isLast ? failed : [] }, null, 2)));
     zip.end();
-    save(isLast && parts === 1 ? `${name}.zip` : `${name} - Part ${parts}.zip`, new Blob(chunks as BlobPart[], { type: "application/zip" }));
+    save(isLast && parts === 1 ? `${name}.zip` : `${name}-Part-${parts}.zip`, new Blob(chunks as BlobPart[], { type: "application/zip" }));
     zip = start();
   }
 

@@ -4,7 +4,7 @@ import { and, asc, desc, eq, getTableColumns, inArray, is, isNotNull, ne, sql, t
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { strToU8, zipSync } from "fflate";
 import { toDhakaInput } from "@/lib/dates";
-import { cleanName } from "@/lib/files";
+import { cleanName, zipName } from "@/lib/files";
 import { groupName } from "@/lib/groups";
 import { getDb } from "@/server/db";
 import { MIGRATIONS_TABLE, readMigrations } from "@/server/db/migrations";
@@ -15,8 +15,7 @@ import { getAppIdentity } from "./settings";
 
 const { activityLog, appSettings, files, googleConnections, googleCredentials, rateLimits, semesters, students, teams } = schema;
 
-/** Such as "2027-01-05 18.30". */
-const stamp = () => toDhakaInput(new Date()).replace("T", " ").replace(":", ".");
+const nameOf = async (content: string) => zipName((await getAppIdentity()).title, content, toDhakaInput(new Date()).slice(0, 10));
 
 // ---------- The database ----------
 
@@ -143,7 +142,7 @@ This file has names, phone numbers and emails of real people. Keep it private, a
 export async function exportDatabase(userId: string) {
   const { script, copy } = await writeDatabase();
   const data = zipSync({ "database.json": strToU8(JSON.stringify(copy)), "database.sql": strToU8(script), "READ ME.txt": strToU8(HOW_TO_MOVE) });
-  const name = `${cleanName(`${(await getAppIdentity()).title} - Database ${stamp()}`, 120)}.zip`;
+  const name = `${await nameOf("Database")}.zip`;
   await logActivity(getDb(), "Downloaded the database", userId, { detail: name });
   return { name, data };
 }
@@ -176,7 +175,7 @@ export async function listExportFiles(userId: string): Promise<{ name: string; f
     return { id, path: place, size, kind, mimeType };
   });
   await logActivity(getDb(), "Downloaded all files", userId, { detail: `${list.length} files` });
-  return { name: cleanName(`${(await getAppIdentity()).title} - Files ${stamp()}`, 120), files: list };
+  return { name: await nameOf("Files"), files: list };
 }
 
 /** What the page shows before anything is downloaded. */

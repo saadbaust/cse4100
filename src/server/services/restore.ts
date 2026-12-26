@@ -109,7 +109,7 @@ export async function restoreDatabase(packed: Uint8Array, viewer: Viewer, replac
       throw new UserError("Somebody is saving something at the moment. Nothing was changed. Try again in a minute.");
     });
     if (!replaces && (await tx.select({ id: semesters.id }).from(semesters).limit(1)).length > 0) {
-      throw new UserError("This app has a semester now. Read the warning and confirm that everything is replaced.");
+      throw new UserError("This app has a semester now, so nothing was changed. Reload the page. Read the warning again before you confirm.");
     }
 
     for (const table of sortedTables().reverse()) if (!KEPT.includes(table)) await tx.delete(table);

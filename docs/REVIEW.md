@@ -18,6 +18,17 @@
 
 Found while the uploads were built, before they went live: a double click could have deleted a new file, and one kind of upload could have been finished as another to avoid the limit of 5 photos.
 
+## Second check on 26 Dec 2026
+
+It covers everything that was built after the first review: companies, Excel export, changed decisions about teams, and backup and restore.
+
+| Found | Result |
+|---|---|
+| A semester was made while the restore page was open in another window | The page did not save the current database first, and the server did not notice. Now the server refuses, and nothing is changed |
+| The warning promised a copy of the current database also in an empty app | The sentence appears only when a copy is made |
+
+Without a finding: types, code style, `npm audit`, the scan of the Git history for secrets, all tests, and the answers of the live site to a visitor who is not signed in.
+
 ## Security requirements (section 13 of the specification)
 
 | Requirement | How it is checked |

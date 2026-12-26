@@ -8,6 +8,7 @@
 | 8. Leader page and uploads | Done in the form the owner chose |
 | 9. Other features | Copy for CR, companies and emails are done. The rest is in `TODO.md` |
 | 10 to 13. Review, scenarios, speed, guides | Done on 24 Dec 2026. See `REVIEW.md` |
+| Download and restore of the database and all files | Done on 26 Dec 2026 (decisions 146 to 152) |
 
 ## Waiting for the owner
 

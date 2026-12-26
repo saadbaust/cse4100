@@ -19,6 +19,12 @@ export function cleanName(text: string, maxLength = 80) {
   return [...clean].slice(0, maxLength).join("").replace(/[\s.]+$/, "") || "Unnamed";
 }
 
+/** "Industrial-Training-Database-2027-01-05": the project, what is inside, and the day, without spaces and underscores. */
+export function zipName(project: string, content: string, day: string) {
+  const words = cleanName(project).replace(/[\s_-]+/g, "-").replace(/^-|-$/g, "");
+  return `${words || "App"}-${content}-${day}`;
+}
+
 /** What a browser may show by itself. Everything else is only saved. */
 export const isViewable = (type: string) => ["application/pdf", "image/jpeg", "image/png"].includes(type);
 
