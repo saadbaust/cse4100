@@ -41,7 +41,7 @@ Every table uses random IDs, so addresses can't be guessed. Times are stored in 
 | `important_dates` | Dates shown on the home page | |
 | `students` | Student ID, name, section | Unique by semester and student ID |
 | `course_access` | Which account entered the correct code | One row per account and semester |
-| `form_files` | Word files for the letter, the mark sheet and the rubrics | One per semester and kind; copied to a new semester |
+| `form_files` | Not used any more. It held uploaded Word files before the forms came from the folder `forms/` | |
 
 ### Teams and companies
 
@@ -111,7 +111,7 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/admin/people` | Admins and course teachers (admins only) |
 | `/admin/settings` | App details, Head, pictures, Google login (admins only) |
 | `/admin/settings/drive` | Google Drive (admins only) |
-| `/admin/backup` | Excel backup in Google Drive (admins only) |
+| `/admin/backup` | Excel backup in Google Drive (admins). Download and restore the database and all files (super admins only) |
 
 ### API
 
@@ -123,6 +123,8 @@ These addresses contain no team ID. The server finds the team from the login.
 | `/api/forms/[semester]/[kind]` | Finished Word files to print |
 | `/api/files/[file]` | View a file after a permission check |
 | `/api/assets/[asset]` | Logo and banner |
+| `/api/students/export/[semester]` | Student list as an Excel file |
+| `/api/export/database`, `/api/export/files` | Download the database, and the list of all files (super admins only) |
 
 ## 4. Folder structure
 
@@ -151,7 +153,7 @@ tests/
 
 **Two approvals at the same moment.** Approval runs in one transaction. It locks the semester row, takes the next group number and adds each student to `student_locks`. If a student is already there, the database refuses and nothing from that approval is saved. The Drive folder is created afterwards and can be retried, so a Drive failure never loses an approval.
 
-**Uploads.** The server checks permission and limits, then asks Google for a one-time upload address. The browser sends the file straight to Drive. The server then checks the real type, size and folder, and deletes anything invalid. The daily job removes unfinished uploads.
+**Uploads.** The server checks permission and limits, then asks Google for a one-time upload address. The browser sends the file straight to Drive. The server then checks the real type, size and folder, and deletes anything invalid. Unfinished uploads are removed a day later, when somebody starts a new one.
 
 **Permissions.** Every server function starts by loading the person's current role from the database. Someone else's team, file or semester returns "not found", so the app doesn't reveal that it exists.
 
