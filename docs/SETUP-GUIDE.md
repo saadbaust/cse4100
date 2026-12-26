@@ -47,10 +47,12 @@ The new hosting needs Node.js 24 and PostgreSQL.
 
 1. In the old app, open **Admin settings**, **Backup**, and download the database and all files. Keep them private.
 2. Put the code from GitHub on the new hosting, with an empty database. Open the website and follow the setup, with the same Google account as before.
-3. Connect Google Drive. Don't create a semester.
-4. Open **Admin settings**, **Backup**, and restore the database from its zip. Then sign in again.
+3. Connect Google Drive.
+4. Open **Admin settings**, **Backup**, and restore the database from its zip. Read the red warning, wait ten seconds and confirm. Then sign in again.
 5. On the same page, restore the files. The app puts back only what is not in the Drive.
 6. Close the old website. Two apps must not use the same Google Drive at the same time.
+
+**Go back to an earlier state:** the same page restores an older backup in the same app. Every change after that backup is lost. The current database is downloaded first, so keep that file.
 
 ## Rules
 

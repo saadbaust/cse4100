@@ -4,6 +4,7 @@ import { and, asc, eq, getTableColumns, isNotNull, ne, sql } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { gunzipSync, strFromU8 } from "fflate";
 import { z } from "zod";
+import { formatDateTime } from "@/lib/dates";
 import { FILE_TYPES, type FileType } from "@/lib/files";
 import { getDb } from "@/server/db";
 import { readMigrations } from "@/server/db/migrations";
@@ -24,11 +25,12 @@ const MAX_BYTES = 150_000_000;
 
 const copySchema = z.object({
   format: z.literal(1),
+  madeAt: z.iso.datetime(),
   migrations: z.array(z.object({ tag: z.string(), hash: z.string() })).min(1),
   tables: z.record(z.string(), z.object({ columns: z.array(z.string()).min(1), rows: z.array(z.array(z.string().nullable())) })),
 });
 
-/** The new app keeps its own Google login, its own Drive and its own counters. */
+/** The app keeps its own Google login, its own Drive and its own counters. */
 const KEPT: PgTable[] = [googleCredentials, googleConnections, rateLimits];
 
 export function readCopy(packed: Uint8Array) {
@@ -79,8 +81,11 @@ function findSelf(copy: Copy, me: { googleId: string | null; email: string }) {
   throw new UserError(`Your Google account is not a super admin in this backup. Do the setup with one of these accounts: ${names.join(", ") || "none"}.`);
 }
 
-/** Fills an app that has no semester yet with a copy. Everything is restored, or nothing. */
-export async function restoreDatabase(packed: Uint8Array, viewer: Viewer) {
+/**
+ * Replaces everything in the app with a copy, also locked semesters. Everything is restored, or nothing.
+ * "replaces" says that the person has seen the warning. An app without a semester has nothing to lose.
+ */
+export async function restoreDatabase(packed: Uint8Array, viewer: Viewer, replaces: boolean) {
   const copy = readCopy(packed);
   const migrations = await readMigrations(path.join(process.cwd(), "drizzle"));
   const isKnown = ({ tag, hash }: { tag: string; hash: string }) => migrations.some((item) => item.tag === tag && item.hash === hash);
@@ -96,10 +101,15 @@ export async function restoreDatabase(packed: Uint8Array, viewer: Viewer) {
       .innerJoin(staff, eq(staff.userId, users.id))
       .where(and(eq(users.id, viewer.userId), staff.isSuperAdmin));
     if (!me) throw new UserError("Only a super admin can restore a backup.");
-    if ((await tx.select({ id: semesters.id }).from(semesters).limit(1)).length > 0) {
-      throw new UserError("This app already has a semester. A backup can only be restored into a new app, so that nothing is overwritten.");
-    }
     const ownId = findSelf(copy, me);
+    // Nobody can register or change anything until the restore is finished. Reading still works.
+    await tx.execute(sql`SET LOCAL lock_timeout = '15s'`);
+    await tx.execute(sql`LOCK TABLE ${sql.join(sortedTables().filter((table) => !KEPT.includes(table)), sql`, `)} IN EXCLUSIVE MODE`).catch(() => {
+      throw new UserError("Somebody is saving something at the moment. Nothing was changed. Try again in a minute.");
+    });
+    if (!replaces && (await tx.select({ id: semesters.id }).from(semesters).limit(1)).length > 0) {
+      throw new UserError("This app has a semester now. Read the warning and confirm that everything is replaced.");
+    }
 
     for (const table of sortedTables().reverse()) if (!KEPT.includes(table)) await tx.delete(table);
     try {
@@ -116,10 +126,10 @@ export async function restoreDatabase(packed: Uint8Array, viewer: Viewer) {
       throw new UserError(WRONG_FILE);
     }
     await lockSettings(tx);
-    // The login keys and the recovery code of the new app stay valid.
+    // The login keys and the recovery code of this app stay valid.
     const { sessionSecret, setupTokenHash, setupCompletedAt, recoveryCodeHash } = settings;
     await tx.update(appSettings).set({ sessionSecret, setupTokenHash, setupCompletedAt, ...(recoveryCodeHash ? { recoveryCodeHash } : {}) });
-    await logActivity(tx, "Restored the database", ownId);
+    await logActivity(tx, "Restored the database", ownId, { detail: `Backup of ${formatDateTime(new Date(copy.madeAt))}` });
   });
 }
 

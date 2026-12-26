@@ -277,8 +277,10 @@ test("a new app on another hosting gets everything back from the two zip files",
   await expect(moved.getByText("This is not the zip of the database.")).toBeVisible();
   await database.setInputFiles(await zip(zips.database));
   await moved.getByRole("button", { name: "Restore the database" }).click();
+  await expect(moved.getByRole("alertdialog", { name: "Everything in this app will be replaced!" })).toContainText("0 semesters, 0 students, 0 teams");
+  await moved.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
   await expect(moved.getByText("The database is back.")).toBeVisible();
-  await moved.getByRole("button", { name: "Sign in again" }).click();
+  await moved.getByRole("button", { name: "Continue" }).click();
   await expect(moved.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   await signIn(moved, people.owner);
   // Not faster than the sign-in.
@@ -288,7 +290,6 @@ test("a new app on another hosting gets everything back from the two zip files",
   await expect(moved.getByText("This semester is locked.")).toBeVisible();
 
   await moved.goto("/admin/backup");
-  await expect(moved.getByText("This works only in an app without semesters")).toBeVisible();
   const files = moved.getByLabel("All zip files from “Download all files”");
   await files.setInputFiles(await zip(zips.files));
   await moved.getByRole("button", { name: "Restore the files" }).click();
@@ -314,4 +315,45 @@ test("a new app on another hosting gets everything back from the two zip files",
   await moved.goto("/admin/backup");
   await moved.setViewportSize({ width: 360, height: 740 });
   await noProblems(moved);
+});
+
+test("going back to a backup needs a wait of ten seconds and a confirmation, and saves the current state first", async () => {
+  // A change after the backup.
+  await owner.goto("/admin/settings");
+  await owner.getByRole("button", { name: "Super admin", exact: true }).click();
+  await expect(owner.getByRole("button", { name: "Super admin", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await owner.goto("/admin/people");
+  await expect(owner.getByText("Added Later")).toHaveCount(0);
+  const add = owner.locator("section").filter({ has: owner.getByRole("heading", { name: "Add a course teacher" }) });
+  await add.getByLabel("Name").fill("Added Later");
+  await add.getByLabel("Google account email").fill("later@example.test");
+  await add.getByRole("button", { name: "Add teacher" }).click();
+  await expect(owner.getByRole("cell", { name: "Added Later", exact: true })).toBeVisible();
+
+  await owner.goto("/admin/backup");
+  const choose = async () => {
+    await owner.getByLabel("Zip file from “Download the database”").setInputFiles({ name: "Backup.zip", mimeType: "application/zip", buffer: await readFile(zips.database) });
+    await owner.getByRole("button", { name: "Restore the database" }).click();
+  };
+  await choose();
+  const warning = owner.getByRole("alertdialog", { name: "Everything in this app will be replaced!" });
+  await expect(warning).toContainText("2 semesters");
+  await expect(warning.getByRole("button", { name: /^Wait \d+ seconds$/ })).toBeDisabled();
+  await noProblems(owner);
+  await warning.getByRole("button", { name: "Cancel" }).click();
+  await expect(warning).toHaveCount(0);
+
+  await choose();
+  const start = Date.now();
+  const copy = owner.waitForEvent("download", { timeout: 20_000 });
+  await warning.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
+  expect(Date.now() - start).toBeGreaterThan(9_000);
+  const saved = await copy;
+  expect(saved.suggestedFilename()).toMatch(/^Before the restore - .* - Database \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$/);
+  expect(strFromU8(unzipSync(await readFile((await saved.path())!))["database.sql"]!)).toContain("Added Later");
+  await expect(owner.getByText("The database is back.")).toBeVisible();
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await owner.goto("/admin/people");
+  await expect(owner.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  await expect(owner.getByText("Added Later")).toHaveCount(0);
 });

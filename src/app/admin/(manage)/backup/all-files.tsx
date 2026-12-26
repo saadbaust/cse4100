@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { buttonClass, Message, quietButtonClass } from "@/components/ui";
 import { UploadProgress } from "@/components/upload";
 import { formatSize } from "@/lib/files";
+import { saveFile } from "@/lib/save-file";
 import { type ZipItem, type ZipResult, zipFiles } from "@/lib/zip-files";
 
 const TRIES = 3;
@@ -23,14 +24,6 @@ async function load(item: ZipItem, signal: AbortSignal) {
       await wait(turn * 1000);
     }
   }
-}
-
-function save(name: string, zip: Blob) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(zip);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 type Progress = { done: number; total: number; bytes: number; all: number };
@@ -63,7 +56,7 @@ export function AllFiles() {
       const all = files.reduce((sum, { size }) => sum + size, 0);
       const onProgress = (done: number, bytes: number) => setProgress({ done, total: files.length, bytes, all });
       onProgress(0, 0);
-      setResult(await zipFiles({ name, items: files, load: (item) => load(item, signal), save, onProgress }));
+      setResult(await zipFiles({ name, items: files, load: (item) => load(item, signal), save: saveFile, onProgress }));
     } catch {
       if (!signal.aborted) setError("The download stopped. Check your connection and start again.");
     }

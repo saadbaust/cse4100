@@ -62,18 +62,15 @@ export default async function BackupPage() {
         <section aria-labelledby="restore" className="space-y-3">
           <div>
             <h2 id="restore" className="text-lg font-semibold">
-              Restore in a new app
+              Restore
             </h2>
-            <p className="max-w-3xl text-muted">After a move to another hosting: first the database, then the files.</p>
+            <p className="max-w-3xl text-muted">For a move to another hosting, or to go back to an earlier state: first the database, then the files.</p>
           </div>
           <div className="grid items-start gap-5 md:grid-cols-2">
             <Card className="space-y-3">
               <h3 className="text-base font-semibold">1. Database</h3>
-              {semesters.length === 0 ? (
-                <RestoreDatabase />
-              ) : (
-                <p className="text-muted">This works only in an app without semesters, so nothing here can be overwritten.</p>
-              )}
+              <p className="text-muted">The app goes back to the moment of the backup. You see a warning before anything is changed.</p>
+              <RestoreDatabase current={state.current} />
             </Card>
             <Card className="space-y-3">
               <h3 className="text-base font-semibold">2. Files</h3>
@@ -81,7 +78,7 @@ export default async function BackupPage() {
               {state.files > 0 && driveReady ? (
                 <RestoreFiles />
               ) : (
-                <p className="text-muted">{state.files === 0 ? "First restore the database." : "First connect Google Drive."}</p>
+                <p className="text-muted">{state.files > 0 ? "First connect Google Drive." : semesters.length === 0 ? "First restore the database." : "The teams have no files yet."}</p>
               )}
             </Card>
           </div>

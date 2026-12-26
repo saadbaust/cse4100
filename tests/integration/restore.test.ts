@@ -58,7 +58,7 @@ beforeEach(async () => {
 
 describe("the database", () => {
   it("brings back every row of every table, and keeps the login and the Drive of the new app", async () => {
-    await restoreDatabase(pack(copy), me);
+    await restoreDatabase(pack(copy), me, false);
     const after = await readAll(database.url);
     const own = ["app_settings", "google_credentials", "google_connections", "rate_limits", "activity_log"];
     for (const table of Object.keys(before)) if (!own.includes(table)) expect(after[table], table).toEqual(before[table]);
@@ -96,7 +96,7 @@ describe("the database", () => {
     ];
     const start = await state();
     for (const [name, file, message] of wrong) {
-      await expect(restoreDatabase(file, me), name).rejects.toThrow(message);
+      await expect(restoreDatabase(file, me, false), name).rejects.toThrow(message);
       expect(await state(), name).toBe(start);
     }
   });
@@ -104,27 +104,51 @@ describe("the database", () => {
   it("refuses to unpack a file that says it is huge", async () => {
     const bomb = pack(copy);
     new DataView(bomb.buffer, bomb.byteOffset, bomb.byteLength).setUint32(bomb.byteLength - 4, 4_000_000_000, true);
-    await expect(restoreDatabase(bomb, me)).rejects.toThrow("not a database backup");
+    await expect(restoreDatabase(bomb, me, false)).rejects.toThrow("not a database backup");
   });
 
-  it("never overwrites an app that has a semester, and works only once", async () => {
-    await getDb().insert(semesters).values({ name: "Real semester", courseCode: "X 1" });
-    await expect(restoreDatabase(pack(copy), me)).rejects.toThrow("already has a semester");
-    expect((await getDb().select().from(semesters)).map(({ name }) => name)).toEqual(["Real semester"]);
-    await getDb().delete(semesters);
-    const results = await Promise.allSettled([restoreDatabase(pack(copy), me), restoreDatabase(pack(copy), me)]);
-    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+  it("replaces an app that has data only after the confirmation, also a locked semester", async () => {
+    await getDb().insert(semesters).values({ name: "Newer semester", courseCode: "X 1", archivedAt: new Date() });
+    await expect(restoreDatabase(pack(copy), me, false)).rejects.toThrow("Read the warning");
+    expect((await getDb().select().from(semesters)).map(({ name }) => name)).toEqual(["Newer semester"]);
+    await restoreDatabase(pack(copy), me, true);
+    expect((await getDb().select().from(semesters)).map(({ name }) => name)).toEqual(["Invented"]);
+
+    // Later, in the same app: a change after the backup is undone, and the person stays the same.
+    const [own] = await getDb().select().from(users).where(eq(users.googleId, "google-owner"));
+    const same = (await findViewer(own!.id))!;
+    await getDb().update(semesters).set({ name: "Changed later" });
+    await restoreDatabase(pack(copy), same, true);
+    expect((await readAll(database.url)).semesters).toEqual(before.semesters);
+    expect(await findViewer(own!.id)).toMatchObject({ isSuperAdmin: true });
+  });
+
+  it("waits for somebody who is saving at that moment", async () => {
+    await restoreDatabase(pack(copy), me, false);
+    const [own] = await getDb().select().from(users).where(eq(users.googleId, "google-owner"));
+    const same = (await findViewer(own!.id))!;
+    let release = () => {};
+    const saving = getDb().transaction(async (tx) => {
+      await tx.update(semesters).set({ name: "Saved at the same moment" });
+      await new Promise<void>((resolve) => (release = resolve));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const restoring = restoreDatabase(pack(copy), same, true);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    await Promise.all([saving, restoring]);
+    expect((await getDb().select().from(semesters)).map(({ name }) => name)).toEqual(["Invented"]);
   });
 
   it("does not lock out the person who restores", async () => {
     const stranger = await newApp("google-other", "other@example.test");
-    await expect(restoreDatabase(pack(copy), stranger)).rejects.toThrow("not a super admin in this backup. Do the setup with one of these accounts: owner@example.test.");
+    await expect(restoreDatabase(pack(copy), stranger, false)).rejects.toThrow("not a super admin in this backup. Do the setup with one of these accounts: owner@example.test.");
     // The same address with another Google account is another person.
     const copied = await newApp("google-other", "owner@example.test");
-    await expect(restoreDatabase(pack(copy), copied)).rejects.toThrow("not a super admin in this backup");
+    await expect(restoreDatabase(pack(copy), copied, false)).rejects.toThrow("not a super admin in this backup");
     const teacher = await newApp();
     await getDb().update(staff).set({ isSuperAdmin: false, isAdmin: true });
-    await expect(restoreDatabase(pack(copy), teacher)).rejects.toThrow("Only a super admin");
+    await expect(restoreDatabase(pack(copy), teacher, false)).rejects.toThrow("Only a super admin");
   });
 });
 
@@ -141,7 +165,7 @@ describe("the files", () => {
   }
 
   it("puts a missing file into the new Drive, into the folder of its group, and only once", async () => {
-    await restoreDatabase(pack(copy), me);
+    await restoreDatabase(pack(copy), me, false);
     const { card, content } = await PNG();
     expect((await listExpectedFiles()).map(({ id }) => id)).toEqual([card.id]);
     await expect(openFile(card)).rejects.toThrow("another Google account");
@@ -166,7 +190,7 @@ describe("the files", () => {
   });
 
   it("does not take another file, or one that did not arrive", async () => {
-    await restoreDatabase(pack(copy), me);
+    await restoreDatabase(pack(copy), me, false);
     const { card, content } = await PNG();
     const [own] = await getDb().select().from(users).where(eq(users.googleId, "google-owner"));
     const started = await startFileRestore(card.id, origin);

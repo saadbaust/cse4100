@@ -53,7 +53,7 @@ const ROWS_AT_ONCE = 200;
 type Reader = Pick<ReturnType<typeof getDb>, "execute">;
 
 /** What the restore page reads. The values are written as PostgreSQL shows them. */
-export type DatabaseCopy = { format: 1; migrations: { tag: string; hash: string }[]; tables: Record<string, { columns: string[]; rows: (string | null)[][] }> };
+export type DatabaseCopy = { format: 1; madeAt: string; migrations: { tag: string; hash: string }[]; tables: Record<string, { columns: string[]; rows: (string | null)[][] }> };
 
 /** PostgreSQL itself writes the values, so every type comes back exactly. */
 async function writeRows(db: Reader, table: PgTable) {
@@ -103,7 +103,7 @@ export async function writeDatabase(): Promise<{ script: string; copy: DatabaseC
         "",
       ].join("\n");
       const tables = Object.fromEntries(data.map(({ name, copy }) => [name, copy]));
-      return { script, copy: { format: 1, migrations: applied.map(({ tag, hash }) => ({ tag, hash })), tables } };
+      return { script, copy: { format: 1, madeAt: new Date().toISOString(), migrations: applied.map(({ tag, hash }) => ({ tag, hash })), tables } };
     },
     // Everything is read as it was at one moment, also while somebody registers.
     { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -118,8 +118,8 @@ You need: a hosting with Node.js 24 and PostgreSQL, the code from GitHub, and th
    start it with "npm start".
 2. Open the new website and follow the setup. Sign in with the same Google account that is super admin in the old app. Write
    down the new recovery code.
-3. Connect Google Drive. Don't create a semester.
-4. Open Admin settings, Backup, "Restore the database", and choose this zip file.
+3. Connect Google Drive.
+4. Open Admin settings, Backup, "Restore the database", and choose this zip file. Everything in the app is replaced by it.
 5. Sign in again. Everything is back, as it was when you downloaded it.
 6. On the same page, press "Restore the files" and choose the zip files with the photos and documents. The app puts back what
    is not in the Drive.
@@ -181,7 +181,8 @@ export async function listExportFiles(userId: string): Promise<{ name: string; f
 
 /** What the page shows before anything is downloaded. */
 export async function getExportState() {
-  const [[total], last] = await Promise.all([
+  const count = async (table: PgTable) => (await getDb().select({ n: sql<number>`count(*)::int` }).from(table))[0]!.n;
+  const [[total], last, ...current] = await Promise.all([
     getDb()
       .select({ files: sql<number>`count(*)::int`, bytes: sql<number>`coalesce(sum(${files.size}), 0)::float8` })
       .from(files)
@@ -191,7 +192,8 @@ export async function getExportState() {
       .from(activityLog)
       .where(inArray(activityLog.action, ["Downloaded the database", "Downloaded all files"]))
       .orderBy(activityLog.action, desc(activityLog.at)),
+    count(semesters), count(students), count(teams),
   ]);
   const when = (action: string) => last.find((row) => row.action === action)?.at ?? null;
-  return { ...total!, databaseAt: when("Downloaded the database"), filesAt: when("Downloaded all files") };
+  return { ...total!, databaseAt: when("Downloaded the database"), filesAt: when("Downloaded all files"), current: { semesters: current[0], students: current[1], teams: current[2] } };
 }
