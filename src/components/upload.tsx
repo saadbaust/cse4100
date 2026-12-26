@@ -45,16 +45,16 @@ export async function uploadFile(
   return { error: result === "full" ? "Google Drive is full. Please tell your course teacher." : "The upload was cancelled." };
 }
 
-export function UploadProgress({ percent, text }: { percent: number; text?: string }) {
+export function UploadProgress({ percent, text, download }: { percent: number; text?: string; download?: boolean }) {
   return (
     <div className="space-y-1.5">
       <p className="flex justify-between text-xs font-medium">
         <span>
-          {percent < 100 ? "Uploading…" : "Checking the file…"} {text}
+          {download ? "Downloading…" : percent < 100 ? "Uploading…" : "Checking the file…"} {text}
         </span>
         <span className="text-muted tabular-nums">{percent}%</span>
       </p>
-      <div role="progressbar" aria-label="Upload progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate">
+      <div role="progressbar" aria-label={download ? "Download progress" : "Upload progress"} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate-200">
         <div className={`h-full rounded-full bg-green transition-[width] duration-300 ${percent < 100 ? "" : "motion-safe:animate-pulse"}`} style={{ width: `${percent}%` }} />
       </div>
     </div>

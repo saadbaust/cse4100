@@ -1,11 +1,12 @@
+import { readFile } from "node:fs/promises";
 // The whole way of a team without a break, as in section 14 of docs/SPEC.md.
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { zipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync } from "fflate";
 import { readWord } from "../support/docx";
 import { people, semesters } from "../support/invented";
 import { noProblems } from "./no-problems";
-import { actAs, passUploads, signIn } from "./sign-in";
+import { actAs, connectDrive, passUploads, signIn } from "./sign-in";
 
 test.describe.configure({ mode: "serial" });
 
@@ -13,6 +14,7 @@ let owner: Page;
 let teacher: Page;
 let leader: Page;
 let solo: Page;
+const zips = { database: "", files: "" };
 let photo: { name: string; mimeType: string; buffer: Buffer };
 const baseURL = "http://localhost:3109";
 const phone = async (browser: Browser) => (await browser.newContext({ baseURL, viewport: { width: 360, height: 740 } })).newPage();
@@ -207,4 +209,151 @@ test("the semester is locked, and everybody can only read it", async () => {
   await teacher.goto(`${semester}/emails`);
   await expect(teacher.getByRole("button", { name: /Save text|Send/ })).toHaveCount(0);
   await noProblems(teacher);
+});
+
+test("a super admin downloads the database and all files, and nobody else can", async () => {
+  await owner.goto("/admin/backup");
+  await noProblems(owner);
+  const database = owner.waitForEvent("download");
+  await owner.getByRole("link", { name: "Download the database" }).click();
+  zips.database = (await (await database).path())!;
+  const inside = unzipSync(await readFile(zips.database));
+  expect(Object.keys(inside)).toEqual(["database.json", "database.sql", "READ ME.txt"]);
+  expect(strFromU8(inside["database.sql"]!)).toContain("O'Contact".replace("'", "''"));
+
+  // One file breaks off the first time. It is fetched again.
+  let broken = false;
+  await owner.route("**/api/files/*", async (route) => {
+    if (broken) return route.continue();
+    broken = true;
+    await route.fulfill({ status: 200, body: "half" });
+  });
+  const all = owner.waitForEvent("download");
+  await owner.getByRole("button", { name: "Download all files", exact: true }).click();
+  const download = await all;
+  expect(download.suggestedFilename()).toMatch(/ - Files .*\.zip$/);
+  zips.files = (await download.path())!;
+  const zip = unzipSync(await readFile(zips.files));
+  await expect(owner.getByText("in one zip file.")).toBeVisible();
+  await expect(owner.getByText("Not saved:")).toHaveCount(0);
+  expect(broken).toBe(true);
+  const { files, failed } = JSON.parse(strFromU8(zip["files.json"]!)) as { files: { id: string; path: string; size: number }[]; failed: unknown[] };
+  expect(failed).toEqual([]);
+  expect(files.length).toBeGreaterThan(6);
+  expect(Object.keys(zip)).toHaveLength(files.length + 1);
+  expect(files.map(({ path }) => path.split("/").pop())).toEqual(expect.arrayContaining(["Group 01 - Signed marking.pdf", "Group 02 - Signed marking.pdf"]));
+  for (const { id, path, size } of files) {
+    expect(zip[path]!.length, path).toBe(size);
+    expect((await (await owner.request.get(`/api/files/${id}`)).body()).equals(Buffer.from(zip[path]!)), path).toBe(true);
+  }
+  await owner.unrouteAll();
+  await owner.reload();
+  await expect(owner.getByText(/^Last download:/)).toHaveCount(2);
+  await noProblems(owner);
+
+  for (const page of [teacher, leader]) {
+    for (const path of ["/api/export/database", "/api/export/files"]) expect((await page.request.get(path)).status(), path).toBe(404);
+  }
+  // A super admin who looks at the app as an admin does not have it either.
+  await owner.getByRole("button", { name: "Admin", exact: true }).click();
+  await expect(owner.getByRole("heading", { name: "Download everything" })).toHaveCount(0);
+  expect((await owner.request.get("/api/export/database")).status()).toBe(404);
+});
+
+test("a new app on another hosting gets everything back from the two zip files", async ({ browser }) => {
+  const moved = await (await browser.newContext({ baseURL: "http://localhost:3110", viewport: { width: 1000, height: 800 } })).newPage();
+  moved.on("dialog", (dialog) => dialog.accept());
+  const zip = async (path: string) => ({ name: "Backup.zip", mimeType: "application/zip", buffer: await readFile(path) });
+  await signIn(moved, people.owner);
+  await moved.getByRole("link", { name: "Restore a backup" }).click();
+  await expect(moved.getByText("First restore the database.")).toBeVisible();
+  await connectDrive(moved, 4110);
+  await expect(moved.getByText("drive@example.test").first()).toBeVisible();
+
+  await moved.goto("/admin/backup");
+  const database = moved.getByLabel("Zip file from “Download the database”");
+  await database.setInputFiles(await zip(zips.files));
+  await moved.getByRole("button", { name: "Restore the database" }).click();
+  await expect(moved.getByText("This is not the zip of the database.")).toBeVisible();
+  await database.setInputFiles(await zip(zips.database));
+  await moved.getByRole("button", { name: "Restore the database" }).click();
+  await expect(moved.getByRole("alertdialog", { name: "Everything in this app will be replaced!" })).toContainText("0 semesters, 0 students, 0 teams");
+  await moved.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
+  await expect(moved.getByText("The database is back.")).toBeVisible();
+  await moved.getByRole("button", { name: "Continue" }).click();
+  await expect(moved.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await signIn(moved, people.owner);
+  // Not faster than the sign-in.
+  await moved.waitForURL("**/admin");
+  await moved.goto(`${semester}/teams`);
+  await expect(moved.getByText("3/3")).toHaveCount(2);
+  await expect(moved.getByText("This semester is locked.")).toBeVisible();
+
+  await moved.goto("/admin/backup");
+  const files = moved.getByLabel("All zip files from “Download all files”");
+  await files.setInputFiles(await zip(zips.files));
+  await moved.getByRole("button", { name: "Restore the files" }).click();
+  await expect(moved.getByText(/^\d+ files put back\. 0 files already in the Google Drive\.$/)).toBeVisible({ timeout: 30_000 });
+  await moved.getByRole("button", { name: "Restore the files" }).click();
+  await expect(moved.getByText(/^0 files put back\. \d+ files already in the Google Drive\.$/)).toBeVisible({ timeout: 30_000 });
+
+  // Every file is the same as in the old app.
+  const { files: list } = JSON.parse(strFromU8(unzipSync(await readFile(zips.files))["files.json"]!)) as { files: { id: string }[] };
+  for (const { id } of list) {
+    const [old, now] = await Promise.all([owner, moved].map(async (page) => (await page.request.get(`/api/files/${id}`)).body()));
+    expect(now!.length).toBeGreaterThan(0);
+    expect(now!.equals(old!), id).toBe(true);
+  }
+  // The lock came along. Without it, a leader finds the own team in the new app.
+  await moved.goto("/admin/semesters");
+  await moved.locator("li, section").filter({ hasText: semesters.assigned.name }).getByRole("button", { name: "Unlock", exact: true }).first().click();
+  await expect(moved.getByText("Locked", { exact: true })).toHaveCount(0);
+  const again = await (await browser.newContext({ baseURL: "http://localhost:3110", viewport: { width: 360, height: 740 } })).newPage();
+  await signIn(again, people.student);
+  await expect(again.getByRole("heading", { level: 1, name: "Group 01" })).toBeVisible();
+  await expect(again.getByRole("link", { name: "Group 01 - Signed marking.pdf" })).toBeVisible();
+  await moved.goto("/admin/backup");
+  await moved.setViewportSize({ width: 360, height: 740 });
+  await noProblems(moved);
+});
+
+test("going back to a backup needs a wait of ten seconds and a confirmation, and saves the current state first", async () => {
+  // A change after the backup.
+  await owner.goto("/admin/settings");
+  await owner.getByRole("button", { name: "Super admin", exact: true }).click();
+  await expect(owner.getByRole("button", { name: "Super admin", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await owner.goto("/admin/people");
+  await expect(owner.getByText("Added Later")).toHaveCount(0);
+  const add = owner.locator("section").filter({ has: owner.getByRole("heading", { name: "Add a course teacher" }) });
+  await add.getByLabel("Name").fill("Added Later");
+  await add.getByLabel("Google account email").fill("later@example.test");
+  await add.getByRole("button", { name: "Add teacher" }).click();
+  await expect(owner.getByRole("cell", { name: "Added Later", exact: true })).toBeVisible();
+
+  await owner.goto("/admin/backup");
+  const choose = async () => {
+    await owner.getByLabel("Zip file from “Download the database”").setInputFiles({ name: "Backup.zip", mimeType: "application/zip", buffer: await readFile(zips.database) });
+    await owner.getByRole("button", { name: "Restore the database" }).click();
+  };
+  await choose();
+  const warning = owner.getByRole("alertdialog", { name: "Everything in this app will be replaced!" });
+  await expect(warning).toContainText("2 semesters");
+  await expect(warning.getByRole("button", { name: /^Wait \d+ seconds$/ })).toBeDisabled();
+  await noProblems(owner);
+  await warning.getByRole("button", { name: "Cancel" }).click();
+  await expect(warning).toHaveCount(0);
+
+  await choose();
+  const start = Date.now();
+  const copy = owner.waitForEvent("download", { timeout: 20_000 });
+  await warning.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
+  expect(Date.now() - start).toBeGreaterThan(9_000);
+  const saved = await copy;
+  expect(saved.suggestedFilename()).toMatch(/^Before the restore - .* - Database \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$/);
+  expect(strFromU8(unzipSync(await readFile((await saved.path())!))["database.sql"]!)).toContain("Added Later");
+  await expect(owner.getByText("The database is back.")).toBeVisible();
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await owner.goto("/admin/people");
+  await expect(owner.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  await expect(owner.getByText("Added Later")).toHaveCount(0);
 });

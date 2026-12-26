@@ -31,6 +31,12 @@ it("checks that the person may see the semester on every page inside a semester"
   for (const { file, text } of pages) expect(text, file).toContain("await requireSemester(");
 });
 
+it("gives the whole database and the list of all files only to super admins", () => {
+  const routes = sources.filter(({ file }) => file.startsWith("app/api/export/"));
+  expect(routes).toHaveLength(2);
+  for (const { file, text } of routes) expect(text, file).toMatch(/if \(!viewer\?\.isSuperAdmin\) return [^\n]*404/);
+});
+
 /** These work before anyone can sign in. They check a setup cookie, the Client Secret or the recovery code, and count tries. */
 const PUBLIC_ACTIONS = ["(site)/recover/actions.ts recover", "(site)/setup/actions.ts resumeOnThisDevice", "(site)/setup/actions.ts saveGoogleValues"];
 
@@ -43,7 +49,7 @@ it("starts every action with a permission check", () => {
   const open = actions.filter(({ firstLine }) => !/await require(User|Staff|Admin|SuperAdmin|Semester)\(/.test(firstLine));
   expect(open.map(({ name }) => name).sort()).toEqual(PUBLIC_ACTIONS);
   for (const { file, name, firstLine } of actions) {
-    if (file.startsWith("admin/(manage)/")) expect(firstLine, name).toContain("await requireAdmin(");
+    if (file.startsWith("admin/(manage)/")) expect(firstLine, name).toMatch(/await require(Admin|SuperAdmin)\(/);
     else if (file.startsWith("admin/")) expect(firstLine, name).toMatch(/await require(Staff|Semester)\(/);
   }
 });

@@ -55,7 +55,7 @@ async function discard(file: StoredFile) {
 const maxSize = ({ kind }: StoredFile) => (kind === "test" || kind === "id-card" ? MAX_FILE_BYTES : maxBytes(kind));
 
 /** Looks at the content of the file itself. */
-async function hasRightType({ driveId, mimeType }: StoredFile, size: number) {
+export async function hasRightType({ driveId, mimeType }: Pick<StoredFile, "driveId" | "mimeType">, size: number) {
   const start = await readPart(driveId, 0, 16);
   if (isViewable(mimeType)) return realFileType(start) === mimeType;
   const end = await readPart(driveId, Math.max(0, size - 300_000), size);
