@@ -61,7 +61,7 @@ function Warning({ backup, current, busy, onConfirm, onCancel }: { backup: Backu
         </dd>
       </dl>
       <p>
-        The app goes back to that moment. Every registration, approval and change after it is lost, also in locked semesters. The current database is
+        The app goes back to that moment. Every registration, approval and change after it is lost, also in locked semesters. Everyone is signed out, you too. The current database is
         first downloaded to this computer, so keep that file.
       </p>
       <div className="flex flex-wrap items-center gap-3">
@@ -123,8 +123,8 @@ export function RestoreDatabase({ current }: { current: Counts }) {
   if (done) {
     return (
       <div role="status" className="space-y-3">
-        <Message tone="success">The database is back. The app may ask you to sign in again. Then come back to this page for the files.</Message>
-        {/* A full page load, because after a move this browser is signed in as a person who does not exist any more. */}
+        <Message tone="success">The database is back, and everyone is signed out. Sign in again, then come back to this page for the files.</Message>
+        {/* A full page load, because this browser is signed out now. */}
         <button
           type="button"
           className={buttonClass}
@@ -133,7 +133,7 @@ export function RestoreDatabase({ current }: { current: Counts }) {
             window.location.assign("/");
           }}
         >
-          Continue
+          Sign in again
         </button>
       </div>
     );

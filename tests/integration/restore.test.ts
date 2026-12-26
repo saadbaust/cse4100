@@ -66,7 +66,9 @@ describe("the database", () => {
     expect(after.activity_log!.filter((row) => row.includes("Restored the database"))).toHaveLength(1);
 
     const [settings] = await getDb().select().from(appSettings);
-    expect(settings).toMatchObject({ appTitle: "Invented Training", sessionSecret: "new-session", recoveryCodeHash: "new-recovery", setupCompletedAt: new Date("2027-05-01T00:00:00Z") });
+    expect(settings).toMatchObject({ appTitle: "Invented Training", recoveryCodeHash: "new-recovery", setupCompletedAt: new Date("2027-05-01T00:00:00Z") });
+    // Another key, so every login cookie from before is invalid.
+    expect(settings!.sessionSecret).toMatch(/^[\w-]{43}$/);
     expect(settings!.logoId).not.toBeNull();
     expect(await getGoogleCredentials()).toMatchObject({ state: "ready", clientSecret: client.clientSecret });
     expect((await getDriveAccess()).accountId).toBe("id-of-new-drive");

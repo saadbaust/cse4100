@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { and, asc, eq, getTableColumns, isNotNull, ne, sql } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
@@ -126,8 +127,9 @@ export async function restoreDatabase(packed: Uint8Array, viewer: Viewer, replac
       throw new UserError(WRONG_FILE);
     }
     await lockSettings(tx);
-    // The login keys and the recovery code of this app stay valid.
-    const { sessionSecret, setupTokenHash, setupCompletedAt, recoveryCodeHash } = settings;
+    // A new key makes every login cookie invalid, so everybody signs in again. The recovery code of this app stays valid.
+    const sessionSecret = randomBytes(32).toString("base64url");
+    const { setupTokenHash, setupCompletedAt, recoveryCodeHash } = settings;
     await tx.update(appSettings).set({ sessionSecret, setupTokenHash, setupCompletedAt, ...(recoveryCodeHash ? { recoveryCodeHash } : {}) });
     await logActivity(tx, "Restored the database", ownId, { detail: `Backup of ${formatDateTime(new Date(copy.madeAt))}` });
   });
