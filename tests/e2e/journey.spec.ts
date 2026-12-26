@@ -279,8 +279,8 @@ test("a new app on another hosting gets everything back from the two zip files",
   await moved.getByRole("button", { name: "Restore the database" }).click();
   await expect(moved.getByRole("alertdialog", { name: "Everything in this app will be replaced!" })).toContainText("0 semesters, 0 students, 0 teams");
   await moved.getByRole("button", { name: "Yes, replace everything" }).click({ timeout: 15_000 });
-  await expect(moved.getByText("The database is back.")).toBeVisible();
-  await moved.getByRole("button", { name: "Continue" }).click();
+  await expect(moved.getByText("The database is back, and everyone is signed out.")).toBeVisible();
+  await moved.getByRole("button", { name: "Sign in again" }).click();
   await expect(moved.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   await signIn(moved, people.owner);
   // Not faster than the sign-in.
@@ -351,8 +351,15 @@ test("going back to a backup needs a wait of ten seconds and a confirmation, and
   const saved = await copy;
   expect(saved.suggestedFilename()).toMatch(/^Before the restore - .* - Database \d{4}-\d\d-\d\d \d\d\.\d\d\.zip$/);
   expect(strFromU8(unzipSync(await readFile((await saved.path())!))["database.sql"]!)).toContain("Added Later");
-  await expect(owner.getByText("The database is back.")).toBeVisible();
-  await owner.getByRole("button", { name: "Continue" }).click();
+  await expect(owner.getByText("The database is back, and everyone is signed out.")).toBeVisible();
+  // Everybody is signed out, on every device.
+  await owner.getByRole("button", { name: "Sign in again" }).click();
+  await expect(owner.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await teacher.goto("/admin");
+  await expect(teacher.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  for (const page of [owner, teacher, leader]) expect((await page.request.get("/api/export/database")).status()).toBe(404);
+  await signIn(owner, people.owner);
+  await owner.waitForURL("**/admin");
   await owner.goto("/admin/people");
   await expect(owner.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
   await expect(owner.getByText("Added Later")).toHaveCount(0);

@@ -24,7 +24,7 @@ export async function restore(form: FormData): Promise<FormState> {
   const viewer = await requireSuperAdmin();
   const file = form.get("copy");
   if (!(file instanceof File)) return { error: "Choose the zip file first." };
-  // The page is not refreshed: after a move, this browser is signed in as a person who does not exist any more, and would lose the message.
+  // The page is not refreshed: everybody is signed out now, so this browser would lose the message.
   return withMessage(async (): Promise<FormState> => {
     await restoreDatabase(new Uint8Array(await file.arrayBuffer()), viewer, form.get("replaces") === "yes");
     return { saved: "Restored." };
