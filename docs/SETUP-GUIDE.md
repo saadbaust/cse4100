@@ -32,7 +32,7 @@ All of this is under **Admin settings**.
 
 ## During the semester
 
-- **Backup:** press **Back up now** after important changes. Nothing is backed up by itself.
+- **Backup:** under **Admin settings**, **Backup**, a super admin downloads the database and all files. **Back up now** saves an Excel file for reading. Nothing is backed up by itself.
 - **Limit per hour:** registration pauses when more teams arrive in an hour than allowed. Change the number in the semester settings.
 
 ## End of the semester
@@ -40,6 +40,16 @@ All of this is under **Admin settings**.
 1. Press **Back up now**.
 2. **Semesters**, then **Lock**. Everything can still be read, but nothing can be changed.
 3. Delete a semester only when nobody needs it. Its Drive folder stays in Google's trash for 30 days.
+
+## Move to another hosting
+
+The new hosting needs Node.js 24 and PostgreSQL.
+
+1. **Admin settings**, **Backup**: download the database and all files. Keep both private.
+2. Follow the text `READ ME.txt` in the zip of the database. You need the recovery code.
+3. Connect the same Google account. The photos and documents are still in its Drive.
+
+If the Drive is lost too, the zip has all files. The app can't put them back by itself yet.
 
 ## Rules
 

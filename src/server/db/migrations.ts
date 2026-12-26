@@ -6,9 +6,15 @@ import pg from "pg";
 // Any fixed number works. It must stay the same so that all runs share one lock.
 const LOCK_ID = 410_020_261;
 
+export const MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS schema_migrations (
+  tag text PRIMARY KEY,
+  hash text NOT NULL,
+  applied_at timestamptz NOT NULL DEFAULT now()
+)`;
+
 type Migration = { tag: string; hash: string; statements: string[] };
 
-async function readMigrations(folder: string): Promise<Migration[]> {
+export async function readMigrations(folder: string): Promise<Migration[]> {
   const journal = JSON.parse(await readFile(path.join(folder, "meta/_journal.json"), "utf8")) as {
     entries: { tag: string }[];
   };
@@ -36,12 +42,7 @@ export async function runMigrations(databaseUrl: string, folder: string): Promis
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_ID]);
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        tag text PRIMARY KEY,
-        hash text NOT NULL,
-        applied_at timestamptz NOT NULL DEFAULT now()
-      )`);
+    await client.query(MIGRATIONS_TABLE);
     const { rows } = await client.query<{ tag: string; hash: string }>(
       "SELECT tag, hash FROM schema_migrations",
     );

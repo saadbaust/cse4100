@@ -1,7 +1,8 @@
+import { readFile } from "node:fs/promises";
 // The whole way of a team without a break, as in section 14 of docs/SPEC.md.
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { zipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync } from "fflate";
 import { readWord } from "../support/docx";
 import { people, semesters } from "../support/invented";
 import { noProblems } from "./no-problems";
@@ -207,4 +208,51 @@ test("the semester is locked, and everybody can only read it", async () => {
   await teacher.goto(`${semester}/emails`);
   await expect(teacher.getByRole("button", { name: /Save text|Send/ })).toHaveCount(0);
   await noProblems(teacher);
+});
+
+test("a super admin downloads the database and all files, and nobody else can", async () => {
+  await owner.goto("/admin/backup");
+  await noProblems(owner);
+  const database = owner.waitForEvent("download");
+  await owner.getByRole("link", { name: "Download the database" }).click();
+  const inside = unzipSync(await readFile((await (await database).path())!));
+  expect(Object.keys(inside)).toEqual(["database.sql", "READ ME.txt"]);
+  expect(strFromU8(inside["database.sql"]!)).toContain("O'Contact".replace("'", "''"));
+
+  // One file breaks off the first time. It is fetched again.
+  let broken = false;
+  await owner.route("**/api/files/*", async (route) => {
+    if (broken) return route.continue();
+    broken = true;
+    await route.fulfill({ status: 200, body: "half" });
+  });
+  const all = owner.waitForEvent("download");
+  await owner.getByRole("button", { name: "Download all files" }).click();
+  const download = await all;
+  expect(download.suggestedFilename()).toMatch(/ - Files .*\.zip$/);
+  const zip = unzipSync(await readFile((await download.path())!));
+  await expect(owner.getByText("in one zip file.")).toBeVisible();
+  await expect(owner.getByText("Not saved:")).toHaveCount(0);
+  expect(broken).toBe(true);
+  const { files, failed } = JSON.parse(strFromU8(zip["files.json"]!)) as { files: { id: string; path: string; size: number }[]; failed: unknown[] };
+  expect(failed).toEqual([]);
+  expect(files.length).toBeGreaterThan(6);
+  expect(Object.keys(zip)).toHaveLength(files.length + 1);
+  expect(files.map(({ path }) => path.split("/").pop())).toEqual(expect.arrayContaining(["Group 01 - Signed marking.pdf", "Group 02 - Signed marking.pdf"]));
+  for (const { id, path, size } of files) {
+    expect(zip[path]!.length, path).toBe(size);
+    expect((await (await owner.request.get(`/api/files/${id}`)).body()).equals(Buffer.from(zip[path]!)), path).toBe(true);
+  }
+  await owner.unrouteAll();
+  await owner.reload();
+  await expect(owner.getByText(/^Last download:/)).toHaveCount(2);
+  await noProblems(owner);
+
+  for (const page of [teacher, leader]) {
+    for (const path of ["/api/export/database", "/api/export/files"]) expect((await page.request.get(path)).status(), path).toBe(404);
+  }
+  // A super admin who looks at the app as an admin does not have it either.
+  await owner.getByRole("button", { name: "Admin", exact: true }).click();
+  await expect(owner.getByRole("heading", { name: "Download everything" })).toHaveCount(0);
+  expect((await owner.request.get("/api/export/database")).status()).toBe(404);
 });
