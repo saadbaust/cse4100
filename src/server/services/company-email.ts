@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { type EmailText, fillEmail, FIRST_EMAIL } from "@/lib/company-email";
+import { type EmailText, type EmailWords, fillEmail, FIRST_EMAIL } from "@/lib/company-email";
 import { formatDay } from "@/lib/dates";
 import { getDb } from "@/server/db";
 import { semesters, semesterTeachers, staff, students, teamMembers, teamPlacements, teams, users } from "@/server/db/schema";
@@ -66,7 +66,7 @@ export async function listCompanyEmails(semester: Semester, viewer: Viewer, team
   return rows.map(({ id, groupNumber, placement }) => {
     const group = groupName(groupNumber!);
     const own = members.filter((member) => member.teamId === id);
-    const email = fillEmail(text, {
+    const words: EmailWords = {
       contact: placement.contactName,
       designation: placement.contactDesignation,
       company: placement.companyName,
@@ -82,8 +82,8 @@ export async function listCompanyEmails(semester: Semester, viewer: Viewer, team
       teacher_title: signer?.title ?? "",
       teacher_phone: signer?.phone ?? "",
       teacher_email: signer?.email ?? viewer.email,
-    });
-    return { teamId: id, group, company: placement.companyName, contact: placement.contactName, to: placement.contactEmail, emailedAt: placement.emailedAt, declinedAt: placement.declinedAt, ...email };
+    };
+    return { teamId: id, group, company: placement.companyName, contact: placement.contactName, to: placement.contactEmail, emailedAt: placement.emailedAt, declinedAt: placement.declinedAt, words, ...fillEmail(text, words) };
   });
 }
 export type CompanyEmail = Awaited<ReturnType<typeof listCompanyEmails>>[number];

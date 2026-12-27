@@ -38,6 +38,8 @@ Sign in with the Google account that the admin entered for you. You see only you
 4. Press **Send** in Gmail.
 5. Come back and press **Yes, mark as emailed**.
 
+**Several groups at one company:** under **One email for several groups**, press the company. Its groups that are not emailed yet are ticked. Or tick them yourself in the list. Then press **Send one email for … groups** and go on as above. If the groups have different contacts, choose one.
+
 When the company answers, open the group and press **The company confirmed** or **The company declined**. After "declined", the leader enters a new company, and you approve it.
 
 ## Print the documents

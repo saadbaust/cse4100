@@ -58,6 +58,30 @@ export function fillEmail({ subject, body }: EmailText, values: Record<EmailWord
   };
 }
 
+export type EmailWords = Record<EmailWord, string>;
+
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+export const joinNames = (names: string[]) => list.format(names);
+
+/** "from {{start}} to {{end}}", or without "from". */
+const PERIOD = /(\bfrom\s+)?\{\{\s*start\s*\}\}[^\n{}]{1,15}\{\{\s*end\s*\}\}/gi;
+
+/** One email for several groups of a company. Each group stands with its dates above its own students. "main" gives the contact person. */
+export function fillEmailForGroups(text: EmailText, groups: EmailWords[], main: EmailWords): EmailText {
+  const same = groups.every(({ start, end }) => start === main.start && end === main.end);
+  // One pair of dates would be wrong for some groups.
+  const point = (part: string) => (same ? part : part.replace(PERIOD, (_whole, from?: string) => (from ? "on the dates given for each group" : "as given for each group")));
+  return fillEmail(
+    { subject: point(text.subject), body: point(text.body) },
+    {
+      ...main,
+      group: joinNames(groups.map(({ group }) => group)),
+      students: groups.map(({ group, start, end, students }) => `${group} (${start} to ${end})\n${students}`).join("\n\n"),
+      ...(same ? {} : { start: "the first day given for each group", end: "the last day given for each group" }),
+    },
+  );
+}
+
 const query = (values: Record<string, string>) =>
   Object.entries(values)
     .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
@@ -70,3 +94,7 @@ export const gmailAddress = (from: string, to: string, { subject, body }: EmailT
 /** Opens the draft in the email app of a phone. */
 export const mailtoAddress = (to: string, { subject, body }: EmailText) =>
   `mailto:${encodeURIComponent(to).replace("%40", "@")}?${query({ subject, body: body.replace(/\n/g, "\r\n") })}`;
+
+/** Browsers and Gmail refuse very long addresses. One letter in Bangla takes nine characters there. */
+const MAX_ADDRESS = 7000;
+export const isTooLong = (from: string, to: string, text: EmailText) => gmailAddress(from, to, text).length > MAX_ADDRESS;

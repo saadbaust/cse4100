@@ -3,13 +3,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { placementSchema } from "@/lib/registration";
 import type { FormKind } from "@/lib/forms";
 import { getDb } from "@/server/db";
-import { semesters, semesterTeachers, staff, teamPlacements } from "@/server/db/schema";
+import { activityLog, semesters, semesterTeachers, staff, teamPlacements } from "@/server/db/schema";
 import type { Viewer } from "@/server/services/accounts";
 import { approveRequest, askForCompany, listRequests } from "@/server/services/change-requests";
 import { asPdf, emptyForm, fillForms, saveHead, saveLetterTeacher } from "@/server/services/forms";
 import { findOwnTeam, registerTeam } from "@/server/services/registration";
 import { setLocked } from "@/server/services/semesters";
-import { setStep } from "@/server/services/steps";
+import { markEmailed, setStep } from "@/server/services/steps";
 import { approveTeam, listTeams, undoApproval } from "@/server/services/teams";
 import { updateAppDetails } from "@/server/services/settings";
 import { useTestDatabase } from "../support/database";
@@ -106,6 +106,43 @@ describe("steps", () => {
     await expect(step(team.id, "confirmed")).rejects.toThrow("changed in the meantime");
     await setLocked(semester.id, true, admin.userId);
     await expect(step(team.id, "emailed")).rejects.toThrow("locked");
+  });
+});
+
+describe("one email for several groups", () => {
+  const at = (name: string) => ({ company: { kind: "new", name, website: "", address: "Road 1" } });
+  const mark = (ids: string[]) => markEmailed(semester.id, ids, admin.userId);
+  const log = () => getDb().select().from(activityLog).where(eq(activityLog.action, "Emailed a company"));
+
+  it("marks all of them at once, also in another spelling, and keeps the time of one that was emailed before", async () => {
+    const [a, b, c] = [await approved("a", 0, [], at("Vanilla Ltd.")), await approved("b", 1, [], at("vanilla")), await approved("c", 2, [], at("Vanilla Ltd."))];
+    await step(a.id, "emailed");
+    await later(3);
+    const before = (await placement(a.id)).emailedAt;
+    // A double click, and two teachers with the groups in another order.
+    await Promise.all([mark([a.id, b.id, c.id]), mark([c.id, b.id, a.id])]);
+    expect((await placement(a.id)).emailedAt).toEqual(before);
+    for (const { id } of [b, c]) expect((await placement(id)).emailedAt).toEqual(expect.any(Date));
+    expect(await log()).toHaveLength(3);
+    // From here on, each group goes its own way.
+    await step(b.id, "confirmed");
+    await step(c.id, "declined");
+    expect(await placement(a.id)).toMatchObject({ confirmedAt: null, declinedAt: null });
+  });
+
+  it("marks none when one of them does not fit", async () => {
+    const [a, b, other] = [await approved("a", 0, [], at("Vanilla")), await approved("b", 1, [], at("Vanilla")), await approved("c", 2, [], at("Another Company"))];
+    const none = async () => expect(await log()).toEqual([]);
+    await expect(mark([a.id, b.id, other.id])).rejects.toThrow("changed in the meantime, so no group was marked");
+    await none();
+    await undoApproval(semester.id, b.id, false, admin);
+    await expect(mark([a.id, b.id])).rejects.toThrow("Group 02 has changed");
+    await none();
+    const [elsewhere] = await getDb().insert(semesters).values({ name: "Other", courseCode: "OTHER 1" }).returning();
+    await expect(markEmailed(elsewhere!.id, [a.id], admin.userId)).rejects.toThrow("does not exist");
+    await setLocked(semester.id, true, admin.userId);
+    await expect(mark([a.id])).rejects.toThrow("locked");
+    await none();
   });
 });
 

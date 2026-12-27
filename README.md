@@ -176,9 +176,11 @@ Code: `src/server/google/drive.ts`, `src/server/services/google-connections.ts`,
 4. The teacher presses **Send** in Gmail.
 5. Back in the app, the teacher marks the group as emailed.
 
+**One email for several groups.** When several groups go to the same company, the teacher ticks them in **Emails** and writes one email. Each group stands in it with its own dates and students. One press marks all of them as emailed. Only groups of one company can be ticked together. The forms, the answer of the company and the later steps stay separate for each group.
+
 Students get no emails either. They see the decision when they sign in. For the class group chat, the dashboard has **Copy for CR**: ready messages about students without a team, waiting and rejected teams, and missing files. They hold no phone numbers.
 
-Code: `src/lib/company-email.ts`, `src/server/services/company-email.ts`, `cr-lists.ts`
+Code: `src/lib/company-email.ts`, `src/server/services/company-email.ts`, `steps.ts`, `cr-lists.ts`, `src/app/admin/s/[semester]/emails/`
 
 ## 7. Backup and restore
 
@@ -384,6 +386,7 @@ The owner, a course teacher, wrote the specification, chose every feature and te
 | 23 Dec | Specification and plan, app skeleton, setup page, Google login, semesters, student lists, Google Drive, registration, approval, steps with companies, printed forms, admin role, Excel backup |
 | 24 Dec | Uploads after the visit, email drafts, company lists, messages for the class, forms from GitHub, short addresses, lock, new design, Excel export of students, main and full companies, review of security and speed |
 | 26 Dec | Download and restore of the database and all files, sign-out after a restore, this README, second full check |
+| 27 Dec | One email for several groups of a company |
 
 **Choices that shaped the app**
 
