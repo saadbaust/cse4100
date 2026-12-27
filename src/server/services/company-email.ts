@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { type EmailText, type EmailWords, fillEmail, FIRST_EMAIL } from "@/lib/company-email";
 import { formatDay } from "@/lib/dates";
@@ -23,7 +24,7 @@ export async function saveEmailText(semesterId: string, text: EmailText | null, 
 }
 
 /** The course teacher of the semester. When there are several, the one who is signed in, or else the first one. */
-export async function getEmailSigner(semester: Semester, viewer: Viewer) {
+export const getEmailSigner = cache(async (semester: Semester, viewer: Viewer) => {
   const teachers = await getDb()
     .select({
       userId: staff.userId, name: sql<string>`coalesce(${staff.displayName}, ${users.name})`, title: staff.designation,
@@ -39,7 +40,7 @@ export async function getEmailSigner(semester: Semester, viewer: Viewer) {
   const { userId, name, title, phone, showPhone, email } = signer;
   // A hidden number is used only by the teacher it belongs to.
   return { name, title, phone: showPhone || userId === viewer.userId ? phone : null, email };
-}
+});
 
 /** The finished email of each approved group. The app only shows it. The teacher sends it from Gmail. */
 export async function listCompanyEmails(semester: Semester, viewer: Viewer, teamId?: string) {

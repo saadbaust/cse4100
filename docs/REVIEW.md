@@ -29,6 +29,21 @@ It covers everything that was built after the first review: companies, Excel exp
 
 Without a finding: types, code style, `npm audit`, the scan of the Git history for secrets, all tests, and the answers of the live site to a visitor who is not signed in.
 
+## Third check and speed on 27 Dec 2026
+
+The services, the tables and the main pages were read again. No bug was found in the code that was live. Every teacher page was measured with 8 invented semesters of 300 students, 80 teams and 350 files each, on a computer that plays a phone with a processor four times slower.
+
+| Page or task | Before | After | How |
+|---|---|---|---|
+| Students, time to open | 1.5 s | 0.7 s | The list of all groups is filled in only when somebody touches the field |
+| Students, elements on the page | 23,800 | 7,600 | The same |
+| Students, size before packing | 2,386 kB | 1,267 kB | The same, and one command for all rows |
+| Emails, size before packing | 555 kB | 250 kB | The finished email is drawn only when it is opened |
+| Dashboard, Teams, Emails, registration form | One question to the database was asked twice | Asked once | |
+| Download all files | One file after the other | Three at once, packed in the same order | |
+
+The pages of the students were fast already (0.3 s), so they were left as they are.
+
 ## Security requirements (section 13 of the specification)
 
 | Requirement | How it is checked |

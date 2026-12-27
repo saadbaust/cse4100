@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isSameCompany } from "@/lib/company-name";
@@ -55,7 +56,8 @@ function filterRule(filter: TeamFilter) {
   return and(eq(teams.status, "approved"), lte(emailedAt, replyDueBefore()), isNull(confirmedAt), isNull(declinedAt));
 }
 
-export async function listTeams(semesterId: string, filter: TeamFilter = "all", search = "") {
+/** A page and its parts can ask for the same list. It is read only once. */
+export const listTeams = cache(async (semesterId: string, filter: TeamFilter = "all", search = "") => {
   const text = search.trim().slice(0, 100);
   const like = pattern(text);
   const group = /^(?:group\s*)?0*(\d{1,6})$/i.exec(text)?.[1];
@@ -103,7 +105,7 @@ export async function listTeams(semesterId: string, filter: TeamFilter = "all", 
     )
     // Teams that wait for a decision come first.
     .orderBy(sql`array_position(ARRAY['pending', 'approved', 'rejected'], ${teams.status}::text)`, asc(teams.groupNumber), asc(teams.submittedAt));
-}
+});
 
 export async function countAssigned(semesterId: string) {
   const { rows } = await getDb().execute<{ assigned: number; pending: number; without: number }>(sql`
