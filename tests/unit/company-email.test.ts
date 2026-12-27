@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_WORDS, type EmailWord, fillEmail, FIRST_EMAIL, gmailAddress, mailtoAddress } from "@/lib/company-email";
+import { EMAIL_WORDS, type EmailWord, fillEmail, fillEmailForGroups, FIRST_EMAIL, gmailAddress, isTooLong, mailtoAddress } from "@/lib/company-email";
 import { emailTextSchema } from "@/lib/company-email-schema";
 import { isFullCompany, mayBeFullCompany, simpleCompanyName } from "@/lib/company-name";
 
@@ -39,6 +39,31 @@ describe("the email to a company", () => {
     const mail = new URL(mailtoAddress("hr+a?cc=evil@example.test", text));
     expect(decodeURIComponent(mail.pathname)).toBe("hr+a?cc=evil@example.test");
     expect([...mail.searchParams.keys()]).toEqual(["subject", "body"]);
+  });
+});
+
+describe("one email for several groups", () => {
+  const group = (n: number, start: string) => ({ ...values, group: `Group 0${n}`, students: `1. Student ${n} - 99000${n}`, contact: `Contact ${n}`, start, end: "30 Jan" });
+  const text = { subject: "{{company}}: {{group}}", body: "Dear {{contact}},\n\n{{students}}\n\nPlanned dates: {{start}} to {{end}}\nThey come from {{ start }} until {{end}}. First day: {{start}}" };
+
+  it("lists each group with its own dates and students, and has one greeting", () => {
+    const { subject, body } = fillEmailForGroups(text, [group(3, "10 Jan"), group(5, "10 Jan"), group(7, "10 Jan")], group(5, "10 Jan"));
+    expect(subject).toBe("<company>: Group 03, Group 05 and Group 07");
+    expect(body).toBe(
+      "Dear Contact 5,\n\nGroup 03 (10 Jan to 30 Jan)\n1. Student 3 - 990003\n\nGroup 05 (10 Jan to 30 Jan)\n1. Student 5 - 990005\n\nGroup 07 (10 Jan to 30 Jan)\n1. Student 7 - 990007\n\nPlanned dates: 10 Jan to 30 Jan\nThey come from 10 Jan until 30 Jan. First day: 10 Jan",
+    );
+  });
+
+  it("never gives the dates of one group for all when they differ", () => {
+    const { body } = fillEmailForGroups(text, [group(3, "10 Jan"), group(5, "15 Jan")], group(3, "10 Jan"));
+    expect(body).toContain("Group 03 (10 Jan to 30 Jan)");
+    expect(body).toContain("Group 05 (15 Jan to 30 Jan)");
+    expect(body.split("\n\n").at(-1)).toBe("Planned dates: as given for each group\nThey come on the dates given for each group. First day: the first day given for each group");
+  });
+
+  it("does not put a very long text into the address", () => {
+    const long = (letter: string, count: number) => isTooLong("me@example.test", "hr@example.test", { subject: "x", body: letter.repeat(count) });
+    expect([long("a", 3000), long("a", 7000), long("র", 1000)]).toEqual([false, true, true]);
   });
 });
 

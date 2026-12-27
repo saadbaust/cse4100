@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EmailDialog } from "@/components/email-dialog";
 import { ActionForm, Field, TextArea } from "@/components/form";
-import { groupColour, OneLine, serialCell, Sheet, SheetBar, sheetLink, StatusText } from "@/components/sheet";
+import { SheetBar } from "@/components/sheet";
 import { Card, EmptyState, linkClass, PageHeading } from "@/components/ui";
 import { EMAIL_WORDS } from "@/lib/company-email";
-import { formatDateTime } from "@/lib/dates";
-import { NO_COMPANY } from "@/lib/groups";
 import { semesterPath } from "@/lib/semester-address";
 import { requireSemester } from "@/server/auth/viewer";
 import { getEmailSigner, getEmailText, listCompanyEmails } from "@/server/services/company-email";
-import { markStep } from "../teams/actions";
 import { resetText, saveText } from "./actions";
+import { EmailTable } from "./email-table";
 
 export const metadata: Metadata = { title: "Emails" };
 
@@ -38,57 +35,7 @@ export default async function EmailsPage({ params }: PageProps<"/admin/s/[semest
             { label: "Without a company", value: emails.filter(({ company }) => !company).length, bad: emails.some(({ company }) => !company) },
           ]}
         />
-        <Sheet label="Emails to companies">
-          <thead>
-            <tr>
-              {["SL", "Group", "Company", "Contact person", "Email", "Status", "Send"].map((heading) => (
-                <th key={heading} scope="col" className={heading === "SL" ? "text-center" : undefined}>
-                  {heading}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {emails.map((email, index) => (
-              <tr key={email.teamId}>
-                <td className={serialCell}>{index + 1}</td>
-                <td className={`font-semibold whitespace-nowrap ${groupColour(Number(email.group.replace(/\D/g, "")))}`}>
-                  <Link href={`${semesterPath(semester)}/teams/${email.teamId}`} className={sheetLink}>
-                    {email.group}
-                  </Link>
-                </td>
-                <td>
-                  <OneLine>{email.company || NO_COMPANY}</OneLine>
-                </td>
-                <td className="whitespace-nowrap text-slate-600">{email.contact}</td>
-                <td>{email.to}</td>
-                <td className="whitespace-nowrap">
-                  {email.declinedAt ? (
-                    <StatusText tone="error">Company declined</StatusText>
-                  ) : email.emailedAt ? (
-                    <>
-                      <StatusText tone="success">Emailed</StatusText>
-                      <span className="text-[11px] text-muted">{formatDateTime(email.emailedAt)}</span>
-                    </>
-                  ) : (
-                    <StatusText tone="warning">Not emailed</StatusText>
-                  )}
-                </td>
-                <td className="whitespace-nowrap">
-                  {email.company && !email.declinedAt && canEdit && (
-                    <EmailDialog
-                      inRow
-                      from={viewer.email}
-                      email={email}
-                      look={email.emailedAt ? "quiet" : "main"}
-                      markSent={email.emailedAt ? undefined : markStep.bind(null, semester.id, email.teamId, "emailed", true)}
-                    />
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Sheet>
+        <EmailTable emails={emails} text={text} from={viewer.email} semesterId={semester.id} path={semesterPath(semester)} canEdit={canEdit} />
         </>
       )}
 
