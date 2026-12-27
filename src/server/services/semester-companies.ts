@@ -276,12 +276,11 @@ export async function fillMain(input: unknown, semesterOf: () => Promise<string>
   return { ...(input as object), company: { name, website: website ?? "", address }, ...contact };
 }
 
-/** Every team at a main company gets its details, also when the name was typed. Leaders can't choose a full company, but teachers can. */
-export async function withMain<Details extends { companyName: string }>(tx: Transaction, semesterId: string, details: Details, by: "leader" | "teacher"): Promise<Details> {
+/** Leaders can't choose a full company, in any spelling. What they typed is never replaced: a teacher compares it and merges. */
+export async function refuseFull(tx: Transaction, semesterId: string, companyName: string) {
   const [row] = await tx
-    .select()
+    .select({ isFull: semesterCompanies.isFull })
     .from(semesterCompanies)
-    .where(and(inSemester(semesterId), eq(semesterCompanies.simpleName, simpleCompanyName(details.companyName))));
-  if (row?.isFull && by === "leader") throw new UserError(fullCompanyText(details.companyName));
-  return row?.isMain ? { ...details, ...infoOf(row) } : details;
+    .where(and(inSemester(semesterId), eq(semesterCompanies.simpleName, simpleCompanyName(companyName))));
+  if (row?.isFull) throw new UserError(fullCompanyText(companyName));
 }
