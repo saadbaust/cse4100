@@ -103,15 +103,12 @@ type Props = {
 };
 
 export function PlacementFields({ values, titles, choices: { mains, full }, forLeader }: Props) {
-  const [chosen, setChosen] = useState(() => {
-    if (mains.length === 0) return OTHER;
-    if (!values?.companyName) return "";
-    return mains.find(({ name }) => isSameCompany(name, values.companyName))?.id ?? OTHER;
-  });
+  // Saved details are always shown, so that every one of them can be corrected.
+  const [chosen, setChosen] = useState(mains.length === 0 || values?.companyName ? OTHER : "");
   const main = mains.find(({ id }) => id === chosen);
   const note = (name: string) => {
     if (forLeader && isFullCompany(name, full)) return <p className="font-medium text-error">{fullCompanyText(name)}</p>;
-    return mains.some((other) => isSameCompany(other.name, name)) && <p className="text-muted">This company is in the list above. Its saved details are used.</p>;
+    return mains.some((other) => isSameCompany(other.name, name)) && <p className="text-muted">This company is also in the list above. Choose it there to use its saved details. What you write here is kept as you write it.</p>;
   };
   return (
     <>

@@ -225,12 +225,17 @@ test("a rejected leader reads the reason, corrects the filled form and sends it 
   await expect(refusal).toHaveCount(0);
   await noProblems(leader);
 
-  // Opened again, the main company needs no typing.
+  // Opened again, the main company can be chosen without typing.
   await owner.getByRole("button", { name: "Open again: Invented Company" }).first().click();
   await expect(owner.getByRole("button", { name: "Full: Invented Company" }).first()).toBeVisible();
   await leader.goto("/register");
   await expect(leader.getByText("This company is full.")).toBeVisible();
-  await expect(leader.getByLabel("Company", { exact: true })).toHaveValue(/^[0-9a-f-]{36}$/);
+  // Everything can be corrected, although a teacher made this company a main one.
+  await expect(leader.getByLabel("Company name")).toHaveValue("Invented Company");
+  await expect(leader.getByLabel("Email address of the company")).toHaveValue("hr@example.test");
+  await expect(leader.getByText("What you write here is kept as you write it.")).toBeVisible();
+  await noProblems(leader);
+  await leader.getByLabel("Company", { exact: true }).selectOption("Invented Company");
   await expect(leader.getByLabel("Company name")).toHaveCount(0);
   await expect(leader.getByText("Invented Road 1")).toBeVisible();
   await noProblems(leader);

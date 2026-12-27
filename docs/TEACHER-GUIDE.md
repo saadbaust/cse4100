@@ -29,6 +29,7 @@ Sign in with the Google account that the admin entered for you. You see only you
 | Correct a company | **Edit**. It changes for all its groups |
 | A company takes no more students | **Full**. Leaders see a red box, and the app refuses it. Groups that are already there stay |
 | A company without a group | **Delete** |
+| A leader wrote a wrong email or contact | Reject the team with a reason. The leader corrects the form, and the company gets a new row. Tick the old and the new row, choose the right one as the main company, and press **Merge** |
 
 ## Write to the company
 

@@ -103,12 +103,36 @@ describe("a main company", () => {
     expect((await findOwnTeam(viewer.userId))!.placement).toMatchObject({ companyName: "Vanilla", contactName: "Contact", contactEmail: "hr@example.test" });
     await expect(fillChosenCompany({ mainId: crypto.randomUUID() }, viewer.userId)).rejects.toThrow("not in the list any more");
 
-    // The same details are used when the name is typed in another way, or when a teacher enters it.
-    const c = await send("c", 2, [], "VANILLA Ltd", { contactName: "Typed Contact" });
-    expect(await placement(c)).toMatchObject({ companyName: "Vanilla", contactName: "Contact" });
-    const d = await send("d", 3, [], "Other");
-    await editPlacement(semester.id, d.team.id, placementOf("vanilla"), admin);
-    expect(await short()).toEqual([["Vanilla", "main", "", 4]]);
+    // The same details, typed by hand, belong to the main company too.
+    await send("c", 2, [], "Vanilla");
+    expect(await short()).toEqual([["Vanilla", "main", "", 3]]);
+  });
+
+  it("never replaces what somebody typed, so a wrong email can be corrected after a rejection", async () => {
+    const wrong = await send("a", 0, [], "Vanilla", { contactEmail: "wrong@example.test" });
+    await main("Vanilla");
+    await rejectTeams(semester.id, { ids: [wrong.team.id], reason: "Wrong email" }, admin);
+    const { previous } = (await getRegistration(wrong.viewer.userId)) as { previous: { placement: object } };
+    expect(previous.placement).toMatchObject({ companyName: "Vanilla", contactEmail: "wrong@example.test" });
+
+    const right = { contactEmail: "right@example.test", contactName: "Right Contact" };
+    await registerTeam(form(await quickPhoto(wrong.viewer), 0, [], at("Vanilla", right)), wrong.viewer, "x");
+    expect(await placement(wrong)).toMatchObject({ companyName: "Vanilla", ...right });
+    // The old main company stays beside the new one until a teacher merges them. The new one can be the main one.
+    const rows = await list();
+    expect(rows.map(({ info, isMain, similar, entries }) => [info.contactEmail, isMain, similar, entries.length])).toEqual([["wrong@example.test", true, true, 0], ["right@example.test", false, true, 1]]);
+    await expect(setMain(semester.id, rows[1]!.key, true, admin.userId)).rejects.toThrow("Tick both companies and merge them");
+    await mergeCompanies(semester.id, { keys: rows.map(({ key }) => key), keep: rows[1]!.key }, admin.userId);
+    expect(await list()).toMatchObject([{ info: { companyName: "Vanilla", ...right }, isMain: true, similar: false, entries: [{ teamId: wrong.team.id }] }]);
+
+    // The same for a request of a leader and for a change by a teacher.
+    await approve({ ...wrong, team: (await findOwnTeam(wrong.viewer.userId))!.team });
+    await askForCompany(placementOf("vanilla"), wrong.viewer.userId);
+    const [request] = await listRequests(wrong.team.id);
+    await approveRequest(semester.id, wrong.team.id, request!.id, false, admin.userId);
+    expect(await placement(wrong)).toMatchObject({ companyName: "vanilla", contactEmail: "c@example.test" });
+    await editPlacement(semester.id, wrong.team.id, { ...placementOf("Vanilla"), contactEmail: "teacher@example.test" }, admin);
+    expect(await placement(wrong)).toMatchObject({ companyName: "Vanilla", contactEmail: "teacher@example.test" });
   });
 
   it("changes for all its groups at once, also its name", async () => {
@@ -153,14 +177,14 @@ describe("a full company", () => {
     expect(await getDb().select().from(changeRequests)).toEqual([]);
     expect((await describeSemester(semester)).fullCompanies).toEqual(["Vanilla"]);
     await editPlacement(semester.id, other.team.id, placementOf("Vanilla"), admin);
-    expect(await short()).toEqual([["Vanilla", "main", "full", 2]]);
+    expect(await short()).toEqual([["Vanilla", "main", "full", 1], ["Vanilla", "", "full", 1]]);
 
     await setFull(semester.id, (await row("Vanilla")).key, false, admin.userId);
     await send("e", 3, [], "Vanilla");
-    expect(await short()).toEqual([["Vanilla", "main", "", 3]]);
+    expect(await short()).toEqual([["Vanilla", "main", "", 2], ["Vanilla", "", "", 1]]);
   });
 
-  it("stays full after a merge, and an old request gets the details of the main company", async () => {
+  it("stays full after a merge, and an approved request keeps its own details", async () => {
     const a = await send("a", 0, [], "Vanilla");
     await approve(await send("b", 1, [], "Vanila"));
     await approve(a);
@@ -169,9 +193,11 @@ describe("a full company", () => {
     await main("Next");
     const [request] = await listRequests(a.team.id);
     await approveRequest(semester.id, a.team.id, request!.id, false, admin.userId);
-    expect(await placement(a)).toMatchObject({ companyName: "Next", contactName: "Contact" });
+    expect(await placement(a)).toMatchObject({ companyName: "Next", contactName: "C" });
     await addFullCompany(semester.id, "Vanila", admin.userId);
-    await mergeCompanies(semester.id, { keys: [(await row("Vanila")).key, (await row("Next")).key], keep: (await row("Next")).key }, admin.userId);
+    const rows = await list();
+    expect(rows).toHaveLength(3);
+    await mergeCompanies(semester.id, { keys: rows.map(({ key }) => key), keep: rows.find(({ isMain }) => isMain)!.key }, admin.userId);
     expect(await short()).toEqual([["Next", "main", "full", 3]]);
   });
 });

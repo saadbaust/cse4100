@@ -56,7 +56,7 @@ export default async function EditTeamPage({ params }: PageProps<"/admin/s/[seme
         saved="The company was changed."
       />
       <p className="text-xs text-muted">
-        If you enter another company name for an approved team, its steps start again, because the new company has to be asked too. The details of a main company are the same for all its groups. Change them under{" "}
+        If you enter another company name for an approved team, its steps start again, because the new company has to be asked too. This changes only this group. To correct a company for all its groups, use{" "}
         <Link href={`${semesterPath(semester)}/companies`} className="text-green underline underline-offset-2">
           Companies
         </Link>

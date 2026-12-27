@@ -30,7 +30,6 @@ import { ensureTeamPart, ensureTeamRoot, teamFolderName, trashFolder } from "./d
 import { isDuplicate, UserError } from "./errors";
 import { discardLater, type StoredFile } from "./files";
 import { checkMembers, listMembers, readPlacement } from "./registration";
-import { withMain } from "./semester-companies";
 import { requireEditable } from "./semesters";
 import { pattern } from "./students";
 import { renameTeamFiles } from "./team-files";
@@ -529,7 +528,7 @@ export async function editPlacement(semesterId: string, id: string, values: Plac
     const team = await lockTeam(tx, semesterId, id);
     const active = and(eq(teamPlacements.teamId, id), teamPlacements.isActive);
     const [before] = await tx.select().from(teamPlacements).where(active);
-    const details = await withMain(tx, semesterId, readPlacement(values), "teacher");
+    const details = readPlacement(values);
     const same = isSameCompany(before!.companyName, details.companyName);
     const renamed = team.status === "approved" && before!.companyName !== details.companyName;
     if (same || team.status !== "approved") {

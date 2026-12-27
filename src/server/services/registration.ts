@@ -8,7 +8,7 @@ import { courseAccess, files, semesters, studentLocks, students, teamMembers, te
 import type { Viewer } from "./accounts";
 import { logActivity } from "./activity";
 import { ensurePendingFolder } from "./drive-folders";
-import { fillMain, listCompanyChoices, withMain } from "./semester-companies";
+import { fillMain, listCompanyChoices, refuseFull } from "./semester-companies";
 import { isDuplicate, UserError } from "./errors";
 import { discardUnusedFiles, startUpload, uploadSchema } from "./files";
 import { isDriveReady } from "./google-connections";
@@ -216,7 +216,8 @@ export async function registerTeam(values: Registration, viewer: Viewer, ip: str
       if (!before && semester.registrationPausedAt) return true;
       if (!before && !registrationState(semester, driveReady).open) throw new UserError(CLOSED);
       await checkMembers(tx, semesterId, ids);
-      const placement = await withMain(tx, semesterId, readPlacement(values), "leader");
+      const placement = readPlacement(values);
+      await refuseFull(tx, semesterId, placement.companyName);
       if (!before && (await pauseIfTooMany(tx, semester))) return true;
 
       const details = {

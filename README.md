@@ -259,6 +259,7 @@ Each semester has a list of the companies that its teams have entered.
 
 - **Merge:** several spellings become one company, and all its groups get the same details.
 - **Main company:** leaders can choose it in the form and don't type its details.
+- **Typed details are never replaced.** Somebody who types the company gets a row of their own, also when a main company has the same name. A teacher compares the rows and merges them. After a rejection, the leader can correct every field.
 - **Full:** leaders see it in a red box, and the app refuses it, also in another spelling. Teams that are already there stay.
 - **Edit** changes a company for all its groups. **Delete** works only for a company without a group.
 
@@ -386,7 +387,7 @@ The owner, a course teacher, wrote the specification, chose every feature and te
 | 23 Dec | Specification and plan, app skeleton, setup page, Google login, semesters, student lists, Google Drive, registration, approval, steps with companies, printed forms, admin role, Excel backup |
 | 24 Dec | Uploads after the visit, email drafts, company lists, messages for the class, forms from GitHub, short addresses, lock, new design, Excel export of students, main and full companies, review of security and speed |
 | 26 Dec | Download and restore of the database and all files, sign-out after a restore, this README, second full check |
-| 27 Dec | One email for several groups of a company, third check, faster lists and faster download of all files |
+| 27 Dec | One email for several groups of a company, third check, faster lists and faster download of all files, typed company details are kept |
 
 **Choices that shaped the app**
 
