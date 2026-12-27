@@ -3,7 +3,6 @@ import { Fragment } from "react";
 import { centerCell, codeText, groupColour, OneLine, serialCell, Sheet, SheetBand, sheetButton, sheetLink, SheetTotal, StatusText } from "@/components/sheet";
 import type { listWithTeams } from "@/server/services/students";
 import { groupName, NO_COMPANY } from "@/server/services/teams";
-import { move } from "./actions";
 import { GroupSelect } from "./group-select";
 
 type Row = Awaited<ReturnType<typeof listWithTeams>>[number];
@@ -61,11 +60,12 @@ export function StudentTable({ students, groups, semesterId, path: base, canEdit
                         <GroupSelect
                           // A saved change starts the field again with the new group.
                           key={current?.id ?? "none"}
+                          semesterId={semesterId}
+                          id={id}
                           student={studentId}
                           current={current?.id ?? ""}
                           none={none}
                           groups={options}
-                          move={move.bind(null, semesterId, id)}
                         />
                       ) : current ? (
                         groupName(current.groupNumber!)

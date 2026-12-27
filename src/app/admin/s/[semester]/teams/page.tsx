@@ -55,10 +55,12 @@ export default async function TeamsPage({ params, searchParams }: PageProps<"/ad
   const query = await searchParams;
   const search = typeof query.q === "string" ? query.q.trim() : "";
   const filter = TEAM_FILTERS.find((name) => name === query.show) ?? "all";
-  const [teams, approved, count, signers] = await Promise.all([
+  const [teams, others, count, signers] = await Promise.all([
     listTeams(semester.id, filter, search),
-    listTeams(semester.id, "approved"),
+    // The whole list has them already.
+    filter === "all" && !search ? null : listTeams(semester.id, "approved"),
     countAssigned(semester.id), getSigners(semester)]);
+  const approved = others ?? teams.filter((team) => team.status === "approved");
   const canEdit = !semester.archivedAt;
   const withoutCompany = approved.filter((team) => !team.companyName).map((team) => groupName(team.groupNumber!));
   const canReject = canEdit && teams.some((team) => team.status === "pending");

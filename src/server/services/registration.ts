@@ -47,7 +47,7 @@ async function findAccess(userId: string) {
     getDb().select({ id: courseAccess.semesterId }).from(courseAccess).where(eq(courseAccess.userId, userId)),
   ]);
   const mine = active.filter(({ semester }) => access.some(({ id }) => id === semester.id));
-  return mine.find(({ state }) => state.open) ?? mine[0] ?? null;
+  return { access: mine.find(({ state }) => state.open) ?? mine[0] ?? null, active };
 }
 
 /** The team this account leads. A locked semester does not count any more. */
@@ -67,7 +67,7 @@ export async function findOwnTeam(userId: string) {
 async function requireAccess(userId: string) {
   const own = await findOwnTeam(userId);
   if (own) return own.semester;
-  const access = await findAccess(userId);
+  const { access } = await findAccess(userId);
   if (!access) throw new UserError("The course code has changed. Reload this page and enter the new code.");
   if (!access.state.open) throw new UserError(access.semester.registrationPausedAt ? PAUSED : CLOSED);
   return access.semester;
@@ -94,7 +94,7 @@ export async function getRegistration(userId: string) {
     if (team.status !== "rejected") return { step: team.status, team, placement, members };
     return { step: "form" as const, previous: { team, placement, members }, choices: await listCompanyChoices(own.semester.id) };
   }
-  const [access, active] = await Promise.all([findAccess(userId), listActiveSemesters()]);
+  const { access, active } = await findAccess(userId);
   if (access?.state.open) {
     return { step: "form" as const, previous: null, choices: await listCompanyChoices(access.semester.id) };
   }

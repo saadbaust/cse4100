@@ -386,7 +386,7 @@ The owner, a course teacher, wrote the specification, chose every feature and te
 | 23 Dec | Specification and plan, app skeleton, setup page, Google login, semesters, student lists, Google Drive, registration, approval, steps with companies, printed forms, admin role, Excel backup |
 | 24 Dec | Uploads after the visit, email drafts, company lists, messages for the class, forms from GitHub, short addresses, lock, new design, Excel export of students, main and full companies, review of security and speed |
 | 26 Dec | Download and restore of the database and all files, sign-out after a restore, this README, second full check |
-| 27 Dec | One email for several groups of a company |
+| 27 Dec | One email for several groups of a company, third check, faster lists and faster download of all files |
 
 **Choices that shaped the app**
 

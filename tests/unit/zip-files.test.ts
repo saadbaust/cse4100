@@ -44,3 +44,22 @@ it("goes on when a file is lost, and says which one", async () => {
   const stopped = async () => Promise.reject(new DOMException("Stopped", "AbortError"));
   await expect(run([item("a.jpg")], { load: stopped })).rejects.toThrow("Stopped");
 });
+
+it("fetches three files at once, and packs them in their order also when a later one arrives first", async () => {
+  let open = 0;
+  let most = 0;
+  const names = ["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg"];
+  const load = async ({ id, size }: ZipItem) => {
+    most = Math.max(most, ++open);
+    await new Promise((resolve) => setTimeout(resolve, id === "a.jpg" ? 30 : 5));
+    open--;
+    if (id === "c.jpg") throw new Error("Lost");
+    return content(id, size);
+  };
+  const { result, open: zips, steps } = await run(names.map((name) => item(name)), { load });
+  expect(most).toBe(3);
+  expect(result).toMatchObject({ saved: 4, failed: [{ path: "Invented Winter/Group 01/c.jpg" }] });
+  expect(Object.keys(zips[0]!.files).map((path) => path.split("/").pop())).toEqual(["a.jpg", "b.jpg", "d.jpg", "e.jpg", "files.json"]);
+  expect(zips[0]!.files["Invented Winter/Group 01/b.jpg"]).toEqual(content("b.jpg"));
+  expect(steps.map(([done]) => done)).toEqual([1, 2, 3, 4, 5]);
+});

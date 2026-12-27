@@ -15,6 +15,9 @@ type Options = {
   maxBytes?: number;
 };
 
+/** A file takes about a second to arrive, so the next ones are fetched already. They are still packed in their order. */
+const AT_ONCE = 3;
+
 /** Photos and PowerPoint files are compressed already, so they are only stored. That is fast, also on a phone. */
 export async function zipFiles({ name, items, load, save, onProgress, maxBytes = 400_000_000 }: Options): Promise<ZipResult> {
   const failed: ZipResult["failed"] = [];
@@ -49,9 +52,21 @@ export async function zipFiles({ name, items, load, save, onProgress, maxBytes =
     zip = start();
   }
 
+  const started = new Map<number, Promise<Uint8Array>>();
+  function fetchAhead(from: number) {
+    for (let index = from; index < Math.min(from + AT_ONCE, items.length); index++) {
+      if (started.has(index)) continue;
+      const file = load(items[index]!);
+      // Its turn comes later. Until then, nobody else looks at the problem.
+      file.catch(() => undefined);
+      started.set(index, file);
+    }
+  }
+
   for (const [index, item] of items.entries()) {
+    fetchAhead(index);
     try {
-      const data = await load(item);
+      const data = await started.get(index)!;
       if (size > 0 && size + data.length > maxBytes) finish(false);
       add(item.path, data);
       inside.push(item);
@@ -62,6 +77,7 @@ export async function zipFiles({ name, items, load, save, onProgress, maxBytes =
       if (error instanceof DOMException && error.name === "AbortError") throw error;
       failed.push({ path: item.path, reason: error instanceof Error ? error.message : "Unknown" });
     }
+    started.delete(index);
     onProgress(index + 1, bytes);
   }
   finish(true);

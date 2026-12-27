@@ -277,16 +277,26 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await owner.goto(`${semester}/students?sort=group`);
   const row = (id: string) => owner.getByRole("row").filter({ hasText: id });
   const group = (id: string) => owner.getByLabel(`Group of ${id}`);
+  // The groups are filled in when somebody touches the field, or reaches it with the keyboard.
+  const choose = async (id: string, name: string) => {
+    await group(id).click();
+    await group(id).selectOption(name);
+  };
+  await expect(group("990105").getByRole("option")).toHaveCount(1);
+  await expect(async () => {
+    await group("990105").dispatchEvent("pointerdown");
+    await expect(group("990105").getByRole("option")).toHaveText(["No group", "Group 01", "Group 02", "+ New group"], { timeout: 500 });
+  }).toPass();
   const shown = (id: string) => group(id).evaluate((field: HTMLSelectElement) => field.selectedOptions[0]!.text);
   await expect(row("990101")).toContainText("Leader");
   await expect(group("990101")).toHaveCount(0);
   expect(await shown("990112")).toBe("Group 02");
   expect(await shown("990105")).toBe("No group");
-  await group("990105").selectOption("Group 01");
+  await choose("990105", "Group 01");
   await owner.getByRole("button", { name: "Save the group of 990105" }).click();
   await expect(row("990105")).toContainText("Saved Invented Company");
   expect(await shown("990105")).toBe("Group 01");
-  await group("990105").selectOption("No group");
+  await choose("990105", "No group");
   await owner.getByRole("button", { name: "Save the group of 990105" }).click();
   await expect(row("990105")).not.toContainText("Saved Invented Company");
   const colour = (id: string) => row(id).getByRole("cell").nth(4).evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -305,7 +315,7 @@ test("a teacher edits a whole group and deletes it, and the student table shows 
   await expect(owner.getByText("The company was changed.")).toBeVisible();
   await noProblems(owner);
   await owner.goto(`${semester}/students`);
-  await group("990105").selectOption("+ New group");
+  await choose("990105", "+ New group");
   await owner.getByRole("button", { name: "Save the group of 990105" }).click();
   await expect(row("990105")).toContainText("Group 03");
   await expect(row("990105")).toContainText("Leader");
